@@ -4,7 +4,7 @@ A multi-tenant restaurant management and business automation platform for indepe
 
 ## Status
 
-**Phase 0 — engineering environment and project governance — is complete and accepted by the owner.** The next planned phase is Phase 1 — Product Discovery, which requires separate owner authorization before it starts. There is no application code yet. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
+**Phase 1 — Product Discovery and Business Requirements is in progress.** Phase 0 — engineering environment and project governance — is complete and accepted by the owner. There is no application code yet. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
 
 ## Technology direction
 
@@ -23,6 +23,7 @@ Rust (Axum, SQLx) modular monolith for core business logic, Python (FastAPI) for
 | [AGENTS.md](AGENTS.md) | Shared engineering rules for Claude Code and Codex |
 | [CLAUDE.md](CLAUDE.md) | Claude-specific instructions (imports AGENTS.md) |
 | [HANDOFF.md](HANDOFF.md) | Current phase, decisions, open questions, next step |
+| `docs/product/` | Product discovery: vision, customers, capabilities and MVP scope |
 | `.claude/agents/` | Claude Code subagents |
 | `.claude/skills/` | Claude Code skills |
 
