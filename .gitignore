@@ -1,0 +1,9 @@
+# macOS metadata
+.DS_Store
+
+# Claude Code local, per-machine settings
+.claude/settings.local.json
+
+# Local environment and secret files (see AGENTS.md: secrets are never committed)
+.env
+.env.*
