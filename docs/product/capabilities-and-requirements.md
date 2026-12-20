@@ -1,10 +1,12 @@
 # Product capabilities and functional requirements
 
-Status: Phase 1C closed on 2026-12-19. All ten capability groups, A to J, are written and decided by the owner, with some details still marked proposed. Three points left open at closure were decided by the owner on 2026-12-19, when Phase 1D was authorized: free-text special instructions (E4), allergy escalation timings (B7) and the telephone allergy question (B7).
+Status: Phase 1C closed on 2026-12-19. All ten capability groups, A to J, are written and decided by the owner, with some details still marked proposed. Three points left open at closure were decided by the owner on 2026-12-19, when Phase 1D was authorized: free-text special instructions (E4), allergy escalation timings (B7) and the telephone allergy question (B7). Further owner decisions made on 2026-12-19 during Phase 1D are recorded in A1, A2, A5, B7, C1, C2, C5, C7, C8, C9, C10, C11, D3, D5, D9, D10, E2, E3, E4, E6, E7, ER3, F2, F3, F4, F5, F9, F10, F11, F15, H4, I5, J3, J8, X2 and X4.
+
+Phase 1D, user journeys and business workflows, was closed on 2026-12-19 after its consolidated review. The corrections from that review, JR-01 to JR-20, are applied here and recorded in the review file.
 
 - Five review rounds were carried out on 2026-12-19, ending with a final consolidated review. The record is in [reviews/2026-12-19-requirements-groups-a-b-c.md](../../reviews/2026-12-19-requirements-groups-a-b-c.md).
 - The "Phase 1C summary" lists the MVP, later capabilities, remaining proposals, provisional thresholds and open items by phase.
-- Phase 1D, user journeys and business workflows, was authorized on 2026-12-19.
+- The Phase 1D journeys are in [user-journeys-and-workflows.md](user-journeys-and-workflows.md). Phase 1E has not started.
 
 ## How to read this document
 
@@ -105,7 +107,7 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
 
 - AI disclosure to callers.
 - Recording and transcription, including what the AI and telephony providers do with call audio.
-- Messaging consent, opt-outs and communication preferences.
+- Messaging consent, opt-outs and communication preferences, including ongoing consent, its wording and its evidence (C8).
 - Carrier registration for business text messages.
 - Data retention periods, data ownership, and access and deletion requests.
 - Sales tax treatment, including combination meals and the relevant food categories. A single location tax rate and a taxable-item setting must not be assumed to cover every California restaurant.
@@ -114,6 +116,7 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
 - California marketplace facilitator rules, and the ordering-agency relationship between LogicShades and each restaurant.
 - Legal responsibility for collecting, reporting and remitting sales tax, verified by a professional.
 - Restaurant food safety procedures for allergies, and the associated legal responsibilities.
+- No-show and refund policies applied to prepaid orders (F10).
 
 ## Group A. Platform foundation
 
@@ -126,10 +129,14 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - Onboarding includes price and tax verification against the restaurant's existing POS (B2).
   - Onboarding includes conversation tests. Critical ordering and safety scenarios must pass before automatic order acceptance is enabled (D9).
   - The telephone answering mode is set during onboarding where it depends on the restaurant's carrier (D2).
+  - Onboarding includes a short practical staff walkthrough covering: receiving and acknowledging orders; marking orders Ready and Collected; payment at pickup; prepaid orders; pausing and resuming ordering; allergy warnings; callback requests; connectivity failures; and device takeover. It is given to staff and to the owner. It also covers the owner's acknowledgement when the kitchen device is unavailable (A2), and raising the preparation estimate during a rush before using a routine pause, where appropriate. An immediate pause for a genuine safety or operational problem is never discouraged.
+  - Onboarding follows a simple documented checklist. It includes the staff walkthrough and the owner's confirmation of the price and tax comparison.
+  - The prerequisites that apply to a channel are verified before that channel goes live.
+  - A failed optional capability does not unnecessarily block an otherwise valid deployment.
+  - No separate onboarding management system is built.
 - **Proposed:**
   - A location has a name, address, time zone, contact phone, business hours and ordering hours, and a verified staff number where one is used (D3).
-  - Onboarding follows a checklist: profile, hours, menu, price and tax verification, restaurant knowledge, phone setup, conversation tests, owner account, order screen device, the POS payment workflow the restaurant will use, with its verification (H4), and a test order.
-  - A location does not go live on a channel until its checklist is complete, and the owner has confirmed the price and tax comparison.
+  - The checklist covers: profile, hours, menu, price and tax verification, restaurant knowledge, phone setup, conversation tests, owner account, order screen device, the POS payment workflow the restaurant will use, with its verification (H4), and a test order.
 
 ### A2. Roles and the shared order screen
 
@@ -139,12 +146,26 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - Staff have no individual accounts. They work on an authorized shared device, and routine actions are attributed to that device.
   - Routine staff actions are: acknowledge, set the pickup time, mark ready and collected, cancel with a reason, flag an allergy on an order, mark items sold out and restore them, set the rush level, pause and resume new orders, record callback outcomes, and record that a payment was collected externally (F4).
   - The owner authorizes a device and can revoke it. A device works only for its own restaurant and location.
+  - **Working through an internet outage.** Decided by the owner on 2026-12-19.
+    - The restaurant owner can sign in through a mobile browser and manage live orders.
+    - An authorized second device using mobile data can be made the primary alert device by hand.
+    - A location has only one primary alert device at a time, and the order screen shows clearly which device receives alerts.
+    - All existing permissions and safety checks are preserved.
+    - The same order action is never applied twice across devices.
+    - A device takeover never silently resumes paused ordering.
+    - An optional authorized backup device can be set up at onboarding. The owner designates the primary alert device.
+  - **The owner's acknowledgement when the primary alert device is unavailable.**
+    - The owner is shown a prominent warning.
+    - An acknowledgement stops escalation only after the owner explicitly confirms that the kitchen has actually received the order.
+    - Viewing an order remotely does not count as kitchen acknowledgement.
+    - If the kitchen cannot be reached, the existing escalation, customer warning and resolution workflow continue (C7).
+    - An owner who is physically operating the restaurant can use the device takeover above.
+    - Not introduced: automatic device switching, offline synchronization, native mobile applications and store hubs.
   - Sensitive actions, including refunds and account settings, require the owner to authenticate individually. Elevated access ends when the owner-only operation is finished.
   - Every action is authorized on the server for the restaurant, location and role or device.
   - Changes to users, devices, channel settings, menus and anything financial are recorded with who or which device, when, and what changed. LogicShades access to a restaurant's data is recorded.
-- **Proposed:**
-  - Each pilot location has one designated primary alert device. Order screen readiness (ER3) is judged on that device.
-  - Staff can move an order back one status to correct a mistake (C10).
+  - Order screen readiness is judged on the location's primary alert device. A newly designated primary alert device completes the audible readiness check before it counts as ready (ER3).
+  - Staff can correct an accidental status change (C10).
 
 ### A3. Channel modes and switches
 
@@ -167,6 +188,13 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - Clearing one pause never clears another pause or any unrelated restriction.
   - While a pause applies, existing orders stay visible and operational, and questions are still answered where the channel allows.
   - No additional reminder timers are attached to pauses.
+  - Three things are kept distinct:
+
+    | | Set by | Effect on orders not yet accepted | Cleared by |
+    |---|---|---|---|
+    | Routine pause | Staff or the owner | New checkouts stop. Open web checkouts expire (F5). A telephone order the customer had just validly confirmed is honoured where operationally possible (C1) | The timer, or staff or the owner |
+    | Safety pause | The system, at the 2-minute step (C7) | Nothing further is accepted | Authorized restaurant personnel, explicitly |
+    | Emergency closure | The owner | Overrides acceptance of anything not already validly accepted (C1) | The owner, explicitly |
 - **Decided:** each pause is recorded when set and when cleared, with who or what did it.
 
 ### A5. Subscription, billing and usage
@@ -176,6 +204,7 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - Usage is tracked from the first day.
   - Capabilities are sold individually, per location.
   - Pricing is not final; $149 per location per month is a discovery placeholder. No unlimited-usage promise.
+  - Restaurant suspension and offboarding follow a documented checklist. It covers: outstanding orders; callback requests; refunds; financial exceptions; data export; the safe removal of telephone forwarding; device revocation; and payment-provider access. An authorized way to resolve outstanding financial obligations is preserved during offboarding. No additional system is introduced for it.
 - **Proposed:** a subscription record lists a location's capabilities, the agreed price and the start date.
 
 ### A6. LogicShades platform administration
@@ -186,7 +215,11 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - An administrator may cancel an order only in exceptional cases, with the restaurant's authorization, a recorded reason and an audit trail.
   - An administrator may help maintain a menu when the owner explicitly authorizes it, fully audited.
   - Administrator access is restricted to the information needed to support a restaurant, and every use of a support view is recorded (X2).
-- **Proposed:** the administrator can create a restaurant, set entitlements, apply or lift platform restrictions, see usage per location, and see any location where an order is unacknowledged or ordering is not open.
+  - The administrator can create a restaurant, set entitlements, apply or lift platform restrictions, see usage per location, and see any location where an order is unacknowledged or ordering is not open. Approved by the owner on 2026-12-19, within these limits:
+    - access is limited to the information necessary for support;
+    - restaurant data isolation is preserved;
+    - authorized administrative actions are recorded;
+    - the administrator has no unrestricted authority over a restaurant's orders, payments or refunds.
 
 ## Group B. Menu, hours, availability and restaurant knowledge
 
@@ -265,6 +298,9 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - An item sold out for the day stays unavailable across lunch and dinner, and resets for the next business day unless otherwise specified.
   - When a caller asks for an unavailable item, the AI offers available alternatives. It substitutes only after the customer agrees, and never silently. An unavailable item does not close the channel.
   - An accepted order is not changed when an item sells out afterwards.
+  - **When part of a prepaid order cannot be fulfilled.** Items are never substituted silently, and an agreed price is never changed. Staff contact the customer, and one of two things follows:
+    - with the customer's agreement, the rest of the order is fulfilled, and the refund owed is completed by the owner through the existing refund workflow (F9);
+    - or the order is cancelled for a restaurant-related reason, which refunds it in full (C11).
 - **Proposed:** when an accepted order can no longer be fulfilled, staff contact the customer and cancel it with the reason "item unavailable" (C11).
 
 ### B6. Restaurant knowledge
@@ -308,14 +344,17 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
     - the AI offers a transfer or a callback.
   - An order must be reliably associated with the customer interaction before any order-specific information is disclosed or any change is applied. If the order cannot be reliably identified, the matter is escalated to staff without exposing another customer's information.
   - An accepted order is not silently modified or cancelled because of an allergy disclosure.
+  - The handling of an allergy reported after the order was collected is documented, subject to appropriate professional safety review before launch.
   - Allergy scenarios are part of the mandatory onboarding and pilot safety checks (D9).
   - Restaurant food safety procedures and the associated legal responsibilities are subject to professional verification before launch.
-- **Proposed:**
+  - **Reporting a safety concern.** An unverified caller can report a safety concern without being given any information about an order. Staff receive the concern even when the order cannot immediately be identified. An order is never changed or cancelled automatically because of an unverified request.
+  - **Resolving an allergy warning.** A warning is resolved only by one explicit staff action, in which staff confirm that the concern has been reviewed and appropriately resolved. The responsible device or user, the time and the outcome are recorded. A routine acknowledgement does not clear a warning, and neither does opening a callback request. No additional approval system is introduced.
+  - An order counts as reliably identified in the conversation or checkout that placed it. In a later conversation, the verification in D4 applies.
+  - An ambiguous allergy-related request, one that could be either a preference or a safety matter, is routed to human review before acceptance. Decided by the owner on 2026-12-19 for the working requirements.
+- **Proposed.** These are safety-related:
   - "The affected order" means the whole order.
-  - A request that could be either a preference or a safety matter is treated as a safety matter.
   - A dietary attribute is relayed as the restaurant's own statement, not as a guarantee.
   - A kitchen note is not a promise, and cannot add anything that has a price. Every kitchen note is shown prominently with the order.
-  - An order counts as reliably identified in the conversation or checkout that placed it. In a later conversation, the verification in D4 applies.
 
 ## Channel state and eligibility
 
@@ -353,14 +392,16 @@ An unavailable item leads to an offer of alternatives (B5), not to a refusal of 
 
 - **Decided:**
   - The order screen is ready when the opening readiness check has been done and the device has been in contact with the system within the last 60 seconds. (**Provisional** value; this is the only connectivity threshold.)
-  - Staff can perform the opening readiness check before ordering hours begin.
+  - **The opening readiness check.** One audible readiness check is required in each service period before automatic ordering becomes available: the primary alert device plays its order alert, and staff confirm they heard it. Staff can do it before ordering hours begin.
+  - Restaurant information and access to existing orders stay available, where appropriate, before the check is done.
+  - A previously checked device that reconnects during the same service period does not need another check.
+  - A newly designated primary alert device must complete the audible check (A2).
+  - A device takeover or a reconnection never silently removes an existing manual pause or safety pause.
+  - There is one primary alert device for each location.
+  - The owner is alerted once for each outage occurrence, when the screen is not ready during ordering hours. Repeated alerts are avoided while connectivity is unstable.
   - Readiness is shown by a simple visual indication on the order screen.
-  - There are no other connectivity timers and no device-monitoring features.
+  - There are no other connectivity timers and no device-monitoring features. No additional timers are introduced.
   - Technical reliability is validated in the architecture and testing phases.
-- **Proposed:**
-  - The opening readiness check is one action per service period: the screen plays its order alert and staff confirm they heard it.
-  - A screen that regains contact is ready again without repeating the check.
-  - If the screen is not ready while ordering hours are in effect, the owner is alerted once for that occurrence.
 - **To verify in the architecture or hardware evaluation:** whether the chosen device can sound an alert when asleep, locked or muted, and whether orders already shown stay visible when the connection drops.
 
 ## Group C. Orders and the order screen
@@ -400,13 +441,22 @@ Between customer confirmation and acceptance:
 - An order exists only after step 9 succeeds. The customer is never told an order is placed before then.
 - For an order paid online, payment is taken and verified before acceptance is finalized, and the kitchen receives the order only when payment and acceptance are both established (F5).
 - Once the customer has explicitly confirmed a valid order, processing continues even if the call disconnects.
-- A normal ordering cutoff or a routine manual pause that takes effect immediately after a valid confirmation does not void it. The confirmation is honoured where operationally possible.
+- A normal ordering cutoff or a routine manual pause that takes effect immediately after a valid telephone confirmation does not void it. The confirmation is honoured where operationally possible. A web payment form that has been opened is not an accepted order, and a pause expires it (F5).
 - These are never bypassed: a safety pause; an order screen that is not ready; an emergency restaurant closure; an unavailable item; an invalid price; any other critical eligibility restriction.
 - If acceptance fails, the customer is told the outcome through an available permitted channel, with a fallback (C9).
 - Reconfirmation is needed only when the quoted price, the order contents or the preparation commitment actually changes. The clock advancing during the conversation is not a change.
 - The quoted pickup estimate is preserved where feasible.
 
-**Proposed:** an emergency closure is the owner marking the location closed with immediate effect. A manual pause set from the order screen is treated as routine.
+**Emergency closure.** Decided by the owner on 2026-12-19.
+
+- The owner can declare an emergency closure, which takes effect immediately.
+- Staff can immediately pause new orders. A pause set from the order screen is treated as routine.
+- Existing accepted orders remain visible and require explicit resolution.
+- Affected customers are contacted through the approved channels.
+- The financial correction and refund requirements are preserved (F9).
+- An emergency closure overrides acceptance of any order that has not already been validly accepted.
+- The owner explicitly ends an emergency closure, once the restaurant is operationally ready.
+- Reopening does not automatically clear any other active pause or safety restriction. The existing readiness checks still apply (ER3, A4).
 
 ### C2. Order statuses
 
@@ -422,6 +472,11 @@ Between customer confirmation and acceptance:
 
 - An order can be cancelled from any status before Collected.
 - No order changes status automatically after acceptance. No accepted order is silently cancelled, expired or classified as uncollected.
+- **Direct collection.** Staff can mark an Acknowledged order Collected without first marking it Ready, when the customer is already present.
+  - The applicable payment checks are preserved, and so are unresolved allergy warnings and safety restrictions (B7).
+  - The actual collection time is recorded. No Ready time is created.
+  - No Ready message is sent, and no pickup reminder follows.
+  - Reports handle the missing Ready event correctly (J3).
 
 ### C3. What an order needs
 
@@ -430,8 +485,8 @@ Between customer confirmation and acceptance:
   - A contact telephone number is required for every accepted telephone, web and QR order. If a caller's number is withheld, the AI asks for one.
   - MVP fulfilment is ASAP pickup only: the pickup time is the current estimate. Scheduled pickup is deferred, and a request for a later pickup time is routed to restaurant staff.
   - Changes to an accepted order are routed to restaurant staff. The AI does not change an accepted order.
+  - Each restaurant sets its automatic acceptance limit, based on order value. The same definition of order value applies to telephone, web and QR orders: the food subtotal, as in J1.
 - **Proposed:**
-  - The automatic acceptance limit is expressed as an order total.
   - When a request is not supported, the AI says so plainly and offers a transfer or a callback request. This covers a chosen pickup time, an order for another day, delivery, and a change to an accepted order.
 - **Known limitation:** an accepted order cannot be edited in the MVP. If staff agree a change with the customer by phone, the order screen still shows the original items and total.
 
@@ -458,6 +513,7 @@ Between customer confirmation and acceptance:
 
 - **Decided:**
   - A transfer goes to the verified staff number. Call routing never loops back to the AI.
+  - A customer is never directed along a telephone route that returns to the AI, and is never told that staff can be reached immediately when they cannot.
   - A connected order screen does not establish that staff can answer a telephone call.
   - Before attempting a transfer, the AI offers to take callback details in case the transfer fails. The customer is not forced to give them. A voicemail answering a transfer is not treated as successful human contact (D3).
   - If a transfer fails or is unavailable, the AI offers a callback and obtains the customer's agreement.
@@ -466,7 +522,33 @@ Between customer confirmation and acceptance:
   - No specific callback time is promised unless the restaurant has committed to one.
   - A callback request holds: customer name, callback number, reason, requested items, quantities, modifiers, relevant customer notes, requested timing, and the time of the request.
   - The order details in a callback request are unconfirmed. They are clearly distinguished from an accepted order, and create no order and no financial commitment.
-  - Callback requests appear in one list on the existing order screen, with a simple notification when a new one arrives.
+  - Callback requests appear in one list on the existing order screen.
+  - A callback request carrying a potential food order alerts staff immediately, repeats after one minute, and alerts the owner at two minutes only if nobody has opened the request. It reuses the timings in C7.
+    - It never sets a safety pause.
+    - It stays visible until it is resolved.
+    - The order screen makes it unmistakable that it is an inquiry and that no order has been accepted.
+  - Any other callback request gives a simple notification when it arrives. An ordinary information request raises no alert.
+  - **A request about an existing order** — an allergy or other safety report, a change request or a cancellation request — gets immediate staff attention through the same alert and escalation.
+    - A safety report about an existing order stays actionable when new ordering is paused or unavailable.
+    - Staff receive it even when the order cannot immediately be identified (B7).
+    - An order is never changed or cancelled automatically on an unverified request.
+    - Opening the request never resolves an allergy warning (B7).
+  - Opening a callback request marks it as seen and stops the repeated alerts. Seen and resolved are separate conditions.
+  - An unresolved request stays visible until staff record an outcome.
+  - A request received outside ordering hours becomes actionable at the next opening.
+  - A catering inquiry keeps its existing simple notification (G5).
+  - A callback request never triggers an ordering safety pause.
+  - An order-related callback is not promised during an operational outage unless there is a reliable path for the restaurant to receive it.
+  - A callback can be taken outside ordering hours, for the next opening. Existing callback requests are preserved. Catering inquiries stay separate (G5).
+  - Manual order creation by staff is not built in the MVP. A converted callback follows the restaurant's existing sales process, including at a restaurant without a POS.
+  - A converted callback never silently bypasses an online-payment-only policy. An exception requires the restaurant's explicit authorization, or the customer is directed to an eligible prepaid checkout.
+  - **Standing authorization.** For an online-payment-only restaurant, the owner may choose whether staff can accept manually confirmed callback orders for payment at pickup. The choice is recorded during onboarding and is disabled by default.
+    - It applies only to explicitly confirmed callback conversions. It does not change the ordinary telephone or web payment policies (F3).
+    - An inquiry is never converted into an order automatically.
+    - Staff resolve an allergy or other special requirement before agreeing to fulfil the order.
+    - A customer is not sent back through a checkout that would reject the same unresolved condition.
+    - Where the exception is not available, staff explain the available alternatives or decline the request.
+  - A callback conversion is recorded separately from orders processed by LogicShades.
   - Staff record an outcome: Contacted, Converted, Unreachable, Duplicate or No longer required. Staff may optionally record the value of a converted order, for reporting.
   - A converted callback is reported as a converted inquiry, never as an accepted order.
   - Large orders and catering requests are callback requests with that reason. Catering requests stay visible until they have an outcome.
@@ -474,9 +556,6 @@ Between customer confirmation and acceptance:
   - This stays lightweight. It is not a CRM and not a staff messaging system.
 - **Proposed:**
   - The number given to a customer for reaching the restaurant is the restaurant's public number in Staff-first, and the verified staff number in AI-first.
-  - A callback is treated as unavailable while the order screen is not ready during ordering hours, because staff would not see it.
-  - Outside ordering hours a callback can be offered, and the AI says the restaurant will see the request when it next opens.
-  - Staff cannot create an order on the order screen. An order taken by staff after a callback lives in the restaurant's POS.
 
 ### C6. Preparation time and rush control
 
@@ -502,44 +581,101 @@ Between customer confirmation and acceptance:
 | After 5 minutes, or half the originally quoted preparation time, whichever is earlier | The customer receives the unacknowledged-order warning (C9) |
 
 - The 2-minute escalation is a business rule about unacknowledged orders. It is separate from order screen readiness (ER3).
+- The provisional 2-minute automatic safety pause is retained for the pilot. The pilot measures the number of automatic pauses, their duration, the number of affected locations, and the time until ordering resumes. Existing operational records and reporting are used, and no other dashboard is introduced (J8). The threshold is reassessed using pilot evidence.
 - The customer is never told that an accepted order is unconfirmed. The warning uses wording such as: "Your order has been received, but the kitchen has not yet acknowledged it. Please wait for an updated pickup time before travelling to the restaurant."
 - Internal escalation continues until restaurant staff or the owner resolve the order, by acknowledging or cancelling it.
 - The customer is told the eventual outcome through an available permitted channel.
+- A customer who received the warning is told when staff acknowledge the order (C9). No other text is sent on acknowledgement.
 - When staff acknowledge, they can set or adjust the preparation time in the same action.
 - No automated outbound voice calls in the first release.
 
-**Proposed:** the owner is alerted by text message.
+**Owner escalation.** Approved by the owner on 2026-12-19.
+
+- A text message is the primary way the owner is alerted.
+- Unresolved alerts stay visible on the order screen.
+- A failed text never counts as acknowledgement or resolution.
+- No other notification platform is introduced in the MVP.
+- When the primary alert device is unavailable, the owner's acknowledgement follows A2.
 
 ### C8. Consent and communication preferences
 
-**Decided.**
+**Decided.** Revised by the owner on 2026-12-19. The wording a customer hears or reads is not legally approved, and is verified before the pilot.
 
 - The AI introduces itself as an AI assistant at the beginning of the call.
-- Permission to send order updates by SMS is requested on each applicable order, separately from anything else, and the number they will go to is confirmed.
-- Permission is not requested while an earlier opt-out for that number at that restaurant remains active. A verbal yes never overrides a recorded provider opt-out. Valid re-subscription procedures are respected (D5).
-- A customer can decline SMS and still order.
+- **Direction.** Ongoing consent for order texts, held separately for each restaurant, is the preferred product direction. It is subject to provider and legal verification. Per-order consent is retained as the pilot fallback, where its own consent process has been verified. There is one consent mechanism, and the two differ only in the scope the customer is asked to agree to. Two independent consent systems are not built.
+- **Giving consent.** The customer gives explicit consent covering the current order and future orders from the named restaurant. Silence or an unclear answer is never consent. A customer can decline and still order.
+- Consent is held independently for each restaurant, and communication preferences are specific to each restaurant.
+- These purposes are kept separate, and one never implies another: transactional order notifications; verification codes; missed-call recovery; and marketing. Marketing is outside the MVP. Consent for order texts is never used for marketing, loyalty, promotions or review requests.
+- Verifying a telephone number does not itself establish consent to receive texts.
+- Caller ID alone never establishes a customer's identity, ownership of a telephone number, or authorization to reuse a consent.
+- A message is never sent automatically simply because an incoming number matches a stored record.
+- **Reusing a consent.** The conditions under which a stored consent may be reused without asking again are established during provider and legal verification. Where ongoing consent cannot be reliably established, the approved per-order consent process is used. Where neither method is approved, ordering continues through a workflow without optional text notifications.
+- Mandatory customer accounts and additional telephone verification steps are not introduced solely to support persistent consent, without further approval.
+- Previous consent history, previous orders and customer details are never disclosed to an unverified caller.
+- **Confirmation.** An appropriate consent confirmation is sent where one is required. It is not sent twice where the provider already sends one. It is separate from order acceptance, and never implies that an order was accepted.
+- **Opt-out.** An opt-out is respected immediately. Declining texts for the current order is distinguished from withdrawing ongoing consent. An unqualified request to stop texts is treated as an opt-out. A food order is never cancelled because of one (D5).
+- **Re-subscription.** Only a valid re-subscription initiated by the customer restores an opted-out number. Permission is not requested while an opt-out for that number at that restaurant remains active, and a verbal yes never overrides a recorded provider opt-out (D5).
+- **Expiry.** Ongoing consent lapses after twelve months without an order from that number at that restaurant. This is a **provisional** product policy only. It is not assumed to solve reassigned or deactivated numbers, which are investigated together with the safeguards a provider supports.
+- **Evidence.** Sufficient evidence of consent is kept, without audio recording, permanent transcripts, customer accounts or a CRM.
+- **When texts are unavailable.** The private order page and the other approved alternatives are preserved. The AI uses neutral wording: it says that text updates are unavailable for that number and how the customer can restore them, without disclosing any consent or opt-out history. It gives the information verbally, and an eligible order is still completed without optional texts. Text delivery is never promised when eligibility is unknown. A reply the provider already sends to an opt-out is not duplicated. Anything urgent is flagged on the order screen for staff to call the customer, provided a usable callback number exists.
+- A verification code never silently bypasses a provider's or a customer's opt-out (E6).
 - The customer's choice applies to every notification in C9.
-- When messaging is not permitted or not available, the AI explains this to the customer where they are still on the call and gives the information verbally. Anything urgent is flagged on the order screen for staff to call the customer, provided a usable callback number exists.
-- Communication preferences are specific to each restaurant.
-- Four purposes are kept separate, and one never implies another: verifying a telephone number; transactional order messages; missed-call recovery; and marketing.
+
+**Proposed** detail. Not approved.
+
+- Candidate conditions for reusing a consent, to be put to provider and legal verification: the number was verified by a one-time code in that web checkout; or the call arrives from the contact number the customer confirms, with a spoken notice of where updates will go and how to decline. Neither is approved. Until one is, the customer is asked on each order.
+- The consent record holds: the restaurant; the telephone number; the status and scope; when it was given; the channel; the wording version; and the opt-out and re-subscription history.
+
+**To verify, in Phase 1E and before the pilot.** What the sources say is summarized in D10.
+
+Legal:
+
+- The spoken and written consent wording.
+- Whether a structured record of verbal consent, without audio, is sufficient evidence.
+- California requirements, which have not been read.
+- The FCC's consent revocation rules. A final rule took effect on 2026-11-25, and a further proposal on a shorter deadline and a "revoke all" method is open. Neither has been read in full.
+- Reassigned and deactivated numbers.
+- The conditions under which a stored consent may be reused without asking again, and whether not repeating the question discloses anything about a number.
+- Whether a verification code may be sent after an opt-out, and whether any order message may be sent without this consent. Neither is assumed.
+
+Provider:
+
+- Whether verbal consent is acceptable for a platform's users. Twilio's policy requires a platform to make its customers obtain "prior express written consent"; Telnyx's guide accepts verbal consent with a spoken disclosure.
+- The disclosures that must be spoken when consent is asked, and how long they make the call.
+- Whether the provider sends the consent confirmation and the opt-out replies itself, and whether they can be changed.
+- The scope of an opt-out; whether opt-out state can be read; whether an opt-out given verbally can be added to the provider's block.
+- Whether the provider supplies deactivated numbers.
+- Registration for each restaurant, its lead time and its cost.
 
 ### C9. Customer notifications
 
-**Decided.** This is the only list of customer notification events. Each is sent at most once per order, except an updated pickup time, which can recur. A failed SMS never blocks or cancels an order.
+**Decided.** This is the only list of customer notification events. Each is sent at most once per order, except a pickup delay, which can recur. A failed SMS never blocks or cancels an order.
 
 | Notification | Sent when | If SMS is not permitted or fails |
 |---|---|---|
-| Order acknowledgement | Staff acknowledge. Carries the confirmed pickup time | Nothing further; the customer heard the estimate on the call |
-| Updated pickup time, including a significant preparation delay | The pickup time moves 10 minutes or more later than the last time the customer was given | Flagged for staff to call |
+| Order acceptance | The order is accepted. Carries the order reference, the total and the estimated pickup time. For telephone, web and QR orders | Nothing further. If the call ended before the order number was given, the order is flagged for staff: the customer may not know it was placed |
+| Pickup delay | The revised estimate is at least 10 minutes later than the last estimate communicated to the customer. Delays are measured cumulatively against that estimate, so several smaller delays cannot build up unannounced | Flagged for staff to call |
 | Ready for pickup | Staff mark the order Ready | Nothing further |
 | Pickup reminder | 30 minutes after the order was marked Ready, if it is still Ready. One only | Nothing further |
 | Failed order acceptance | The customer confirmed, acceptance failed, and the customer is no longer on the call | Flagged for staff to call |
-| Dropped-call follow-up | The order was accepted and the call ended before the order number was given. Carries the order number, total and estimate | Flagged for staff: the customer may not know the order was placed |
 | Unacknowledged-order warning | The time in C7 passes with the order still unacknowledged | Flagged for staff and the owner to call |
-| Cancellation | An accepted order is cancelled | Flagged for staff to call, unless staff cancelled while speaking to the customer |
-| Payment outcome | A payment could not be completed, or a payment was reversed or refunded (F5, F9) | Flagged for staff to call |
+| Acknowledgement after a warning | Staff acknowledge an order whose customer had received the unacknowledged-order warning. Says the kitchen has the order, with the pickup time | Nothing further. Staff and the owner were already flagged to call |
+| Cancellation | An accepted order is cancelled, other than as a duplicate, a test or a no-show | Flagged for staff to call, unless staff cancelled while speaking to the customer |
+| No-show policy outcome | A prepaid order is closed as Not collected. States the outcome under the restaurant's policy | The status is on the customer's private page (E7) |
+| Payment outcome | A payment could not be completed, or a payment was reversed or refunded (F5, F9) | The status is on the customer's private page (E7). A financial exception is visible to the restaurant owner when follow-up is necessary (F5) |
 
-For a web order, the private order page (E7) always shows the same information, whether or not SMS is permitted.
+- Several messages with essentially the same information are not sent. The acceptance text replaces the earlier dropped-call follow-up.
+- Automatic acceptance and staff acknowledgement stay distinct. The acceptance text never says that staff have seen the order.
+- A consent confirmation is a separate message from the acceptance text (C8).
+- A duplicate or test cancellation sends no routine cancellation notification. An unpaid no-show needs no cancellation text and no staff call by default.
+- Where money is concerned, a refund that is owed, one that has been initiated and one that has been confirmed are clearly distinguished. Genuine financial and payment notifications are preserved, and so are the consent and opt-out requirements (C8).
+- A call that staff are required to make is shown on the relevant order. An outstanding safety or financial obligation is never cleared silently when an order closes.
+- No text is sent merely because staff acknowledge an order. Acknowledgement stays visible on the private order page (E7).
+- A normal successful order needs only two texts: the acceptance text and the Ready text. A separately required consent confirmation is not counted.
+- Two notifications describing the same event are never sent.
+- The Ready, cancellation, reminder and applicable financial notifications are preserved, and so are the escalation and safety rules in C7.
+
+For a web order, the private page (E7) always shows the same information, whether or not SMS is permitted. That includes a checkout that produced no accepted order.
 
 The reminder is not sent after collection, cancellation or a status correction, and never causes an order to be classified as uncollected.
 
@@ -550,10 +686,12 @@ The reminder is not sent after collection, cancellation or a status correction, 
   - When staff reverse an incorrect Ready status after the customer has been notified, the order screen visibly prompts staff to contact the customer.
   - A forgotten Collected action is an operational exception for restaurant staff. It is not a financial exception (F9).
   - Unresolved callback requests are flagged at the end of a service period.
-- **Proposed:**
-  - Staff can move an order back one status: Ready to Acknowledged, or Collected to Ready. The correction is recorded. No message is sent by a correction.
-  - Cancelling asks for a reason and one confirming action before anything is sent.
-  - At the end of a service period, orders not yet Collected or Cancelled and callback requests without an outcome stay on the order screen, marked as unresolved, until staff resolve them. There is no separate shift-close workflow.
+  - **Accidental status changes.** Ready may return to Acknowledged. Collected may return to its actual preceding status.
+    - Each correction is recorded, with the responsible user or device.
+    - A correction never automatically reverses or repeats a payment, and never automatically repeats a customer notification.
+    - The actual payment history is preserved.
+    - Cancellation remains final (C11).
+  - Unresolved orders, callback requests and operational exceptions stay visible until they are resolved. At the end of a service period they are marked as unresolved. There is no separate shift-close workflow.
 
 ### C11. Cancellations
 
@@ -565,6 +703,10 @@ The reminder is not sent after collection, cancellation or a status correction, 
 - An uncollected order is closed by staff with the reason "Not collected", and is separately identifiable in reporting.
 - A cancellation and a refund are separate records, and refunding never changes the order's status.
 - A cancelled prepaid order stays flagged until its financial outcome is resolved. It never disappears without one.
+- A cancellation is irreversible. It requires an explicit confirmation that shows its financial consequences.
+- Staff can cancel for the approved restaurant-related reasons. The safeguards are the financial consequence warning, the confirmation, the recorded reason, the audit history and the notification to the owner. No second approval system is introduced.
+- An order should be marked Not collected only after the appropriate pickup opportunity has passed, normally at the close of service.
+- A customer who arrives after an order was closed as Not collected is served at the restaurant's discretion, through its own sales process. The finalized cancellation is not reopened. For a prepaid order, the owner decides whether a refund is due (F10).
 - Refunds and reversals are specified in F9.
 
 ### C12. Existing orders, duplicates and unpaid orders
@@ -578,6 +720,7 @@ The reminder is not sent after collection, cancellation or a status correction, 
   - **An intentional additional order** is a separate customer confirmation, even when its contents are identical. Matching telephone numbers and order contents alone never determine a duplicate.
   - **A potentially suspicious repeated unpaid order** is directed to staff, without telling the customer why.
 - **The unpaid-order safeguard.** A further unpaid order from the same contact number, at the same location and in the current service period, while an earlier one is still open, is not accepted automatically. It goes to staff through a transfer or a callback request.
+- On the web, the customer is given neutral wording that discloses neither the existence of another order nor why the safeguard applied. They are offered eligible online payment or a staff callback, which follows the existing callback workflow (C5). Another accepted order is never created automatically.
 - An unresolved order from an earlier service period never prevents a customer from ordering again.
 - No automated customer blacklists and no complex fraud prevention.
 
@@ -613,9 +756,8 @@ Covers AI conversations, telephone ordering, human handoff, replies to order tex
   - The restaurant's existing public telephone number is preserved wherever technically feasible.
   - No complex telephone routing system.
   - Where the mode depends on configuration at the restaurant's telephone carrier, setting it is part of onboarding. An immediate in-application mode change is not assumed to be possible with every provider.
-- **Proposed:**
-  - The answering mode decides who answers first. What the AI does once it answers is decided separately by the channel state (ER1).
-  - The restaurant's own line uses its carrier's call forwarding, and the number stays with the restaurant. The owner can then turn forwarding off at the carrier without LogicShades.
+  - The restaurant's own line uses its carrier's call forwarding, and the number stays with the restaurant. The owner can then turn forwarding off at the carrier without LogicShades. Approved by the owner on 2026-12-19, subject to carrier verification (D10).
+- **Proposed:** the answering mode decides who answers first. What the AI does once it answers is decided separately by the channel state (ER1).
 
 ### D3. Human transfers, reliability and fallback
 
@@ -635,7 +777,8 @@ Covers AI conversations, telephone ordering, human handoff, replies to order tex
     - leaves any existing accepted order as it is.
   - Restaurant telephone providers are not assumed to support identical functionality. Provider-specific behaviour is verified during technical design and at onboarding (D10).
   - No voicemail functionality is built in the first release.
-- **Proposed** behaviour for each situation:
+  - Where a restaurant has no reliable transfer destination, callback requests are preferred to transfers.
+- **Decided** behaviour for each situation. Approved by the owner on 2026-12-19, where consistent with earlier decisions. Items marked "to verify" stay open:
 
 | Situation | Expected behaviour |
 |---|---|
@@ -647,7 +790,7 @@ Covers AI conversations, telephone ordering, human handoff, replies to order tex
 | The AI fails before answering | The call goes to the verified staff number where one exists. Otherwise what the caller hears is to verify |
 | The AI fails after answering | The call is passed to the verified staff number where possible. No order exists unless it was already accepted. C1 and C9 apply to an order the customer had already confirmed |
 | A human transfer fails, or is answered by voicemail | The callback details taken before the transfer stand as a callback request. If none were taken and the caller is still on the line, the AI offers a callback |
-| The caller disconnects | Before customer confirmation: nothing is created, and the call is recorded as abandoned. After customer confirmation: processing continues (C1). After acceptance: the dropped-call follow-up applies (C9) |
+| The caller disconnects | Before customer confirmation: nothing is created, and the call is recorded as abandoned. After customer confirmation: processing continues (C1). After acceptance: the acceptance text applies, or the order is flagged for staff (C9) |
 | The telephony provider has an outage | Staff-first: the restaurant's phone still rings; unanswered calls are not picked up by the AI. AI-first: the owner turns forwarding off at the carrier. LogicShades notifies affected owners |
 | Caller ID is missing or unreliable | The AI asks for a contact number and confirms it. Caller ID alone is never treated as proof of who is calling (D4) |
 | The channel is Disabled while forwarding is still in place | A forwarded call goes to the verified staff number where one exists. Otherwise the call is declined, and what the caller hears is to verify. A lasting Disabled setting means removing forwarding at the carrier |
@@ -666,9 +809,9 @@ Covers AI conversations, telephone ordering, human handoff, replies to order tex
   - If verification fails, the AI offers human assistance and discloses no order information.
   - The capability is limited to active orders and the status information needed.
   - The AI does not modify, cancel or refund an accepted order.
-- **Proposed:**
   - The order number must match the contact number on the order, either the number the customer is calling from or one they state.
-  - Order status can be given in the Information only state.
+  - A safety concern can be reported without verifying or disclosing an existing order (B7).
+- **Proposed:** order status can be given in the Information only state.
 
 ### D5. Replies to order notifications
 
@@ -677,11 +820,12 @@ Covers AI conversations, telephone ordering, human handoff, replies to order tex
   - Provider-managed messaging behaviour is respected, and duplicate automatic responses are avoided.
   - A clear request to stop messages is recognized, including one written in ordinary language.
   - A food order is never cancelled automatically because of an SMS unsubscribe.
+  - An opt-out takes effect immediately in the product, whatever period the law allows (C8).
   - Particular care is taken with the word CANCEL, which messaging providers may treat as an opt-out. If a CANCEL message cannot receive an appropriate clarification through the provider, the associated active order is flagged for staff attention where it can be identified.
   - An unsupported reply gets a single response explaining how to contact the restaurant, where messaging permission allows.
   - Customers are never told that staff will read a reply. There is no staff messaging inbox.
   - Communication preferences are specific to each restaurant. One restaurant's opt-out must not unnecessarily affect unrelated restaurants.
-  - Separate messaging profiles and dedicated sending numbers per restaurant are investigated in Phase 1E.
+  - Phase 1E evaluates a separate messaging profile for each restaurant as well as a sending number for each restaurant. It investigates opt-out isolation, verification codes, registration requirements, recurring costs, and the fallback when a verification message cannot be delivered. No provider is selected yet. Documentation read as an input is summarized in D10.
 - **Proposed:**
   - The response to a stop request that may have been meant as an order cancellation says that messages have stopped, that the order is not cancelled, and how to reach the restaurant.
   - After an opt-out, the remaining notifications for an active order follow the "SMS not permitted" column in C9.
@@ -729,6 +873,7 @@ Covers AI conversations, telephone ordering, human handoff, replies to order tex
   - Pilot accuracy is evaluated through controlled onboarding test calls, ordering errors reported by the restaurant, ordering errors reported by customers, and manual feedback during the pilot.
   - Incorrect orders cannot always be identified from call outcomes, and the product does not claim to.
   - No AI quality-management platform is built.
+  - A simple manual process is used for reporting AI errors. No system is built for it.
 - **Decided, onboarding tests:**
   - The tests pass when they show: correct item identification; correct quantities; required modifiers asked for and recorded; correct pricing; an accurate order read-back; successful order submission; and appropriate handling of unsupported requests.
   - Critical ordering and safety scenarios must pass before automatic order acceptance is enabled. Allergy scenarios are part of the mandatory onboarding and pilot safety checks.
@@ -769,6 +914,24 @@ Messaging:
 - SMS delivery failure reporting.
 - Behaviour when a text is sent to a landline.
 
+**Provider documentation read as an evaluation input** on 2026-12-19. No provider is selected. Each point is rechecked in Phase 1E.
+
+| Source | What it says |
+|---|---|
+| Telnyx, opt-out keywords | Stop words are stop, stopall, stop all, unsubscribe, cancel, end and quit, and count only when they are the whole message. Start and unstop opt back in, and must be sent "to the exact same number they opted out from" |
+| Telnyx, scope of an opt-out | Per messaging profile: further messages "from numbers on the same messaging profile" to that recipient are not processed. A blocked send returns an error |
+| Telnyx, replies and lists | Telnyx sends the automatic replies. Keywords and replies can be customized. Retrieving the opt-out list is described as "coming soon" |
+| Telnyx, default replies | To an opt-out: "You have successfully been unsubscribed, you will not receive any more messages from this number. Reply START to re-subscribe." A similar reply confirms a re-subscription |
+| Telnyx, verbal consent | Its registration guide gives a verbal script: by providing the number the customer agrees to receive the named kind of texts from the named brand, with message frequency, message and data rates, STOP and HELP, and a statement that the number is not shared. The number is then recorded and a confirmation text is sent. Whether Telnyx or the sender sends that text is not stated |
+| Telnyx, registration | For a platform sending for other businesses, "each of your customers needs their own brand". Brand vetting is stated as 1 to 7 business days, and campaign review as 5 to 10. The registration must describe how end users consent. Verbal opt-in is accepted. Opt-in records are kept for at least four years |
+| Telnyx, confirmation messages | A campaign supplies opt-in, opt-out and help confirmation messages. The opt-in message names the brand and includes frequency, message and data rates, STOP and HELP |
+| Twilio, for comparison | Consent is given "by each recipient to each sender for each message subject", cannot be transferred, and must be provable. Reconfirming is recommended "if a significant amount of time has passed". A one-time verification code is listed as needing prior express consent. Opt-out handling is configured per messaging service. Each customer of a platform has its own brand |
+| Twilio, platforms | "You must require those End Users and customers to obtain prior express written consent from any downstream users of your software application or service." Verbal consent is not mentioned. The first message must include "Reply STOP to unsubscribe" or the equivalent |
+| FCC, consent revocation | The current rule names the words stop, quit, end, revoke, opt out, cancel and unsubscribe, and allows up to ten business days. A final rule, "Enhancing the Ability of Consumers To Control the Robocalls", took effect on 2026-11-25; its summary says a caller may treat a revocation as applying only to that category of informational messages, and may designate an exclusive way to revoke. A proposed rule published the same day would shorten the time allowed and require a "revoke all" method. Only the summaries were read |
+| CTIA Messaging Principles, May 2023 | An informational message needs express consent, which may be given verbally. A recurring programme sends an opt-in confirmation. An opt-in applies only to the sender and campaign it was given for. Consent records are kept, and deactivated numbers are removed from opt-in lists |
+
+Not found in the pages read: whether a platform can remove an opt-out itself; whether an automatic reply can be switched off; how a verification code is treated after an opt-out on Telnyx; and any fees.
+
 ## Group E. Direct web and QR ordering
 
 **Decided:** basic direct web ordering and basic QR ordering are owner-confirmed MVP capabilities (2026-12-19). This supersedes their earlier classification as a first expansion. Phase 1F evaluates effort and simplification, and does not remove them without the owner's explicit approval.
@@ -789,7 +952,7 @@ Web and QR orders reuse the requirements already recorded: the menu and price in
 ### E2. Menu browsing
 
 - **Decided:**
-  - The page provides: category navigation; basic text search; item names and descriptions; optional item photographs; prices; variants; required and optional modifiers; paid add-ons; dietary attributes where provided; quantity selection; special preparation instructions; sold-out indicators; and category availability.
+  - The page provides: category navigation; basic text search; item names and descriptions; optional item photographs; prices; variants; required and optional modifiers; paid add-ons; dietary attributes where provided; quantity selection; special preparation instructions, given once at checkout and not for each item (E4); sold-out indicators; and category availability.
   - Photographs are optional. An item can be published and sold without one.
   - Image management is kept simple.
   - Not built: advanced search, AI recommendations, image generation and image editing.
@@ -803,15 +966,16 @@ Web and QR orders reuse the requirements already recorded: the menu and price in
   - The customer can add, edit and remove items, change quantities and change modifiers, and review the complete cart.
   - The cart shows the subtotal, applicable taxes, applicable fees, the final total and the estimated pickup time.
   - Checkout is as a guest. No account, password, application download or registration is required.
+  - Permission for order texts is an optional choice that is not pre-selected. It is separate from acceptance of any general terms, and covers the current order and future orders from the named restaurant (C8).
   - Only the information necessary to fulfil the order is collected.
   - Prices, availability, business hours, preparation time and ordering eligibility are revalidated before an order is accepted.
   - If material information changes, the change is explained and the customer confirms again.
   - An interrupted checkout, a browser refresh or a repeated submission never creates a duplicate order (C12).
+  - The state of a previous checkout is recovered through the same authorized checkout session or a valid private link. Previous orders and payments are never exposed on the strength of a matching telephone number alone. Another payment attempt is prevented while a checkout is unresolved (F5).
 - **Proposed:**
   - The information collected is: a pickup name, a mobile number, the customer's choice about order texts, which is not pre-selected, and the answer to the allergy question.
   - Pickup is as soon as the order is ready (C3).
   - The cart is kept on the customer's device for a short time, so a refresh does not empty it. There is no recovery across devices.
-  - A customer who returns to the page on the same device sees the state of their last checkout before they can pay again: being confirmed, accepted, or not placed.
 
 ### E4. Allergy question and special instructions
 
@@ -819,6 +983,8 @@ Web and QR orders reuse the requirements already recorded: the menu and price in
   - The allergy question is mandatory for web and QR checkout, with an explicit Yes or No answer. No is never pre-selected.
   - When the answer is Yes: the order is not accepted automatically; no payment is collected; the page explains that the restaurant must confirm; and the customer is offered a human-assisted callback request containing the unconfirmed cart. The page states clearly that no order has been placed.
   - Restaurant-approved structured modifiers and preparation preferences are preferred.
+  - There is one optional free-text field for special instructions, at checkout. There are no free-text fields for individual items.
+  - Before the customer submits, the page explains that entering special instructions requires the restaurant's confirmation.
   - Free-text special instructions require human review before automatic acceptance or payment. Decided by the owner on 2026-12-19, replacing a narrower rule.
   - Common preferences are represented through structured menu modifiers wherever practical.
   - The customer is told clearly when a request needs the restaurant's confirmation, and that no order has been placed and nothing has been charged.
@@ -847,7 +1013,11 @@ Web and QR orders reuse the requirements already recorded: the menu and price in
 - An appropriate alternative is provided when verification cannot be completed.
 - Customer friction, messaging costs and the reduction in fraudulent orders are evaluated during the pilot.
 
-**Proposed:** the alternative is online payment, where the restaurant offers it, or the restaurant's contact number. A number verified this way counts as verified for the unpaid-order safeguard in C12, so a second unpaid order gets a plain explanation and the option to pay online.
+- When verification cannot be completed, the customer is offered online payment where it is enabled, or a reachable restaurant contact. The contact offered must not lead the customer into a forwarding loop.
+- Telephone verification may support the unpaid-order safeguard in C12. It never establishes a customer's identity, and never establishes ongoing permission to send texts, by itself (C8).
+- A verification code never silently bypasses a provider's or a customer's opt-out. Where one cannot be sent, the alternative above applies.
+
+A second unpaid order follows C12.
 
 ### E7. Order confirmation and tracking
 
@@ -855,14 +1025,19 @@ Web and QR orders reuse the requirements already recorded: the menu and price in
   - After acceptance, a confirmation page shows: the order number; the restaurant's name and address; the ordered items; the total; the payment status; the estimated pickup time; the current order status; and the restaurant's contact information.
   - Order tracking is private and needs no customer account. The customer can follow the order through Accepted, Acknowledged, Ready, Collected and Cancelled.
   - Order details are protected from unauthorized access. Customer information is never exposed through predictable order numbers or public addresses.
+  - The same private page shows the payment status of a checkout, including where no accepted order exists. It distinguishes a correction that has been initiated from one that has been confirmed, and gives a support reference and contact instructions (F5).
   - Tracking works when the customer declined SMS notifications.
   - The SMS notification lifecycle in C9 is reused.
+  - **The private tracking link.** Approved by the owner on 2026-12-19, for web, QR and telephone orders.
+    - The confirmation page is also the tracking page, reached through a private link that cannot be guessed. The order number alone gives access to nothing.
+    - Eligible acceptance texts carry the link (C9).
+    - Access is restricted to the individual checkout or order. Other orders and customer history are never revealed, and unnecessary personal information is avoided.
+    - An order whose confirmation was not seen to be viewed is described as "confirmation view unconfirmed". It is never assumed that the customer did not receive the information merely because a viewing was not recorded.
+  - **An expired checkout whose payment outcome is unknown** has its own state on the page (F5).
 - **Proposed:**
-  - The confirmation page is also the tracking page, reached through a private link that cannot be guessed. The order number alone gives access to nothing.
   - The page shows the unacknowledged-order warning when C7 applies.
   - The customer cannot change or cancel an order on the page. It gives the restaurant's contact number.
-  - Order texts carry the private link. The link stops showing order details after a stated period.
-  - A web order whose customer has no permitted channel and never saw the confirmation is flagged for staff, as a dropped call is (C9).
+  - The link stops showing order details after a stated period.
 
 ### E8. QR ordering
 
@@ -882,10 +1057,10 @@ Web and QR orders reuse the requirements already recorded: the menu and price in
   - Disabling AI telephone ordering does not disable web ordering.
   - An AI voice service outage does not prevent web ordering when the shared ordering system is healthy.
   - When ordering is temporarily paused, the menu can still be browsed where the restaurant permits it, and the page states clearly whether orders can be placed.
+  - An eligible cart above the automatic acceptance limit uses the existing callback workflow, carrying the cart (C5, C3). A catering request uses the inquiry form (G4).
 - **Proposed:**
   - The web channel has its own channel mode. Pauses, ordering hours and order screen readiness apply to every channel at the location.
   - When the web channel is Disabled, the page says online ordering is unavailable and gives the restaurant's contact number.
-  - A cart above the automatic acceptance limit and a catering request are offered a callback request carrying the cart (C5).
 
 ### E10. Shared business functionality
 
@@ -934,7 +1109,8 @@ Read from Helcim's own developer documentation on 2026-12-19. Each item is reche
 | Restricting payment methods | A `paymentMethod` setting takes card, bank, or both. The card setting shows card fields. A `digitalWallet` setting turns Google Pay on or off. Two Helcim pages disagree about the default for Google Pay, so it is set explicitly |
 | A reference on the payment | The starting call can create an invoice with the payment, and that invoice can carry an invoice number supplied by the integrator. Card transactions can later be listed by invoice number |
 | Tips | The invoice created with a payment has a tip amount field. The hosted checkout has no tip field of its own |
-| Refund and reverse | A reverse is a full reverse of a purchase or capture that is in an open card batch. A refund applies to a payment in a closed batch and can be full or partial. Batches usually close before 5 pm local time by default |
+| Refund and reverse | A reverse is a full reverse of a purchase or capture that is in an open card batch. A refund applies to a payment in a closed batch and can be full or partial. Batch closing is described in the next row |
+| Card batches and settlement | Two official Helcim sources were read on 2026-12-19. The merchant guide says the default for card batches is "5:00 PM in [your account timezone]", that the merchant selects another auto-settlement time from a drop-down for each processing account, and that a batch can be settled by hand at any time except the first. The developer page says a batch closes "at 5PM in your local time, unless auto-settlement has been disabled". **The two disagree** on what happens when auto-settlement is off: the merchant guide says open batches close after 48 hours, and the developer page says after 24 hours. A batch record shows whether it is open or closed, and when it closed. Exact behaviour is subject to provider verification (F15). An earlier version of this row said a configurable time was not documented; that was wrong, because only the developer page had been read |
 | Idempotency keys | They apply to the Payment API and are cleared after 5 minutes. The same key with the same content returns the first response; with different content it returns an error |
 | Notifications | A `cardTransaction` notification is sent when a card transaction occurs on the merchant account through any Helcim payment tool, for approved and declined payments. It contains only an id and a type. It is signed, and delivery is retried for up to about 10 hours. A separate `terminalCancel` notification concerns payment hardware only |
 | Looking up transactions | Card transactions can be listed by invoice number, date, customer code, card token and batch. A transaction shows its status, type, amount, currency, batch and invoice number |
@@ -957,11 +1133,22 @@ Helcim's token lifetime is a provider limit. It is separate from LogicShades' ow
 | B. Pay at pickup and online payment | The customer chooses | Pay at pickup |
 | C. Online payment only | Online payment | Information only, until telephone payment links are available |
 
-- In configuration C the restaurant owner can explicitly permit pay-at-pickup telephone orders as an exception.
 - An online-payment-only restriction is never bypassed silently.
+- For configuration C, two independent permissions are recorded at onboarding. Each must be explicit:
+  1. whether telephone pay-at-pickup orders are permitted;
+  2. whether staff may convert eligible callback requests into pay-at-pickup orders (C5). This is disabled by default.
+- When direct telephone ordering is unavailable, the AI explains the available ordering methods and gives the restaurant's web ordering address. It offers an order-conversion callback only where staff have an authorized way to fulfil the request. Information, safety reports and support for existing orders are preserved.
+- The limitations of disabling both permissions are explained to the restaurant owner.
+- The allergy workflow is never bypassed, and a customer is never sent into a repeating checkout failure.
+- Telephone payment links are not added to the MVP (F14).
 - Web and telephone channel controls stay independent.
 
-**Proposed:** when Helcim is unavailable, configuration B offers pay at pickup only, and configuration C shows that online ordering is unavailable and gives the restaurant's contact number.
+**When Helcim is unavailable.** Approved by the owner on 2026-12-19.
+
+- Unavailable online payment paths are disabled.
+- Pay at pickup is offered only where it is authorized. Configuration B offers pay at pickup only.
+- An online-payment-only restaurant is never silently downgraded. Configuration C shows that online ordering is unavailable and gives the restaurant's contact number.
+- Access to existing orders and unresolved financial records is preserved.
 
 ### F4. Pay at pickup
 
@@ -972,7 +1159,23 @@ Helcim's token lifetime is a provider limit. It is separate from LogicShades' ow
   - Four payment situations are distinguished on every order: payment due at pickup; payment collected externally; payment collected online through LogicShades; and a payment outcome requiring investigation.
   - A prepaid order is clearly identified on the order screen, so staff do not charge the customer twice.
   - No cash register or cash drawer management is built.
-- **Proposed:** marking a pay-at-pickup order Collected records the payment as collected externally in the same action. Staff can mark an exception.
+  - The normal workflow ends with one final action:
+
+    | Situation | Final action |
+    |---|---|
+    | A prepaid order is handed over | Collected |
+    | A pay-at-pickup order is paid and handed over | Paid & Collected |
+    | An order is handed over without payment | Payment exception |
+    | The customer did not come | Not collected |
+
+  - If a collection was recorded incorrectly, the external payment record can be corrected explicitly. Doing so never affects a real payment.
+  - A successful Helcim payment is never inferred from staff marking an order collected.
+  - **Payment exception.** When staff select it:
+    - the order is Collected, and the external payment requires investigation;
+    - the outstanding amount appears in the owner's daily summary and needs-attention list (J4);
+    - the owner resolves it as externally paid or as confirmed unpaid, with a reason;
+    - it stays separate from payments processed through LogicShades;
+    - an ordinary external payment exception is the restaurant's responsibility, and is not escalated to LogicShades.
 
 ### F5. Online payment and order acceptance
 
@@ -1002,13 +1205,23 @@ Helcim's token lifetime is a provider limit. It is separate from LogicShades' ow
 - Ordinary menu browsing and cart building are not time-limited.
 - An expired checkout never generates a kitchen order, even if its payment succeeds later.
 - Payment reconciliation and corrective processing continue independently of checkout expiry, until the payment is resolved.
+- When payment-entry validity expires, the visible payment form is removed from the page. Removing it is not assumed to invalidate Helcim's checkout token, so late payments, duplicate payments and unknown outcomes are still handled as set out below.
 - Helcim's checkout token lifetime is separate from this business checkout validity.
-- How reliably payment submission can be detected through Helcim's hosted checkout is **to verify**. If necessary, a conservative fallback is defined during technical design.
+- No payment submission event is assumed to exist. How reliably payment submission can be detected through Helcim's hosted checkout is **to verify**, and a conservative fallback is defined during technical design.
 
 **Revalidation before acceptance.** Before an order is accepted, these are revalidated: prices and the customer-approved total; item availability; required modifiers; ordering eligibility; the restaurant's operational readiness; the expected pickup time; applicable service hours; and safety restrictions.
 
 - A customer-approved price is never changed silently.
-- The distinction in C1 is preserved: a routine ordering cutoff or routine manual pause does not void a valid confirmation, and a critical restriction is never bypassed.
+- The distinction in C1 is preserved for telephone orders. A critical restriction is never bypassed.
+
+**When ordering is paused.** Decided by the owner on 2026-12-19. A payment form being opened is not an accepted order.
+
+- New checkouts stop.
+- Outstanding web checkouts that have not reached verified payment and valid order acceptance are expired. The visible payment form is removed where possible.
+- Unresolved payment attempts continue to be monitored. A payment verified afterwards that cannot result in a valid accepted order is corrected automatically.
+- An expired checkout is never reactivated automatically.
+- Orders already accepted are preserved.
+- An emergency closure overrides acceptance of any order not already validly accepted (C1).
 
 **One payment per order.**
 
@@ -1023,7 +1236,7 @@ Helcim's token lifetime is a provider limit. It is separate from LogicShades' ow
 
 Before a correction, the system verifies payment ownership, the restaurant, the checkout, the amount, the currency and the transaction status. A transaction is never corrected twice. An unknown outcome stays under reconciliation and is not corrected until it is established. Whether a reversal or a refund is used depends on the transaction's batch status. Every corrective action is recorded and visible to the restaurant owner and the LogicShades administrator, and the customer is notified. Discretionary refunds stay with the restaurant owner (F9).
 
-**Proposed** behaviour in each case:
+**Decided** behaviour in each case. Approved by the owner on 2026-12-19, subject to the rules on pauses above and on expired checkouts below:
 
 | Case | What happens |
 |---|---|
@@ -1041,9 +1254,35 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
 | A notification concerns a transaction not associated with any LogicShades checkout | It is ignored |
 | A payment is confirmed after its order was cancelled or its checkout expired | It is corrected by a reversal or refund |
 | The restaurant becomes unavailable during checkout | Before payment, the checkout stops and no payment is taken. After payment, the order is not accepted and the payment is corrected |
+| Ordering is paused while a checkout is open | The checkout expires and the payment form is removed. A payment verified afterwards is corrected |
 | The platform recovers from an outage | Every pending payment is checked with Helcim before any new payment is allowed on that checkout |
 
-**Proposed:** when a corrective action fails or stays uncertain, the LogicShades administrator investigates. Where the system cannot complete it, the owner completes it in Helcim.
+**Three situations are kept apart.** Decided by the owner on 2026-12-19.
+
+| Situation | What happens |
+|---|---|
+| An unknown payment outcome | It stays under reconciliation. It is never treated as failed, and nothing is corrected until the outcome is established |
+| A verified successful payment whose order cannot be accepted | The corrective reversal or refund is made immediately. No additional waiting period is introduced |
+| An accepted order whose restaurant then loses connectivity | The order stays accepted. An accepted order is never cancelled automatically merely because the order screen disconnects. The escalation in C7 applies |
+
+**Deferred:** a short recovery window before the correction, for a restaurant that is briefly unavailable, is kept as a future evaluation candidate if pilot evidence supports it.
+
+**Telling the customer about a payment.** Decided by the owner on 2026-12-19.
+
+- The customer's SMS preference is respected. A payment-related message is not assumed to override an opt-out or a lack of consent.
+- The payment status is available on the existing private checkout or tracking page, including where no accepted order exists (E7).
+- Four states are distinguished: payment verification in progress; correction pending; correction confirmed; and failed correction.
+- **An expired checkout whose payment outcome is still unknown** has an explicit state for the customer. It says that: no order was placed; payment verification remains in progress; any confirmed charge without a valid accepted order will be corrected automatically; the customer should not attempt another payment until the outcome is established; and a support reference and the private status page are available.
+  - No payment retry is offered for the unresolved checkout.
+  - Reconciliation continues after the checkout expires.
+  - The provisional five-minute resolution limit is never treated as proof that a payment failed.
+  - The rule against an unverified repeat charge is preserved.
+- The page gives a support reference and contact instructions.
+- The restaurant owner sees a visible financial exception when follow-up is necessary.
+- No mandatory email collection, no customer accounts and no other messaging system are introduced.
+- The messaging and legal position stays open until verified (Launch preconditions).
+
+**Failed corrections.** Approved by the owner on 2026-12-19. LogicShades owns the investigation of a failed automatic financial correction caused by a platform failure. The restaurant owner performs any necessary action in the merchant account. An unresolved case stays visible until its resolution is verified.
 
 ### F6. Duplicate payment prevention
 
@@ -1086,7 +1325,7 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
 - Only the restaurant owner authorizes a discretionary refund. Staff receive no general discretionary refund permission.
 - Funds return to the original payment method.
 - Each refund records: the original transaction reference; the refunded amount; the reason; the person who authorized it; the date and time; and the outcome.
-- A reversal and a refund are distinguished. The provider's actual settlement and batch status decides which is available. A same-day payment is not assumed to be reversible.
+- A reversal and a refund are distinguished. The actual transaction and batch state is verified with Helcim before deciding whether a reversal or a refund is possible. No batch closing time is hardcoded, and a same-day payment is not assumed to be reversible.
 - A discretionary refund is distinguished from a corrective action (F5).
 
 **Restaurant cancellations:**
@@ -1102,21 +1341,25 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
 - The order's original price, tax, tip and payment information are preserved for reconciliation.
 - Before any refund is processed, the remaining refundable balance is established with Helcim, including refunds made outside LogicShades. A refund never exceeds it.
 - If a partial refund cannot currently be processed, it is kept as pending. The restaurant owner is responsible for completing it when it becomes available.
+- A customer is never reversed and charged again to simulate a partial refund.
+- A pending refund is shown prominently to the owner, with an indication of when it becomes eligible. The remaining refundable amount is checked again before it is submitted.
+- A pending partial refund becomes overdue at the end of the next restaurant business day after it becomes eligible. A refund whose eligibility is unknown stays visible and is escalated through the existing financial exception workflow. A refund is never retried blindly.
+- **Deferred:** automatic submission of a previously authorized partial refund is kept as a future simplification candidate. Completion by the owner is retained for the MVP.
 - Overdue pending refunds are visible and escalated, without a workflow engine.
 - An uncertain refund is never retried blindly.
 
-**Financial resolution of a prepaid order.** The outcomes are: a full refund or reversal; a partial refund; or no refund, with the owner's decision and reason recorded. A failed or uncertain refund leaves the order unresolved.
+**Financial resolution of a prepaid order.** The outcomes are: a full refund or reversal; a partial refund; or no refund, with the owner's decision and reason recorded. For an uncollected order, the no-show policy applied under F10 is that record. A failed or uncertain refund leaves the order unresolved.
 
 **Escalation:**
 
 - A cancelled prepaid order never disappears without a financial resolution. It stays visible until resolved, and is escalated promptly to the restaurant owner.
 - These genuine financial exceptions are escalated to LogicShades at the end of the business day: a cancelled prepaid order without a financial outcome; a failed corrective transaction; an unknown payment or refund outcome; a confirmed payment without a valid order; and a duplicate successful payment.
 - A prepaid order that is merely not marked Collected is not a financial exception, and is not escalated to LogicShades (C10).
+- An ordinary external payment exception on a pay-at-pickup order is the restaurant's responsibility, and is not escalated to LogicShades (F4).
 - An unresolved financial exception never disappears silently.
 
 **Proposed:**
 
-- A pending partial refund is overdue when it has not been completed by the end of the next business day.
 - Owners are asked to make refunds through LogicShades, so that its records stay complete. A refund found only on Helcim's side is recorded against the order when it is discovered.
 - A refund of a Helcim payment is made through Helcim. Any corresponding manual record in the restaurant's POS is adjusted by the restaurant (H4).
 - The customer is told of a refund through the permitted channel (C9).
@@ -1130,6 +1373,15 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
 - The policy is displayed before checkout.
 - The restaurant must resolve the order explicitly.
 - The 30-minute pickup reminder applies as in C9.
+- When staff confirm that a prepaid order was not collected, the restaurant's disclosed and approved no-show policy is applied. Decided by the owner on 2026-12-19.
+  - Staff confirmation is required before the order is closed.
+  - The policy applied to that order is recorded.
+  - An order is never classified as a no-show merely because a reminder was sent.
+  - The owner may subsequently authorize a refund.
+  - Where the policy is missing, unclear or disputed, the order is escalated to the owner.
+  - The policy and its application are subject to legal verification before launch.
+  - Recording the policy is not a payment resolution. Where the policy requires a refund, the financial obligation stays visible, the owner completes it through the existing refund workflow (F9), and the financial exception closes only when the required refund outcome is verified.
+  - Discretionary refunds are unaffected.
 
 ### F11. Reconciliation, reporting and disputes
 
@@ -1139,6 +1391,7 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
   - A payment collected externally is never counted as payment volume processed by LogicShades, and the same sale is never counted twice across LogicShades and the restaurant's POS (H4).
   - No complete accounting system is built.
   - Chargeback management stays with Helcim and the restaurant.
+  - Restaurant business-day reporting is kept separate from the processor's settlement and deposit reporting. Financial decisions are always based on verified transaction and batch state.
   - The relevant order and payment records are made available for a legitimate dispute investigation.
 - **Proposed:**
   - The daily reconciliation compares LogicShades' payment records with Helcim's list of transactions for the day, and shows anything present on one side only.
@@ -1148,7 +1401,7 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
 ### F12. Restaurant merchant onboarding
 
 - **Decided:** before live online payments are enabled, the restaurant owner verifies the test transaction in their own Helcim merchant account.
-- **Proposed:**
+  - Approved by the owner on 2026-12-19: the applicable merchant approval, payment testing and reconciliation prerequisites are maintained before online payment goes live.
   - A restaurant that wants online payment applies for its own Helcim merchant account. Helcim does the identity and risk checks.
   - Online payment is also switched on only after: the account is approved; a live test payment and its reversal or refund have succeeded; the owner has confirmed that the business name shown to the customer is theirs; and the restaurant has supplied its no-show and refund policy.
   - A restaurant without an approved account uses configuration A.
@@ -1175,9 +1428,9 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
 - Early invalidation of a payment form, and whether a checkout token can ever be used for more than one payment.
 - Reliable detection of payment submission through the hosted checkout.
 - That the card-only setting hides bank payment, and that Google Pay stays off when set off.
-- That an invoice number supplied by LogicShades is kept on the transaction and can be used to retrieve it.
+- The complete invoice-number matching workflow: that a number supplied by LogicShades is kept on the transaction, including a declined one, and can be used to retrieve it reliably. It is not treated as a confirmed integration capability until verified.
 - Tip handling and how a tip is reported.
-- Refund and reversal behaviour, including whether a batch's state can be read, whether a partial refund is possible on the day of the order, and how the remaining refundable balance is read.
+- Refund and reversal behaviour: that a batch's open or closed state can be read as documented, the batch closing options, including whether a batch with auto-settlement off closes after 24 or 48 hours, whether a partial refund is possible while the batch is open, and how the remaining refundable balance is read.
 - How the outcome of a refund or reversal is established after a lost response.
 - Payment notification delivery: which transactions trigger one, ordering and repeats.
 - Whether Helcim keeps its processing fee on a reversed or refunded payment.
@@ -1286,6 +1539,8 @@ Not stated in the custom payment methods article: which Square plans, apps and v
 ### H4. Working without a POS integration
 
 Three operational approaches are supported in the MVP. None needs integration infrastructure, and none depends on Square's Orders API.
+
+Verified single-line entry is the pilot default where the restaurant's POS supports it. Itemized entry is preserved where it is required. Taxes and customer-agreed totals are verified in either case.
 
 | Approach | What staff do in their own POS |
 |---|---|
@@ -1415,6 +1670,7 @@ Deferred, with no technical requirements written: Toast and Clover integrations;
 - Communication preferences and consent records are specific to each restaurant.
 - An existing opt-out stays effective until a valid re-subscription occurs.
 - Transactional permission is never converted automatically into marketing permission.
+- Consent for order texts may be ongoing for one restaurant (C8). It is never used for marketing, loyalty, promotions or review requests, including the review requests planned for the first expansion (I6).
 - Future restaurant-specific marketing capabilities are preserved. No marketing infrastructure is built in the MVP.
 
 ### I6. Feedback and reputation
@@ -1492,6 +1748,7 @@ The food subtotal, before taxes and tips, is the basis for food order value. The
 | Online tips | Tips taken with online payments |
 | Outstanding payment amounts | The amount due on pay-at-pickup orders still open at the end of the period |
 | Unresolved financial exceptions | Payments or refunds whose outcome is not yet resolved, by number and amount |
+| External payment exceptions | The amount due on orders handed over with a payment exception that the owner has not yet resolved (F4). Kept separate from payments processed through LogicShades |
 
 - A full refund of a payment includes tax and tip, so refunds are never subtracted from a food-only figure.
 - A payment appears once in gross online payments. If it is later refunded or reversed, that appears once, as a refund or a reversal. It is never removed from the gross figure as well.
@@ -1504,6 +1761,7 @@ The food subtotal, before taxes and tips, is the basis for food order value. The
 - A financial event is counted in the period in which its outcome is verified.
 - A refund or reversal made in a later period than the original payment is reported in the period it was verified, and shown with the original order's date.
 - Earlier financial periods are never silently restated.
+- An order marked Collected directly from Acknowledged has no Ready event. Every report counts it as a collected order, and no figure depends on a Ready time (C2).
 
 **Proposed** detail:
 
@@ -1527,7 +1785,7 @@ Four reports are in the MVP.
 
 | Report | What it shows |
 |---|---|
-| Daily summary | The day's accepted, collected, cancelled, uncollected and open orders, and every figure in J2, with Helcim references for online payments, refunds and reversals. This is the reconciliation in F11 |
+| Daily summary | The day's accepted, collected, cancelled, uncollected and open orders, and every figure in J2, with Helcim references for online payments, refunds and reversals. This is the reconciliation in F11. It opens with a needs-attention list, which includes external payment exceptions and unresolved callback requests |
 | Orders and sales | Accepted, collected, cancelled by reason and uncollected orders; accepted and collected food order value; average order value; and orders by channel |
 | Telephone performance | The figures in J5 |
 | Callbacks and catering | Callback requests by reason and outcome; catering inquiries by source, with pending, converted and unsuccessful counts; and owner-reported catering revenue |
@@ -1579,8 +1837,9 @@ Two views are in the MVP.
 - The exceptions view includes the material exceptions that need attention: unresolved payment outcomes; failed corrective payment actions; unresolved refunds; unacknowledged orders; unexpectedly unavailable restaurant locations; and material notification failures.
 - A normal business closure is distinguished from an unexpected operational problem.
 - This is not a monitoring or incident management product.
+- The pilot's safety pause measures (C7) are taken from the existing pause records (A4) and shown here. No other dashboard is introduced.
 - Administrators are not shown unnecessary customer information. Reaching an individual order goes through the recorded support view (A6).
-- **Proposed:** a location is unexpectedly unavailable when ordering is not open during its ordering hours because the order screen is not ready or a safety pause is active. A location that is closed, outside its hours or paused by its own staff is not an exception.
+- A location is unexpectedly unavailable when ordering is not open during its ordering hours because the order screen is not ready or a safety pause is active. A location that is closed, outside its hours or paused by its own staff is not an exception. Approved by the owner on 2026-12-19.
 
 ### J9. Deferred reporting
 
@@ -1590,7 +1849,7 @@ Outside the MVP and preserved as future capabilities: popular menu item analysis
 
 ### X1. Exceptions
 
-**Decided:** existing accepted orders are preserved wherever possible, and responsibility for customer communication and recovery is defined. The behaviour in the table is **proposed**.
+**Decided:** existing accepted orders are preserved wherever possible, and responsibility for customer communication and recovery is defined. The behaviour in the table was approved by the owner on 2026-12-19, where consistent with the earlier authorization, privacy and access restrictions (A6).
 
 | Situation | What happens | Who tells the customer | Who recovers |
 |---|---|---|---|
@@ -1606,7 +1865,7 @@ Outside the MVP and preserved as future capabilities: popular menu item analysis
 
 - **Decided:**
   - The first release keeps a structured call summary. It keeps no audio recordings and no full conversation transcripts by default.
-  - The summary holds only what is necessary: call reference; restaurant and location; date and time; call duration; necessary customer contact details; requested items and modifiers where relevant; quoted prices and pickup time; the customer confirmation event; SMS permission and its timestamp; the telephone answering mode that applied to the call; the call outcome; the transfer or callback outcome; and usage information.
+  - The summary holds only what is necessary: call reference; restaurant and location; date and time; call duration; necessary customer contact details; requested items and modifiers where relevant; quoted prices and pickup time; the customer confirmation event; SMS permission, with its scope, wording version and timestamp; the telephone answering mode that applied to the call; the call outcome; the transfer or callback outcome; and usage information.
   - The call outcome is one of: information provided; order accepted; order status provided; catering inquiry captured; callback requested; human transfer; customer abandoned; technical failure; unsupported request.
   - A structured record cannot independently prove everything said in a conversation.
   - Temporary transcript retention stays a future option, subject to business justification, privacy considerations, provider capabilities and legal verification.
@@ -1643,6 +1902,15 @@ Not specified here. Any target stated before testing is provisional.
 | Security and restaurant data isolation | Phase 2, architecture and security design; rules in `AGENTS.md` |
 | Support hours and response to incidents | Phase 1E, with the commercial model |
 | Limits on public pages and messaging (X5) | Phase 2, security design |
+
+**Working assumptions for Phase 1E**, set by the owner on 2026-12-19. The commercial support commitment is finalized in Phase 1E.
+
+- Pilots are deployed in Staff-first.
+- Continuous founder availability is not promised.
+- Routine financial support is given by the next business day.
+- Critical operational and payment failures have automatic safeguards.
+- Critical exceptions are visible immediately.
+- Restaurants have clear fallback procedures that they control themselves.
 
 ### X5. Abuse prevention
 
@@ -1687,12 +1955,11 @@ Proposals not yet approved. They are confirmed individually, as each Phase 1D jo
 | Where | Proposal awaiting the owner |
 |---|---|
 | B2, B3 | The minimum tax capabilities; unsupported items marked as needing staff; the owner confirming the POS matches when saving a price or tax change |
-| B7 | The whole order being the affected order; when an order counts as reliably identified |
-| ER3, A2 | The opening readiness check; one primary alert device; one owner alert when the screen is not ready |
-| C5 | Which number is given to customers in each answering mode; no callback offered while the screen is unready; staff not creating orders on the order screen |
-| D2, D3 | Carrier call forwarding with the number staying with the restaurant; the telephone behaviour table; a test transfer at onboarding |
-| F5, F9 | The payment behaviour table; who resolves a failed corrective action; when a pending refund is overdue |
-| X1 | Exception behaviour |
+| B7 | The whole order being the affected order. Safety-related |
+| C8 | The consent record. The conditions for reusing a stored consent are set during provider and legal verification |
+| C5 | Which number is given to customers in each answering mode, without creating a route back to the AI |
+| D2, D3 | The answering mode and the channel state as two separate settings; a test transfer at onboarding |
+| F9 | Refunds found only on Helcim's side; how a customer is told of a refund |
 
 ### Provisional operating thresholds
 
@@ -1705,6 +1972,7 @@ Proposals not yet approved. They are confirmed individually, as each Phase 1D jo
 | Payment-entry validity | 10 minutes from opening the payment checkout | Provisional |
 | Unknown payment resolution | 5 minutes from payment submission | Provisional |
 | Pickup reminder | 30 minutes after Ready | Decided |
+| Ongoing consent for order texts lapses | 12 months without an order from that number at that restaurant | Provisional product policy |
 | Significant pickup delay | 10 minutes or more | Decided |
 | Failed attempts before the AI offers a person | 3 | Decided |
 | Manual pause durations | 15, 30 and 60 minutes, or until resumed | Decided |
@@ -1777,62 +2045,56 @@ Proposals not yet approved. They are confirmed individually, as each Phase 1D jo
 | Online tipping | Decided. Enabled only after provider verification (F8) |
 | Single purchase as the payment workflow | Decided. Authorization with later capture is a future option (F5, F14) |
 | Missed-call SMS recovery | Moved to the first expansion by the owner (D7) |
-| Telephone order status (D4) | Decided as a capability. A potential deferral candidate. If deferred, the later-call allergy route in B7 loses its verification step |
+| Telephone order status (D4) | Decided as a capability. A potential deferral candidate. A late safety report no longer depends on it, because a concern can be reported without verification (B7). If deferred, a late report can no longer be attached to its order by the AI |
+| Online-payment-only restaurants in the pilots | Evaluate whether to offer configuration C before telephone payment links exist, given the limits in F3 |
+| The verification code on unpaid web orders | Decided for the pilot (E6). Evaluate with pilot evidence, since the telephone channel accepts the same order without one |
 | Cost and margin estimates | Evaluate working these out in a spreadsheet at first, with only usage tracked in the product (J7) |
 | In-product usage tracking | Decided: usage is tracked from the first day (A5). Evaluate its minimum form |
 | Partial refunds | Decided as a capability. Evaluate the implementation effort, given Helcim's same-day limits (F9) |
 | AI-first answering | MVP candidate. Effort evaluated before 1F (D2) |
+| A short recovery window before a paid checkout is corrected | Future evaluation candidate, if pilot evidence supports it (F5) |
+| The 2-minute safety pause | Retained for the pilot. Reassessed with the measures in C7 |
+| Automatic submission of a previously authorized partial refund | Future simplification candidate (F9) |
 
 ## Decision status
 
-Everything marked **Decided** is owner-confirmed. Everything marked **Proposed** is not approved and stays proposed until the owner confirms it. The "Material" column is the author's judgment. A proposal is marked material when it affects money, safety, a customer's experience, cost or scope.
+Everything marked **Decided** is owner-confirmed. Everything marked **Proposed** is not approved and stays proposed until the owner confirms it. Each remaining proposal is assigned to the phase by which it should be decided. The "Material" column is the author's judgment. A proposal is marked material when it affects money, safety, a customer's experience, cost or scope.
 
-| Section | Proposals | Material |
-|---|---|---|
-| A1 | Location fields; onboarding checklist; go-live needs the checklist and the owner's sign-off | No |
-| A2 | One primary alert device; one-step-back correction | Yes |
-| A3 | LogicShades sets subscribed capabilities; the channel mode as the only owner setting | No |
-| A4 | "Resume ordering" on the banner when no order awaits acknowledgement | No |
-| A5 | Subscription record | No |
-| A6 | Administrator's views | No |
-| B1 | One menu and price set; item preparation time rule; price changes recorded | No |
-| B2 | Meaning of "supported pricing scenario"; owner confirms the POS matches when saving a price or tax change | Yes |
-| B3 | The minimum tax capabilities; unsupported items marked as needing staff | Yes |
-| B4 | Weekly hours; dated exceptions | No |
-| B5 | Staff cancel an order that can no longer be fulfilled | No |
-| B6 | What structured information covers; prices and hours never from the Q&A list | No |
-| B7 | Whole order affected; unclear means safety; attributes and notes are not guarantees; every note shown prominently; when an order counts as reliably identified | Yes |
-| ER3 | The opening check as one action per service period; ready again on reconnect; one owner alert | Yes |
-| C1 | What counts as an emergency closure | No |
-| C3 | The limit as an order total; wording for unsupported requests | No |
-| C4 | Three proposed causes | No |
-| C5 | Which number is given out in each answering mode; a callback is unavailable while the screen is unready; callbacks outside ordering hours; staff cannot create orders | Yes |
-| C7 | Owner alerted by text | No |
-| C10 | One-step-back corrections; cancellation confirmation; unresolved items stay on screen | Yes |
-| D1 | Declining out-of-scope requests; no assumed defaults; ending abusive calls | No |
-| D2 | Two separate settings; carrier call forwarding, with the number staying with the restaurant | Yes |
-| D3 | The behaviour table; test transfer at onboarding; Staff-first without a staff number means callbacks only | Yes |
-| D4 | Order number plus matching contact number; status in Information only | No |
-| D5 | Wording after a stop request; notifications after an opt-out | No |
-| D6 | Alternative names entered with the menu item | No |
-| D8 | Each future channel reuses D1, C1 and the eligibility rule | No |
-| D9 | The list of critical scenarios; who runs the tests | Yes |
-| E1 to E3 | A stable address; what search matches; one photograph per item; what checkout collects; the cart kept on the device; the returning customer seeing the state of the last checkout | No |
-| E4 | The notice on the special instructions field | No |
-| E6 | What the alternative is when verification cannot be completed; a verified number and the unpaid-order safeguard | No |
-| E7 | The private link, its use in order texts and its expiry; the warning on the page; no change or cancellation on the page; flagging a web order whose customer never saw the confirmation | Yes |
-| E9 | A separate web channel mode; the Disabled page; callback requests for oversized and catering carts | No |
-| F3 | Behaviour when Helcim is unavailable | No |
-| F4 | Marking a pay-at-pickup order Collected records the payment as collected externally | No |
-| F5 | The behaviour table; who resolves a failed corrective action | Yes |
-| F9 | When a pending refund is overdue; refunds found only on Helcim's side; telling the customer of a refund | Yes |
-| F11 | Comparison with Helcim's daily transaction list; a shared reference on each payment; the order page as the receipt | Yes |
-| F12 | The remaining merchant onboarding steps | No |
-| F13 | How the saving is described | No |
-| H5 | Rules for any POS integration | No |
-| H6 | The owner reviews an imported menu; nothing is written back to Square; which orders are eligible for submission | No |
-| J3 | The table of moments at which each figure is counted | No |
-| J4, J5 | Average order value; the label "share of answered calls" | No |
-| J7, J8 | Infrastructure cost shared equally; what counts as unexpectedly unavailable | No |
-| X1 | Exception behaviour | Yes |
-| X2 | Call outcome precedence | No |
+| Section | Proposals | Material | Decide by |
+|---|---|---|---|
+| A1 | Location fields; the contents of the checklist | No | Before the pilot, with the onboarding checklist |
+| A3 | LogicShades sets subscribed capabilities; the channel mode as the only owner setting | No | Technical design |
+| A4 | "Resume ordering" on the banner when no order awaits acknowledgement | No | Technical design |
+| A5 | Subscription record | No | Phase 1E |
+| B1 | One menu and price set; item preparation time rule; price changes recorded | No | Phase 1F |
+| B2 | Meaning of "supported pricing scenario"; owner confirms the POS matches when saving a price or tax change | Yes | Before the pilot, with onboarding |
+| B3 | The minimum tax capabilities; unsupported items marked as needing staff | Yes | Phase 1F |
+| B4 | Weekly hours; dated exceptions | No | Technical design |
+| B5 | Staff cancel an order that can no longer be fulfilled | No | Technical design |
+| B6 | What structured information covers; prices and hours never from the Q&A list | No | Technical design |
+| B7 | Whole order affected; attributes and notes are not guarantees; every note shown prominently | Yes | Owner decision before technical design. Safety-related |
+| C3 | Wording for unsupported requests | No | Technical design |
+| C4 | Three proposed causes | No | Technical design |
+| C5 | Which number is given out in each answering mode | No | Technical design, with carrier verification |
+| C8 | The consent record; the candidate conditions for reusing a consent, which go to provider and legal verification | Yes | Phase 1E, and legal review before the pilot |
+| D1 | Declining out-of-scope requests; no assumed defaults; ending abusive calls | No | Technical design |
+| D2 | The answering mode and the channel state as two separate settings | No | Technical design |
+| D3 | Test transfer at onboarding; Staff-first without a staff number means callbacks only | No | Before the pilot, with onboarding |
+| D4 | Status in Information only | No | Phase 1F, with telephone order status |
+| D5 | Wording after a stop request; notifications after an opt-out | No | Phase 1E, with the messaging provider |
+| D6 | Alternative names entered with the menu item | No | Technical design |
+| D8 | Each future channel reuses D1, C1 and the eligibility rule | No | When each channel is scheduled |
+| D9 | The list of critical scenarios; who runs the tests | Yes | Before the pilot. Safety-related |
+| E1 to E3 | A stable address; what search matches; one photograph per item; what checkout collects; the cart kept on the device | No | Technical design |
+| E4 | The notice on the special instructions field | No | Before the pilot. Safety-related wording |
+| E7 | The period after which the link stops showing details; the warning on the page; no change or cancellation on the page | No | Technical design |
+| E9 | A separate web channel mode; the Disabled page | No | Technical design |
+| F9 | Refunds found only on Helcim's side; telling the customer of a refund | Yes | Technical design, with Helcim verification |
+| F11 | Comparison with Helcim's daily transaction list; a shared reference on each payment; the order page as the receipt | Yes | Technical design, with Helcim verification |
+| F13 | How the saving is described | No | Phase 1E |
+| H5 | Rules for any POS integration | No | First expansion |
+| H6 | The owner reviews an imported menu; nothing is written back to Square; which orders are eligible for submission | No | First expansion |
+| J3 | The table of moments at which each figure is counted | No | Technical design |
+| J4, J5 | Average order value; the label "share of answered calls" | No | Phase 1F |
+| J7 | Infrastructure cost shared equally | No | Phase 1E |
+| X2 | Call outcome precedence | No | Technical design |

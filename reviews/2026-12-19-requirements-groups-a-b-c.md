@@ -12,7 +12,7 @@ Legal points were not checked against current sources and are unverified.
 
 ## Resolution status
 
-There were two review rounds of Groups A, B and C on 2026-12-19. The first produced findings 1 to 14. The second verified those and produced findings R2-1 to R2-14, recorded under "Second review round". A separate focused review of Group D on the same day produced findings GD-1 to GD-10, recorded under "Group D review". A combined review of Groups E and F on the same day produced findings EF-1 to EF-12, recorded under "Groups E and F review". A final consolidated review of Groups A to J produced findings FR-01 to FR-14, recorded under "Final consolidated review" at the end of this file. The file keeps its original name, although it now covers all ten groups.
+There were two review rounds of Groups A, B and C on 2026-12-19. The first produced findings 1 to 14. The second verified those and produced findings R2-1 to R2-14, recorded under "Second review round". A separate focused review of Group D on the same day produced findings GD-1 to GD-10, recorded under "Group D review". A combined review of Groups E and F on the same day produced findings EF-1 to EF-12, recorded under "Groups E and F review". A final consolidated review of Groups A to J produced findings FR-01 to FR-14, recorded under "Final consolidated review" at the end of this file. A consolidated review of the Phase 1D user journeys produced findings JR-01 to JR-20, recorded under "Phase 1D consolidated review" at the end of this file. The file keeps its original name, although it now covers all ten groups and the journeys.
 
 Statuses:
 
@@ -762,3 +762,68 @@ Three pages were re-read. The card-only payment setting and the Google Pay switc
 After the corrections, a targeted check confirmed: all ten groups are present; no confirmed MVP capability was removed; duplicate payments, checkout expiry, allergy warnings and cancellation outcomes are internally consistent; and the open items are recorded by the phase that needs them. No material requirement blocker remains for Phase 1D. Phase 1C was closed on 2026-12-19 under the owner's authorization.
 
 When authorizing Phase 1D on 2026-12-19, the owner decided the three points left open under FR-03: free-text special instructions on the web require human review before automatic acceptance or payment; an unresolved allergy warning reuses the existing alert, repeat and owner escalation timings; and the AI asks an explicit allergy question before the final confirmation of every telephone food order (E4, B7).
+
+## Phase 1D consolidated review
+
+- Date: 2026-12-19
+- Reviewers: Claude Code, with the `requirements-analyst` subagent
+- Scope: all 23 journeys in `docs/product/user-journeys-and-workflows.md`, checked against the decided requirements, with fourteen restaurant scenarios walked through.
+- Verdict: ready after targeted corrections. No Critical findings. One High, ten Medium and nine Low.
+- The two reviewers agreed on the verdict. JR-10 was rated Low by the subagent and raised to Medium. JR-16 to JR-20 came from the author's own check.
+
+The owner accepted the verdict on 2026-12-19 and decided every finding. Section numbers are those of the requirements document. "UJ" numbers are journeys.
+
+### Phase 1D review status
+
+| # | Finding | Severity | Resolution | Where now |
+|---|---|---|---|---|
+| JR-01 | A request about an existing order, including a late allergy report whose order cannot be verified, got only a quiet notification | High | Such requests get the existing order-style alert and escalation. A safety report stays actionable when ordering is paused, can be made without verification, and reaches staff even when the order cannot be identified. Nothing is changed or cancelled automatically. Opening a request never resolves an allergy warning | C5, B7, D4; UJ-15, UJ-16 |
+| JR-02 | A pause did not stop a Helcim checkout already open | Medium | A payment form being opened is not an accepted order. A pause stops new checkouts and expires open ones; a payment verified afterwards is corrected. The telephone rule for a confirmation just before a routine pause is kept. Routine pause, safety pause and emergency closure are distinguished. The owner ends an emergency closure explicitly | C1, A4, F5; UJ-07, UJ-09, UJ-13 |
+| JR-03 | No customer-visible state for an expired checkout whose payment is still unknown | Medium | An explicit state: no order placed, verification continuing, any confirmed charge corrected automatically, no further payment yet, a support reference. No retry for that checkout. Four states are distinguished | F5, E7; UJ-07 |
+| JR-04 | "Payment exception" had no end state | Medium | The order is Collected with the external payment requiring investigation. It appears in the owner's daily summary and needs-attention list, and the owner resolves it as paid or confirmed unpaid. It is not escalated to LogicShades | F4, F9, J2, J4; UJ-08, UJ-11, UJ-12 |
+| JR-05 | A no-show policy that owes a refund looked resolved once recorded | Medium | Recording the policy is not a payment resolution. A required refund stays visible until the owner completes it and the outcome is verified | F10, F9; UJ-13, UJ-14 |
+| JR-06 | The web journey explained a refused second unpaid order, against C12 | Medium | C12 stands. Neutral wording, no disclosure, and the offer of online payment or a staff callback | C12, E6; UJ-06 |
+| JR-07 | Dead ends at an online-payment-only restaurant | Medium | Two independent, explicit permissions at onboarding. When telephone ordering is unavailable the AI explains the methods and gives the web address. An order callback is offered only where staff can fulfil it. Owners are told the limits of disabling both | F3, C5; UJ-01, UJ-03 |
+| JR-08 | The opted-out caller was asked for permission anyway | Medium | No request while a known opt-out is active. Neutral wording, with no history disclosed. The order continues without texts. Delivery is never promised when eligibility is unknown | C8; UJ-03, UJ-18 |
+| JR-09 | Cancellation texts and staff calls for no-shows, duplicates and tests | Medium | Duplicate and test cancellations send nothing. An unpaid no-show needs no text or call. A prepaid no-show gets a policy outcome notification. A refund owed, initiated and confirmed are distinguished | C9; UJ-13 |
+| JR-10 | The owner could acknowledge remotely while the kitchen was offline, stopping the customer warning | Medium | A prominent warning, and an explicit confirmation that the kitchen has received the order, before an acknowledgement stops escalation. Viewing is not acknowledging | A2, C7, A1; UJ-10 |
+| JR-11 | Proposals the journeys could not work without | Medium | Decided individually: owner escalation by text (C7); carrier forwarding and the telephone behaviour table (D2, D3); the payment case table and failed corrections (F5); the private tracking link for every channel (E7); recovery of a checkout state (E3); identification on a later call (B7, D4); the allergy resolution action (B7); Helcim unavailability and go-live (F3, F12); unresolved items, the acceptance limit and oversized carts (C10, C3, E9); administration and exceptions (A6, J8, X1) | As listed |
+| JR-12 | "Flagged for staff to call" had no stated place | Low | Shown on the relevant order. A safety or financial obligation is never cleared silently when an order closes | C9; UJ-08 |
+| JR-13 | Takeover needed a second device that onboarding did not provide | Low | An optional authorized backup device at onboarding. The owner designates the primary device | A2; UJ-01, UJ-10 |
+| JR-14 | Offboarding steps were incomplete | Low | A checklist covering orders, callbacks, refunds, financial exceptions, data export, forwarding, devices and payment-provider access | A5; UJ-23 |
+| JR-15 | Two diagrams disagreed with the text | Low | Both corrected | UJ-07, UJ-08 |
+| JR-16 | Part of a prepaid order cannot be fulfilled | Low | Two documented options, with the customer's agreement and no silent substitution or price change | B5; UJ-13 |
+| JR-17 | A customer arrives after "Not collected" | Low | Mark Not collected at the close of service. A late arrival is served at the restaurant's discretion, without reopening the cancellation | C11; UJ-13 |
+| JR-18 | Stale notification, callback and consent wording | Low | Corrected | UJ-04, UJ-16 |
+| JR-19 | "Call the restaurant" could lead back to the AI | Low | No circular route, and no promise that staff can be reached at once | C5; UJ-05, UJ-16 |
+| JR-20 | Staff can refund a prepaid order by cancelling it for a restaurant reason | Low | Retained, with the consequence warning, confirmation, recorded reason, audit history and owner notification. No second approval system | C11; UJ-13 |
+
+Two simplifications were also approved: unresolved callback requests appear in the daily needs-attention list (J4), and staff are taught to raise the preparation estimate before using a routine pause, without ever being discouraged from pausing for a real problem (A1).
+
+### Proposals left open
+
+The owner asked that behaviour beyond the approvals in JR-11 be identified and not approved silently. These remain proposed, and each is assigned to a future phase in the requirements' decision table. None is on a money path. The B7 items are safety-related.
+
+- D2: the answering mode and the channel state as two separate settings.
+- D3: a test transfer at onboarding; Staff-first without a staff number meaning callbacks only.
+- D4: order status given in the Information only state.
+- B7, safety-related: the whole order being the affected order; attributes and notes not being guarantees. The owner has since decided that an ambiguous allergy-related request is routed to human review before acceptance.
+- C5: which number a customer is given in each answering mode.
+- C8: the contents of the consent record; the candidate conditions for reusing a consent.
+- E7: the period after which the link stops showing details; the warning on the page; no change or cancellation on the page.
+- E9: a separate web channel mode; the page shown when the channel is Disabled.
+- The remaining items in the "Decision status" table of the requirements.
+
+### Dependencies that remain open
+
+Nothing below was verified by this review.
+
+- **Provider, Phase 1E:** the messaging provider, including verbal consent, whether opt-out state can be read (JR-08 depends on it), a sender for each restaurant, registration and cost.
+- **Provider, technical design:** the Helcim items in F15 and UJ-07, including the invoice-number matching workflow; carrier forwarding; transfer and voicemail detection.
+- **Hardware:** whether the order screen device can alert when asleep, locked or muted.
+- **Legal, before the pilot:** the consent wording; the FCC revocation rule and proposal; California requirements; no-show policies; allergy handling, including after collection; the items under Launch preconditions.
+- **Scope, Phase 1F:** whether pilots offer online-payment-only before telephone payment links exist; telephone order status; the verification code on unpaid web orders; AI-first answering; the minimum tax capabilities; the delivery sequence.
+
+### Closure
+
+A final targeted check confirmed: all 23 journeys are present; all 20 findings have a disposition; order and payment lifecycles remain independent; no unresolved payment permits a retry; an existing-order safety report has an alert and an explicit resolution; a remote acknowledgement cannot conceal an unseen order; emergency closure and reopening are consistent; notifications and consent are consistent; no confirmed MVP capability was removed; and every requirement cited in the journeys exists. No material blocker to Phase 1E was found. Phase 1D was closed on 2026-12-19 under the owner's authorization.
