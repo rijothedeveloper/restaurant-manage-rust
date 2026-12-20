@@ -12,7 +12,7 @@ Legal points were not checked against current sources and are unverified.
 
 ## Resolution status
 
-There were two review rounds of Groups A, B and C on 2026-12-19. The first produced findings 1 to 14. The second verified those and produced findings R2-1 to R2-14, recorded under "Second review round". A separate focused review of Group D on the same day produced findings GD-1 to GD-10, recorded under "Group D review". A combined review of Groups E and F on the same day produced findings EF-1 to EF-12, recorded under "Groups E and F review". A final consolidated review of Groups A to J produced findings FR-01 to FR-14, recorded under "Final consolidated review" at the end of this file. A consolidated review of the Phase 1D user journeys produced findings JR-01 to JR-20, recorded under "Phase 1D consolidated review" at the end of this file. The file keeps its original name, although it now covers all ten groups and the journeys.
+There were two review rounds of Groups A, B and C on 2026-12-19. The first produced findings 1 to 14. The second verified those and produced findings R2-1 to R2-14, recorded under "Second review round". A separate focused review of Group D on the same day produced findings GD-1 to GD-10, recorded under "Group D review". A combined review of Groups E and F on the same day produced findings EF-1 to EF-12, recorded under "Groups E and F review". A final consolidated review of Groups A to J produced findings FR-01 to FR-14, recorded under "Final consolidated review" at the end of this file. A consolidated review of the Phase 1D user journeys produced findings JR-01 to JR-20, recorded under "Phase 1D consolidated review" at the end of this file. A final review of the Phase 1F scope and delivery plan produced findings PF-01 to PF-13, recorded under "Phase 1F final review" at the end of this file. The file keeps its original name, although it now covers all ten groups, the journeys and the delivery plan.
 
 Statuses:
 
@@ -827,3 +827,52 @@ Nothing below was verified by this review.
 ### Closure
 
 A final targeted check confirmed: all 23 journeys are present; all 20 findings have a disposition; order and payment lifecycles remain independent; no unresolved payment permits a retry; an existing-order safety report has an alert and an explicit resolution; a remote acknowledgement cannot conceal an unseen order; emergency closure and reopening are consistent; notifications and consent are consistent; no confirmed MVP capability was removed; and every requirement cited in the journeys exists. No material blocker to Phase 1E was found. Phase 1D was closed on 2026-12-19 under the owner's authorization.
+
+## Phase 1F final review
+
+- Date: 2026-12-20
+- Reviewers: Claude Code, with the `requirements-analyst` subagent
+- Scope: `docs/product/mvp-scope-and-delivery-plan.md`, checked against the requirements, the journeys and the commercial model. It covered release boundaries, dependencies, feasibility, estimates, exit criteria and readiness for technical architecture. It was not a review of the functional requirements.
+- Verdict: ready after targeted corrections. No Critical findings. Three High, eight Medium and two Low.
+- The two reviewers agreed on the verdict. PF-02 was rated Medium by the subagent and raised to High, because it concerns payment safety.
+
+The owner decided every finding on 2026-12-20. "Plan" sections are in the scope and delivery plan. Other section numbers are requirements.
+
+### Phase 1F review status
+
+| # | Finding | Severity | Resolution | Where now |
+|---|---|---|---|---|
+| PF-01 | The legal gate before the first real order was narrower than the approved launch preconditions, and cash-discount review was assigned to online payment | High | One table assigns each launch precondition to the first real pilot order or to payment activation, with the responsible party and the evidence. The consent approach is reviewed before the production text registration is submitted. The legal cost stays provisional, with no clearance assumed and no expenditure authorized | Plan I7, I2, I4; Launch preconditions |
+| PF-02 | A payment could count as accounted for through "an open exception with a named owner" | High | Broader payment rollout needs 14 consecutive clean reconciliation days, at least 30 real online payments, zero unresolved financial exceptions and the required scenarios tested. An assigned owner does not make an exception acceptable. An unresolved discrepancy restarts the clean period once resolved. Documented settlement timing differences are permitted and followed through. Rare failures are shown by controlled testing | Plan I5 |
+| PF-03 | Inputs that shape the design were scheduled after the design | High | Provisional design is approved. For each material dependency the plan records the assumption, the verification, the fallback and the point by which it must be resolved. No provider abstraction framework or speculative infrastructure. Only public documentation research is authorized | Plan J2 |
+| PF-04 | The remaining B7 safety proposals were due before technical design and still open | Medium | Approved: the whole affected order is held; attributes and notes are never guarantees; safety notes are prominent; ambiguous requests go to human review; no automatic acceptance or payment for an unresolved concern; explicit staff resolution before preparation or handover | B7 |
+| PF-05 | M3 completion required a pilot restaurant to accept a standard price, which the founding offer rules out for a year | Medium | Removed from product completion. Willingness to pay the standard price is a separate commercial measure. The founding pricing is unchanged | Plan I6 |
+| PF-06 | The expansion rules were incomplete, and four months to five restaurants was assumed | Medium | The 30-clean-day observation applies once, at the first restaurant. The volume minimums stay. Preparation for later restaurants may overlap when authorized. Each restaurant passes its own readiness checks. The period restarts only when a required safeguard fails to operate as intended. A low-volume exception needs the owner's approval with evidence, and none bypasses a safety, security, privacy or payment failure. Four months is a planning assumption | Plan I3, G4 |
+| PF-07 | "Minutes match the provider's records within 2%" could not work, because one provider rounds each call up | Medium | Connected durations are compared in actual seconds, with documented exclusions. Provider-billed minutes and rounding are reconciled separately. Notices, monthly rounding, the limit and the fallback are tested with simulated usage and no customer charge | Plan I2 |
+| PF-08 | The estimates omitted selling, administration, incidents and pilot corrections, and gave months to one decimal | Medium | Revised for all four availabilities, in whole months, with the deductions and formulas shown. Selling is a one-time cost for each restaurant. About one month is allowed for the payment observation | Plan G4, G5 |
+| PF-09 | Texts could not be tested as scheduled, and step 0 disagreed with the lead times | Medium | No separate LogicShades registration is bought. Early development uses simulated messaging. Real end-to-end testing through an approved registered configuration is required before the first real order. Step 0, step 7 and the lead times are aligned, with the legal review ahead of registration. Eight weeks for choosing the restaurant stays as a cautious allowance, with its basis written down | Plan H2, J2 |
+| PF-10 | The M1 acceptance set was too thin for the voice decision, and M1 carried items its criteria did not test | Medium | M1 is focused on a complete web order, a complete telephone order and their shared behaviour. Configuration screens, rush controls and correction screens move to M2. At least 10 web scenarios and at least 10 comparable telephone scenarios for each voice candidate, with the coverage the owner listed | Plan C2, E, I1 |
+| PF-11 | Pilot selection ignored Helcim readiness | Medium | A first restaurant that needs no category schedules and is compatible with Helcim is preferred. The aim is one of the first five able to use Helcim. It does not block an otherwise eligible pay-at-pickup restaurant | Plan J3 |
+| PF-12 | Smaller inconsistencies | Low | The matrix has 43 rows and cites C3, C4, E5, F7, F13, I8 and X1. Optional customer activity metrics are deferred beyond M3. Essential pilot reporting is defined. Cost and margin stay in a spreadsheet. Escalation is aligned with the build order. Outage detection is an alert being sent. Step 12 is developer testing only, and the payment sequence is: safeguards, full refunds and reconciliation before the first real prepaid order, then partial refunds, all within M3 | Plan D, E, H, I, J1; I8, J7 |
+| PF-13 | The cash needed before the first revenue was not stated | Low | Estimated for each availability scenario, with unknown costs listed separately. It includes the first restaurant's registration and prepaid campaign costs, which are counted once with the pilot economics | Plan G6 |
+
+### Documentation read for this review
+
+- **Helcim developer testing:** a test account is requested by email with an existing merchant ID. Test cards are published, and a decline is simulated with a card security code of 200 or higher. Whether refunds, batch settlement and notifications work in a test account is not stated.
+- **Telnyx test messaging:** mock brands and campaigns exist for testing the registration workflow. They carry no registration or monthly fees, and cannot send outbound messages or have numbers assigned. An earlier note here said none was found; the owner supplied the support article, and it was verified on 2026-12-20. A test-mode number also exists, which sends only to the account's own verified number with templated text, and cannot be attached to a registered campaign.
+
+### Dependencies that remain open
+
+Nothing below was verified by this review.
+
+- **Designed provisionally in Phase 2:** the voice provider, carrier forwarding, the telephone fallback, messaging isolation, consent support and device alerting.
+- **Before the first real order:** the launch preconditions assigned to it; an approved text registration and a real end-to-end text test; the carrier and fallback tests; the device test.
+- **Before payment activation:** the Helcim questions; a developer test account; the restaurant's merchant approval; the launch preconditions assigned to it.
+- **Customer validation:** deferred with Phase 1B, and gathered in the pilot.
+- **The owner's inputs:** weekly availability, income target and runway.
+
+### Closure
+
+A final targeted check confirmed: all 13 findings have a recorded resolution; the three milestones are unchanged; every required payment safeguard precedes the first real prepaid order, with partial refunds inside M3; allergy safety is fully decided; the expansion rules are complete; each external dependency has an assumption, a verification, a fallback and a resolution point; the commercial assumptions agree with the commercial model; the calendar and cash figures recompute; every requirement cited exists; and no confirmed MVP capability was removed. No material product blocker remains.
+
+Phase 1F was closed on 2026-12-20 under the owner's authorization. Phase 1 product planning is complete, with Phase 1B customer validation explicitly deferred.

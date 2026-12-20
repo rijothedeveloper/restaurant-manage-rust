@@ -1,6 +1,6 @@
 # Handoff
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 ## Current phase
 
@@ -17,7 +17,12 @@ On 2026-12-19 the owner changed direction: application design, functional requir
 - 1E (commercial model, pricing and unit economics): closed on 2026-12-19 under the owner's authorization, after a focused final review.
   - `docs/product/commercial-model-and-unit-economics.md` holds Sections A to K, the owner's decisions E-1 to E-13, the pilot economics, the provider questions and the implications for Phase 1F.
   - Every price and the pilot offer are provisional commercial hypotheses for validation. No provider is selected, no price is published and no offer is binding.
-- 1F (MVP scope, delivery sequence and development readiness): authorized by the owner on 2026-12-20. Not yet started at the time of the Phase 1E commit.
+- 1F (MVP scope, delivery sequence and development readiness): closed on 2026-12-20 under the owner's authorization, after a final focused review and its targeted corrections, PF-01 to PF-13.
+  - `docs/product/mvp-scope-and-delivery-plan.md` holds the release boundaries, the scope decisions S-1 to S-23, the release matrix, estimates, the order of development, the exit criteria, the launch preconditions by milestone, and the external dependencies.
+
+**Phase 1 product planning is complete.** Phase 1B customer validation is explicitly deferred, and runs alongside development.
+
+Phase 2 (technical architecture) has not started. It needs the owner's authorization.
 
 ## Completed work
 
@@ -26,13 +31,14 @@ On 2026-12-19 the owner changed direction: application design, functional requir
 - Phase 1C: functional requirements for Groups A to J, the channel state and eligibility rule, cross-cutting requirements and a Phase 1C summary, in `docs/product/capabilities-and-requirements.md`.
 - Phase 1D: 23 user journeys in `docs/product/user-journeys-and-workflows.md`, with the decisions and corrections they led to applied to the requirements.
 - Phase 1E: the commercial model and unit economics in `docs/product/commercial-model-and-unit-economics.md`.
-- Six review rounds, 84 findings in all, with their resolutions, in `reviews/2026-12-19-requirements-groups-a-b-c.md`. The last is the Phase 1D consolidated review, JR-01 to JR-20.
+- Phase 1F: the MVP scope and delivery plan in `docs/product/mvp-scope-and-delivery-plan.md`.
+- Seven review rounds, 97 findings in all, with their resolutions, in `reviews/2026-12-19-requirements-groups-a-b-c.md`. The last two are the Phase 1D consolidated review, JR-01 to JR-20, and the Phase 1F final review, PF-01 to PF-13.
 
 ## Incomplete work
 
-- Phase 1 work through Phase 1E is committed locally. The Phase 1E commit is "docs: complete Phase 1E commercial model and unit economics".
-- A remote named `origin` exists, pointing at a GitHub repository, and `main` tracks `origin/main`. The owner set it up and pushed the Phase 1C commit; Claude Code did not. The owner has said to keep later commits local for now. Do not push, modify the remote, create another repository or change branch tracking.
-- Phase 1F work is not to be committed without a new authorization.
+- Phase 1 work through Phase 1F is committed locally. The Phase 1F commit is "docs: complete Phase 1F MVP scope and delivery planning".
+- A remote named `origin` exists, pointing at a GitHub repository, and `main` tracks `origin/main`. The owner set it up.
+- On 2026-12-20 the owner authorized pushing `main` to `origin` with an annotated tag `v0.1.0-planning`, on condition that the repository is private. `git status -sb` and `git tag -l` show whether that has been done. Do not force-push, rewrite history, change the repository's visibility or change branch tracking.
 - `docs/product/target-restaurants.md` is kept outside Git by the owner's decision. Its path is in the local `.git/info/exclude`. It is not to be committed, deleted or uploaded. Research stopped part-way, and no research agents are to be started until the owner resumes research.
 
 ## Confirmed decisions
@@ -78,6 +84,16 @@ Product decisions. The authoritative text is in `docs/product/vision-and-objecti
   - AI-first is not offered at the Staff-first prices. It is a Phase 1F candidate.
   - The owner's income target, weekly availability and runway stay unconfirmed. The model uses labelled illustrations.
 - Phase 1E housekeeping, decided 2026-12-20: the $149 founding rate continues for twelve months after the pilot for the first five restaurants only, subject to pilot validation before any contractual commitment; a customer-billable AI minute is actual AI-connected seconds, aggregated monthly and rounded up once; notifications at 80% and 100% of included minutes and of the spending limit; a verified telephone fallback is a pilot readiness requirement, and a spending limit interrupts AI answering only where one exists; ordinary transactional texts are included during the pilot, with no overage billing.
+- Phase 1F, decided 2026-12-20 (S-1 to S-19):
+  - Three milestones of one product: M1 internal demonstration; M2 operational pilot, Staff-first and pay at pickup only, starting with one restaurant and expanding gradually toward five; M3 complete commercial MVP with Helcim, enabled at one restaurant first.
+  - M1 establishes a complete web order first, then telephone ordering on the same ordering behaviour, with a real voice candidate when testing is separately authorized.
+  - Deferred to the first expansion: AI-first answering. Kitchen ticket printing is a first-expansion candidate. Item-level preparation times are deferred.
+  - In M3, and not in the pilot: telephone order status; online-payment-only restaurants, after the other two configurations are stable; partial refunds, after full refunds; category schedules, unless the pilot restaurant needs them; tipping, subject to verified Helcim support; the complete reports and CSV export; the owner's independent menu maintenance.
+  - In the pilot: verification codes for unpaid web orders; six minimum tax capabilities; essential reporting; usage measurement, with cost and margin in a spreadsheet; the owner's common menu edits; transfers only to a verified destination; one menu and price set for each location; onboarding from a documented checklist.
+  - Commercial clarifications: 5 seconds is the provisional threshold for an unbilled, immediately disconnected call; about $196 a month is the provisional pilot infrastructure baseline; the pilot deliberately assumes three support hours a month for each restaurant; the staggered rollout is modelled separately from the five-at-once comparison.
+  - Decided later on 2026-12-20 (S-17, S-20 to S-23): telephone order status in M3 is available to verified customers while ordering is paused or outside ordering hours, and a fully disabled channel stays disabled; the milestone exit criteria are approved provisionally, with first-order readiness separated from expansion readiness, and initial payment activation separated from broader rollout; the owner's weekly availability is unconfirmed, all four scenarios are kept and no delivery date is committed; public documentation research is authorized, and every other external activity needs separate authorization; the pilot restaurant selection criteria are approved, and the restaurant is unselected.
+  - Native POS is a strategic future product direction, with no committed date or milestone. After the commercial MVP it is evaluated against further POS integrations. Phase 2 is to keep business logic reusable where naturally appropriate, without speculative abstractions.
+  - Decided after the final Phase 1F review (PF-01 to PF-13): the launch preconditions are assigned to the first real pilot order or to payment activation; broader payment rollout needs 14 clean reconciliation days, at least 30 real online payments and zero unresolved financial exceptions; Phase 2 design is provisional wherever external evidence is missing; the remaining B7 allergy safety proposals are approved; acceptance of the standard price is not a condition of M3; the 30-clean-day observation applies once, at the first restaurant, and restarts only when a required safeguard fails; usage is compared in actual seconds; M1 is focused on a complete web order, a complete telephone order and their shared behaviour, with at least 10 scenarios on the web and for each voice candidate; a first restaurant that needs no category schedules and can use Helcim is preferred; step 12 is developer testing only, and every payment safeguard precedes the first real prepaid order.
 - Allergy safety: a mandatory allergy question at web and QR checkout; an explicit allergy question before the final confirmation of every telephone food order; free-text special instructions on the web require human review before acceptance or payment; an unresolved allergy warning reuses the existing escalation timings.
 
 ## Proposed decisions (not yet approved)
@@ -88,18 +104,17 @@ Product decisions. The authoritative text is in `docs/product/vision-and-objecti
 
 ## Outstanding questions
 
-No owner decision blocks Phase 1F. What remains is listed in full in `docs/product/commercial-model-and-unit-economics.md` and in the earlier documents. In outline:
+No product scope question is open. What remains is authorization, verification and evidence. It is set out in Sections I7, J2 and J6 of `docs/product/mvp-scope-and-delivery-plan.md`, and in the earlier documents. In outline:
 
-- Proposals still open: the 5-second threshold for an unbilled, immediately disconnected call, before the first pilot agreement; and, for Phase 1F, an AI-first price hypothesis of $399 with 1,250 minutes.
-- Provider questions for Telnyx, Twilio, Helcim and OpenAI are written and not asked. Contacting a provider needs the owner's separate approval.
-- Phase 1F: the three questions the commercial model raises (the delivery sequence, usage tracking with a spending limit in the first release, and which support-reducing capabilities are needed); the minimum tax capabilities; AI-first answering; kitchen ticket printing; telephone order status; whether pilots offer online-payment-only; the verification code on unpaid web orders.
-- Provisional product objectives for Phase 1F: onboarding toward 2 to 4 hours; support toward 30 minutes for each restaurant a month; owners doing routine tasks independently; no dependence on the founder during service hours.
-- Technical evaluation: practical testing of the two voice candidates for latency, accuracy, interruptions, tool execution and dish-name recognition; the Helcim items; carrier forwarding and what a declined caller hears; the order screen device.
-- Legal, before the pilot: the text consent wording and evidence; the FCC revocation rule and open proposal, read only in summary; California requirements, not read; no-show policies; allergy and food safety responsibilities; every item under Launch preconditions.
-- Customer validation, in the pilot: support and onboarding hours; willingness to pay; missed-call volume; conversion; the real cost of an AI minute.
-- The owner's personal inputs: income target, weekly availability and runway.
-- Requirement proposals still open: the "Decision status" table of the requirements, each with its phase.
-- When the local commits are pushed to the owner's remote. The owner has said to keep them local for now.
+- Authorizations, each separate and none given: Phase 2 itself; cloud provisioning; testing of the voice candidates; a device purchase; a legal engagement; outreach to choose the first pilot restaurant; a provider account, registration and provider questions; a Helcim account and its test account. Only public documentation research is authorized.
+- Designed provisionally in Phase 2, on recorded assumptions: the voice provider, carrier forwarding, the telephone fallback, messaging isolation, consent support and device alerting.
+- Before the first real order: the launch preconditions assigned to it, an approved text registration with a real end-to-end test, the carrier and fallback tests, and the device test.
+- Before payment activation: the Helcim questions, a developer test account, the restaurant's merchant approval, and the launch preconditions assigned to it.
+- Preliminary estimates, realistic case, in whole months from the start of development: a first paying restaurant at 15, 9, 6 or 5 months, at 15, 25, 40 or 50 founder hours a week; the commercial MVP at 31, 17, 11 or 9. No date is committed. Cash before the first revenue is estimated at $7,600, $5,300, $4,100 or $3,800.
+- The owner's personal inputs, unconfirmed: weekly availability, income target and runway.
+- The first pilot restaurant is unselected. Customer research is deferred.
+- Requirement proposals still open: the "Decision status" table of the requirements, each with its phase. Most are due in technical design.
+- A proposal kept for the first expansion: an AI-first price hypothesis of $399 with 1,250 minutes.
 
 ## Blockers
 
@@ -107,7 +122,7 @@ None.
 
 ## Next authorized activity
 
-Phase 1F, MVP scope, delivery sequence and development readiness, as authorized by the owner on 2026-12-20: one concise scope and delivery planning document under `docs/product/`, starting with Sections A to E, then stopping for the owner's decisions. Do not begin Phase 2 or technical architecture. Do not create implementation tasks. Do not contact external parties. Do not commit Phase 1F work or push anything.
+None beyond completing the authorized push and tag once its condition is met. Phase 1 product planning is complete, and Phase 1F is closed. Do not begin Phase 2 or technical architecture until the owner authorizes it. Do not create implementation tasks or application code. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
 
 ## References
 
@@ -120,4 +135,5 @@ Phase 1F, MVP scope, delivery sequence and development readiness, as authorized 
 - `docs/product/capabilities-and-requirements.md` — the MVP direction, functional requirements for Groups A to J, and the Phase 1C summary.
 - `docs/product/user-journeys-and-workflows.md` — the 23 Phase 1D journeys, the decisions made, the gaps found, and the remaining dependencies and risks.
 - `docs/product/commercial-model-and-unit-economics.md` — the Phase 1E commercial model: verified provider prices, assumptions, formulas, calculated costs, the provisional prices and pilot offer, provider questions and implications for Phase 1F.
-- `reviews/2026-12-19-requirements-groups-a-b-c.md` — all six review rounds, including the Phase 1D journey review, and their resolution status.
+- `docs/product/mvp-scope-and-delivery-plan.md` — the Phase 1F release boundaries, scope decisions, release matrix, preliminary estimates, development order, exit criteria, launch preconditions, external dependencies and exclusions.
+- `reviews/2026-12-19-requirements-groups-a-b-c.md` — all seven review rounds, including the Phase 1D journey review and the Phase 1F final review, and their resolution status.

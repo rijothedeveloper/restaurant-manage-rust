@@ -1,6 +1,6 @@
 # Commercial model and unit economics
 
-Status: Phase 1E closed on 2026-12-19, under the owner's authorization. Five housekeeping decisions of 2026-12-20 are recorded. Sections A to K are complete. The prices and the pilot offer in this document are provisional commercial hypotheses approved by the owner for validation. Nothing here selects a provider, publishes a price or commits LogicShades to an offer. Phase 1F has not started.
+Status: Phase 1E closed on 2026-12-19, under the owner's authorization. Housekeeping decisions and clarifications of 2026-12-20 are recorded. Sections A to K are complete. The prices and the pilot offer in this document are provisional commercial hypotheses approved by the owner for validation. Nothing here selects a provider, publishes a price or commits LogicShades to an offer. Phase 1F has not started.
 
 ## How to read this document
 
@@ -31,7 +31,7 @@ Every figure is a projection from the stated assumptions. None is a forecast of 
 | Provisional standard prices (E-7) | Web and QR $79. AI telephone $199 with 500 minutes. Combined $249 with 500 minutes. Extra minutes $0.20. Setup $249 |
 | Gross margin at those prices | **Calculated:** about 79% at 100 restaurants, at planning costs |
 | Founding pilot offer (E-8) | $149 a month, 250 minutes, 90 days. **Calculated:** 72% margin at typical use |
-| Five-restaurant, 90-day pilot | **Calculated:** about $590 of cash surplus before overhead. About −$6,200 once 113 founder hours are valued at an illustrative $60 |
+| Pilot economics | **Calculated:** five restaurants at once for 90 days give about $750 of cash surplus before overhead, and about −$6,000 once 113 founder hours are valued at an illustrative $60. The staggered rollout that is planned needs about $310 of cash before overhead at its lowest point (K2b) |
 | Restaurants needed to cover cash costs | **Calculated:** 7 at the standard prices, 11 at $149 |
 | Restaurants needed to also cover $9,600 a month of founder time | **Calculated:** 75 to 114 at the standard prices, depending on support time. 130 to 391 at $149 |
 | Restaurants for $50,000 of monthly recurring revenue | **Calculated:** 250 at an average of $200. 336 at $149 |
@@ -514,7 +514,7 @@ Sources: [Cloud Run](https://cloud.google.com/run/pricing), [Cloud SQL](https://
 | **Total a month** | **$248** | **$196** | **$143** |
 
 - **Base case:** the figure used throughout this document.
-- **Recommended for the pilot:** one always-on service in place of two. Whether AI tool handling needs its own service is a Phase 2 question, and nothing in the commercial model depends on it.
+- **Recommended for the pilot:** one always-on service in place of two. **Founder decision,** 2026-12-20: about $196 a month is the provisional pilot infrastructure planning baseline. The $248 and $143 cases are kept for comparison. Whether AI tool handling needs its own service is a Phase 2 question, and the deployment architecture is not decided here.
 - **Leaner:** also a single-zone database. Automated backups and point-in-time recovery are kept, so recovery is preserved. What is lost is automatic failover: a zone failure means downtime until the database is restored. **Recommendation:** do not take this saving once real orders are flowing. It is $53 a month against the risk of an evening without ordering.
 - An internal demonstration needs much less: about $25 a month, with everything billed by request and a shared-core database.
 - Over a three-month pilot the three cases cost $745, $587 and $428.
@@ -718,7 +718,7 @@ Treatment of three special cases. The principle is decided, and the thresholds a
 |---|---|
 | A platform failure | A call that a LogicShades or provider failure cut short, or on which the AI could not function, is not billed. It is recorded with its reason |
 | Test calls | Calls made during onboarding, and test calls made by LogicShades, are not billed. A call the restaurant makes to its own line after go-live is an ordinary call |
-| Immediately disconnected calls | A call that ends before the AI has finished its opening sentence is not billed. **Proposed:** under 5 seconds |
+| Immediately disconnected calls | A call that ends within 5 seconds of the AI answering is not billed. **Founder decision,** provisional |
 
 Customer billing and provider billing are separate:
 
@@ -730,6 +730,16 @@ Customer billing and provider billing are separate:
 | Effect | The customer never pays for rounding | Rounding and unbilled calls are LogicShades' cost. They are inside the $0.08 planning rate, and are not added again |
 
 On the call mix in C3, Telnyx bills 15% more minutes than the customer is charged for. Unsuccessful conversations, transfers, short calls and abandoned calls are all in the platform cost.
+
+**Short calls as a cost and an abuse risk. Calculated.** A call under 5 seconds earns nothing and still costs about $0.057 on Telnyx, which bills a full minute, or under $0.01 on OpenAI.
+
+| Unbilled short calls in a month | Cost on Telnyx |
+|---|---|
+| 18, which is 10% of a typical restaurant's AI calls | $1.02 |
+| 100 | $5.68 |
+| 500, which would be nuisance or automated calling | $28.40 |
+
+At ordinary levels the cost is negligible. The pilot counts short calls for each restaurant. A sustained pattern is treated as abuse (X5 of the requirements), and is a reason to prefer per-second billing when the voice candidate is chosen.
 
 ### H9. Usage alerts and the spending limit
 
@@ -802,7 +812,7 @@ All **assumptions**. None is a founder-confirmed fact.
 | AI coding tools used to build and maintain the product | $250 | Mandatory for this way of working |
 | Business email, domain and code hosting | $25 | Mandatory |
 | State business registration and minimum annual taxes, spread monthly | $67 | Mandatory once a company exists. **Unverified** amount |
-| Legal review, about $1,300 once, spread over a year: consent wording, terms, privacy notice and the pilot agreement | $110 | Mandatory before the pilot (Launch preconditions) |
+| Legal review, about $1,300 once, spread over a year. Provisional: the matters to review are listed in Section I7 of the MVP scope and delivery plan, and the real fee may be several times this. No clearance is assumed and no expenditure is authorized | $110 | Mandatory before the pilot (Launch preconditions) |
 | Business insurance: general liability and cyber or errors and omissions | $150 | Can wait until the first live restaurant. Strongly advisable from then. **Unverified** amount |
 | Accountant and tax filing, spread monthly | $70 | Mandatory once there is revenue |
 | Accounting software | $30 | Can be deferred while invoices are few |
@@ -1115,6 +1125,60 @@ Not included: selling to the five restaurants, about 30 hours at 6 each; product
 - High usage does not hurt, because the spending limit stops AI answering at 500 minutes and each extra minute earns more than it costs.
 - An early cancellation leaves the registration fees and the prepaid campaign months spent.
 
+### K2a. Revised planning figures
+
+**Why 45 support hours and not 22.5.** The general model assumes 90 minutes a month for each restaurant (I1). Five restaurants for three months at that rate is 22.5 hours. The pilot deliberately assumes three hours, which is 45 hours. The first restaurants meet every problem for the first time, the staff are new to the order screen, and the founder will be watching every order. 90 minutes is the steady state that the pilot is meant to reach, not where it starts.
+
+**Calculated**, for five restaurants over three months, on the provisional infrastructure baseline of $196:
+
+| | Pilot support at 3 hours, the planning case | Support at 90 minutes |
+|---|---|---|
+| Revenue | $2,122 | $2,122 |
+| Direct cash costs | $1,372 | $1,372 |
+| **Cash result, before overhead** | **$749** | **$749** |
+| Cash result, including $2,250 of overhead | −$1,501 | −$1,501 |
+| Founder hours: onboarding, support, feedback | 50 + 45 + 18 = 113 | 50 + 22.5 + 18 = 90.5 |
+| Economic result at $60 an hour, before overhead | −$6,031 | −$4,681 |
+| Economic result, including overhead | −$8,281 | −$6,931 |
+
+The earlier table, on $248 of infrastructure, is kept above for comparison.
+
+### K2b. The staggered rollout
+
+**Founder decision:** the pilot starts with one restaurant and expands gradually toward five. The five-at-once model above is a comparison, not the plan.
+
+**Assumption**, for illustration only: the first restaurant starts in month 1; the second and third in month 3; the fourth in month 4; the fifth in month 5. The first three pay $99 during their own 90 days. Each restaurant moves to $149 after its pilot. Usage is typical, and infrastructure is $196.
+
+**Calculated:**
+
+| Month | Restaurants | Revenue | Direct cost | Net | Cumulative | Cumulative, including $750 of overhead |
+|---|---|---|---|---|---|---|
+| 1 | 1 | $121 | $281 | −$160 | −$160 | −$910 |
+| 2 | 1 | $121 | $232 | −$110 | −$270 | −$1,770 |
+| 3 | 3 | $364 | $402 | −$38 | −$308 | −$2,558 |
+| 4 | 4 | $586 | $399 | $187 | −$120 | −$3,120 |
+| 5 | 5 | $757 | $434 | $323 | $202 | −$3,548 |
+| 6 | 5 | $857 | $405 | $452 | $655 | −$3,845 |
+| 7 | 5 | $857 | $415 | $442 | $1,097 | −$4,153 |
+
+| | Five at once, 3 months | Staggered, first 3 months | Staggered, 7 months until the fifth pilot ends |
+|---|---|---|---|
+| Restaurant-months | 15 | 5 | 24 |
+| Revenue | $2,122 | $606 | $3,665 |
+| Direct cash costs | $1,372 | $915 | $2,568 |
+| Cash result, before overhead | $749 | −$308 | $1,097 |
+| Onboarding hours | 50 | 30 | 50 |
+| Support hours at 3 hours a month | 45 | 15 | 72 |
+| Feedback hours | 18 | 10 | 18 |
+| Founder hours | 113 | 55 | 140 |
+
+- **Revenue arrives later.** The first three months bring about $600, not $2,100.
+- **The cash need is small.** The lowest point before overhead is about −$310, in month 3. Including overhead, the rollout needs about $4,150 over seven months.
+- **Fixed infrastructure is the reason for the early deficit.** One restaurant cannot cover $196 a month.
+- **Month 1 includes $51 that is paid before the first order:** the first restaurant's registration, prepaid campaign months and number. The same $51 is in the pre-revenue cash estimate in the MVP scope and delivery plan (G6). It is counted once when the two are added together.
+- **The workload is spread out,** which is the purpose: 55 hours in the first three months, against 113.
+- **The evidence arrives sooner than the revenue.** The first restaurant alone tests support time, missed calls, conversion and the cost of a minute.
+
 ### K3. The founding rate after the pilot
 
 **Founder decision,** 2026-12-20. The first five restaurants keep $149 a month for twelve months after their pilot. This is subject to pilot validation before any contractual commitment is made.
@@ -1140,12 +1204,7 @@ For five restaurants, the year forgoes $4,653 of revenue and still earns $7,451 
 
 ## Proposals still open
 
-None blocks Phase 1F.
-
-| Proposal | Where | Decide by |
-|---|---|---|
-| The 5-second threshold for an immediately disconnected call | H8 | Before the first pilot agreement |
-| AI-first at $399 with 1,250 minutes | H10 | Phase 1F |
+One, which is settled in Phase 1F: AI-first is deferred to the first expansion, and its price hypothesis of $399 with 1,250 minutes (H10) stays a proposal until then.
 
 ## The five assumptions most likely to make the business unsustainable
 

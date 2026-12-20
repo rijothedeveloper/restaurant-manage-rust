@@ -37,7 +37,7 @@ Planning assumptions, to be validated against development capacity, acquisition 
 ### POS strategy
 
 - LogicShades first operates alongside a restaurant's existing POS.
-- A native POS remains a long-term strategic objective. Its timing depends on customer demand and commercial justification.
+- A native POS remains a long-term strategic objective. Its timing depends on customer demand and commercial justification. After the commercial MVP, it is evaluated against additional third-party POS integrations, using customer demand, operating costs, processing economics and founder capacity. It has no committed date or milestone (decided by the owner on 2026-12-20; see the MVP scope and delivery plan).
 - Three deployment models are intended over time:
   1. Integration with a supported existing POS.
   2. A standalone order acceptance screen with an optional kitchen display.

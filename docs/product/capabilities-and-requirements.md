@@ -4,6 +4,8 @@ Status: Phase 1C closed on 2026-12-19. All ten capability groups, A to J, are wr
 
 Phase 1D, user journeys and business workflows, was closed on 2026-12-19 after its consolidated review. The corrections from that review, JR-01 to JR-20, are applied here and recorded in the review file.
 
+Phase 1F was closed on 2026-12-20. Its scope decisions are applied here: B1, B3, B7, D2, D4, H3, I8, J4, J5 and J7. The release in which each capability is delivered, and the launch preconditions by milestone, are set out in [mvp-scope-and-delivery-plan.md](mvp-scope-and-delivery-plan.md). Phase 1 product planning is complete, with Phase 1B customer validation deferred.
+
 - Five review rounds were carried out on 2026-12-19, ending with a final consolidated review. The record is in [reviews/2026-12-19-requirements-groups-a-b-c.md](../../reviews/2026-12-19-requirements-groups-a-b-c.md).
 - The "Phase 1C summary" lists the MVP, later capabilities, remaining proposals, provisional thresholds and open items by phase.
 - The Phase 1D journeys are in [user-journeys-and-workflows.md](user-journeys-and-workflows.md). Phase 1E has not started.
@@ -87,7 +89,7 @@ Shape of the MVP:
 - For a restaurant with an existing POS and no integration, a manual single-line POS payment workflow (H4).
 - One restaurant order screen; one ordering status indicator; one callback list inside the order screen; one eligibility rule; one order lifecycle; sensible defaults; minimal staff interaction.
 
-Phase 1F evaluates implementation effort, commercial viability and opportunities for simplification. It preserves the confirmed core capabilities unless the owner explicitly approves a scope change.
+Phase 1F set the delivery sequence in [mvp-scope-and-delivery-plan.md](mvp-scope-and-delivery-plan.md): an internal demonstration, an operational pilot on pay at pickup, and the complete commercial MVP with Helcim. It preserves every confirmed capability.
 
 **First expansion:** missed-call SMS recovery, alongside conversational SMS ordering; Square API integration, starting with one-way menu and availability synchronization from Square; secure payment links for telephone orders; automated feedback and review requests.
 
@@ -103,7 +105,7 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
 
 ## Launch preconditions
 
-**Decided.** Each must be verified before launch. All are **to verify**: nothing here has been checked against the law or a provider's current terms.
+**Decided.** Each must be verified before launch. All are **to verify**: nothing here has been checked against the law or a provider's current terms. Section I7 of [mvp-scope-and-delivery-plan.md](mvp-scope-and-delivery-plan.md) assigns each to the first real pilot order or to online payment activation, with the responsible party and the evidence required.
 
 - AI disclosure to callers.
 - Recording and transcription, including what the AI and telephony providers do with call audio.
@@ -233,10 +235,9 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - The AI offers only items that are on the menu and available.
   - A material menu change needs recorded verification by the owner (D9).
 - **Deferred:** advanced menu management tools; inventory management, ingredient stock tracking, recipe costing and purchasing.
-- **Proposed:**
-  - One menu and one set of prices for every channel.
-  - An item's own preparation time is optional. When an order contains such an item, the estimate uses the longer of that time and the current rush level (C6).
-  - A price change is recorded with who made it and when.
+  - One menu and one set of prices for each location, across every supported ordering channel. The existing availability, approved discount and tax rules are preserved. There is no channel-specific pricing in the MVP. Decided by the owner on 2026-12-20.
+- **Deferred:** an item's own preparation time. The location's preparation estimate and the rush controls are used (C6).
+- **Proposed:** a price change is recorded with who made it and when.
 
 ### B2. Price integrity
 
@@ -267,16 +268,16 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - Tax is never calculated silently for an unsupported scenario.
   - No service fees, packaging fees, convenience fees or card surcharges in the MVP (F1).
   - No generic tax engine is designed.
-- **Proposed** minimum tax capabilities, for evaluation in Phase 1F:
-  - a tax configuration for each restaurant location;
-  - taxable and non-taxable items;
-  - the tax treatment of modifiers, following the item unless the restaurant states otherwise;
-  - additive and inclusive tax handling, where a restaurant requires it;
-  - orders that mix taxable and non-taxable items;
-  - rounding that reconciles with the restaurant's POS to the cent;
-  - combination meals, taxed as the restaurant declares for that item;
-  - optional tips, which are never taxed by LogicShades;
-  - tax adjustments on refunds, which are the restaurant's responsibility (F9).
+- **Minimum tax capabilities.** Approved by the owner on 2026-12-20 for the operational pilot, subject to the verification requirements above:
+  1. a tax rate for each restaurant location;
+  2. taxable and non-taxable items;
+  3. modifiers taxed as their item is;
+  4. additive tax, added to the price;
+  5. orders that mix taxable and non-taxable items;
+  6. rounding that reconciles with the restaurant's POS to the cent.
+- An unsupported tax situation never results in an automatically accepted order with an incorrect total.
+- With online payment: optional tips, which are never taxed by LogicShades. Tax adjustments on refunds stay the restaurant's responsibility (F9).
+- **Proposed**, only where a restaurant needs it: tax-inclusive pricing. A combination meal is taxed as the restaurant declares for that item.
 - **Proposed** treatment of unsupported scenarios: where an item or category cannot be represented within these capabilities, it is marked during onboarding as needing staff. An order containing it is not accepted automatically and goes to staff (C4). This is the "supported pricing scenario" test in ER2.
 
 ### B4. Hours
@@ -351,10 +352,14 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - **Resolving an allergy warning.** A warning is resolved only by one explicit staff action, in which staff confirm that the concern has been reviewed and appropriately resolved. The responsible device or user, the time and the outcome are recorded. A routine acknowledgement does not clear a warning, and neither does opening a callback request. No additional approval system is introduced.
   - An order counts as reliably identified in the conversation or checkout that placed it. In a later conversation, the verification in D4 applies.
   - An ambiguous allergy-related request, one that could be either a preference or a safety matter, is routed to human review before acceptance. Decided by the owner on 2026-12-19 for the working requirements.
-- **Proposed.** These are safety-related:
-  - "The affected order" means the whole order.
-  - A dietary attribute is relayed as the restaurant's own statement, not as a guarantee.
-  - A kitchen note is not a promise, and cannot add anything that has a price. Every kitchen note is shown prominently with the order.
+  - Approved by the owner on 2026-12-20:
+    - The entire affected order is subject to the safety hold.
+    - Menu attributes and kitchen notes are never safety guarantees. A dietary attribute is relayed as the restaurant's own statement.
+    - Allergy and safety notes are displayed prominently with the order.
+    - There is no automatic acceptance and no payment for an unresolved allergy concern raised before acceptance.
+    - An identified safety warning requires explicit staff resolution before the affected preparation or handover can proceed.
+    - The urgent reporting procedure for a concern raised after collection is preserved.
+- **Proposed:** a kitchen note cannot add anything that has a price.
 
 ## Channel state and eligibility
 
@@ -752,7 +757,7 @@ Covers AI conversations, telephone ordering, human handoff, replies to order tex
     - **Staff-first.** The restaurant's existing telephone rings first. Busy or unanswered calls are forwarded to the LogicShades AI. This is the recommended default for the initial pilots.
     - **AI-first.** The LogicShades AI answers incoming calls immediately. Customers can ask for human assistance.
     - **Disabled.** The restaurant handles calls normally.
-  - AI-first is an MVP candidate. Its implementation effort is evaluated before scope is finalized in Phase 1F.
+  - AI-first is deferred to the first expansion. Decided by the owner on 2026-12-20. Staff-first is the only active commercial answering mode during the initial pilot.
   - The restaurant's existing public telephone number is preserved wherever technically feasible.
   - No complex telephone routing system.
   - Where the mode depends on configuration at the restaurant's telephone carrier, setting it is part of onboarding. An immediate in-application mode change is not assumed to be possible with every provider.
@@ -811,7 +816,8 @@ Covers AI conversations, telephone ordering, human handoff, replies to order tex
   - The AI does not modify, cancel or refund an accepted order.
   - The order number must match the contact number on the order, either the number the customer is calling from or one they state.
   - A safety concern can be reported without verifying or disclosing an existing order (B7).
-- **Proposed:** order status can be given in the Information only state.
+  - Telephone order status is delivered in the commercial MVP, not in the operational pilot. Decided by the owner on 2026-12-20. The private tracking page is available in the pilot (E7).
+  - A verified customer can obtain read-only order status and pickup information while new ordering is paused or outside ordering hours, where the telephone information service remains available. All verification, privacy and non-disclosure requirements apply. A fully disabled telephone channel stays disabled. Decided by the owner on 2026-12-20.
 
 ### D5. Replies to order notifications
 
@@ -1533,7 +1539,7 @@ Not stated in the custom payment methods article: which Square plans, apps and v
 | 3. Direct Square integration | First expansion, in two independent steps (H6) |
 | 4. Toast and Clover integrations | Deferred |
 | 5. Native LogicShades POS | Future |
-| 6. Dedicated kitchen display and printing | Future. Basic kitchen ticket printing from LogicShades is a Phase 1F evaluation candidate |
+| 6. Dedicated kitchen display and printing | Future. Basic kitchen ticket printing is excluded from the initial MVP, and is a first-expansion candidate subject to pilot demand |
 | 7. In-person Helcim payment processing | Future |
 
 ### H4. Working without a POS integration
@@ -1695,7 +1701,7 @@ Deferred, with no technical requirements written: Toast and Clover integrations;
 ### I8. Basic customer metrics
 
 - Basic aggregate reporting from existing order records is allowed: distinct ordering telephone numbers; telephone numbers associated with more than one order; average order frequency; average order value; and repeat-order value.
-- These metrics are allowed, and are not part of the four MVP reports in J4. Repeat-customer analytics is deferred (J9). Whether any of them is added is a question for Phase 1F.
+- These metrics are allowed, and are not part of the four MVP reports in J4. Repeat-customer analytics is deferred (J9). These optional customer activity metrics are deferred beyond the commercial MVP. Decided by the owner on 2026-12-20.
 - Any metric based on telephone numbers is clearly identified as an approximation.
 - These metrics need no dedicated customer profile system.
 - Reports do not expose unnecessary customer information.
@@ -1790,7 +1796,7 @@ Four reports are in the MVP.
 | Telephone performance | The figures in J5 |
 | Callbacks and catering | Callback requests by reason and outcome; catering inquiries by source, with pending, converted and unsuccessful counts; and owner-reported catering revenue |
 
-**Proposed:** average order value is the collected food order value divided by collected orders.
+Average order value is the collected food order value divided by the number of collected orders. Applied by the owner's decision of 2026-12-20, consistent with J1 and J2.
 
 ### J5. Telephone performance
 
@@ -1802,7 +1808,7 @@ Four reports are in the MVP.
 - Each figure is shown separately for Staff-first and AI-first.
 - The order value from AI-assisted calls is the accepted food order value of telephone orders. It is a measured total, never described as recovered or incremental revenue.
 
-**Proposed:** the first figure is labelled "share of answered calls", because it includes calls that were never orders, such as questions and calls outside ordering hours.
+The first figure is labelled "share of answered calls", because it includes calls that were never orders, such as questions and calls outside ordering hours. Its definition above is unchanged. Applied by the owner's decision of 2026-12-20.
 
 ### J6. CSV export
 
@@ -1830,6 +1836,7 @@ Two views are in the MVP.
 - Restaurant customer payment volume is never treated as LogicShades revenue.
 - Unconfirmed payment partnership revenue is not included in any profitability figure.
 - Subscription invoicing stays manual in the MVP. View A is what LogicShades uses to prepare each invoice.
+- Decided by the owner on 2026-12-20: cost and margin are calculated in a spreadsheet at first. View A measures and retains the usage figures. Its estimated cost, gross profit and margin columns are not built in the commercial MVP.
 - **Proposed:** estimated infrastructure cost is one monthly amount, entered by hand and shared equally across active locations.
 
 ### J8. Exceptions
@@ -1942,7 +1949,7 @@ A delivery sequence is to be evaluated in Phase 1F (see MVP direction). It remov
 - Secure payment links for telephone orders.
 - Automated feedback and review requests.
 
-AI-first answering is an MVP candidate, decided in Phase 1F after an effort evaluation. Basic kitchen ticket printing is a Phase 1F evaluation candidate.
+AI-first answering is deferred to the first expansion. Basic kitchen ticket printing is a first-expansion candidate, subject to pilot demand.
 
 ### Future capabilities
 
@@ -1954,8 +1961,7 @@ Proposals not yet approved. They are confirmed individually, as each Phase 1D jo
 
 | Where | Proposal awaiting the owner |
 |---|---|
-| B2, B3 | The minimum tax capabilities; unsupported items marked as needing staff; the owner confirming the POS matches when saving a price or tax change |
-| B7 | The whole order being the affected order. Safety-related |
+| B2, B3 | Unsupported items marked as needing staff; tax-inclusive pricing where a restaurant needs it; the owner confirming the POS matches when saving a price or tax change |
 | C8 | The consent record. The conditions for reusing a stored consent are set during provider and legal verification |
 | C5 | Which number is given to customers in each answering mode, without creating a route back to the AI |
 | D2, D3 | The answering mode and the channel state as two separate settings; a test transfer at onboarding |
@@ -2021,6 +2027,8 @@ Proposals not yet approved. They are confirmed individually, as each Phase 1D jo
 
 ## Scope review for Phase 1F
 
+Phase 1F has since decided these items. The outcome for each is in [mvp-scope-and-delivery-plan.md](mvp-scope-and-delivery-plan.md), which takes precedence over the views in this table.
+
 **Decided:** optional operational sophistication is deferred to Phase 1F for scope evaluation, and essential safety and reliability controls are not removed to simplify. The views in the table are the author's, and the removals have already been made in the text above.
 
 | Item | View |
@@ -2066,13 +2074,13 @@ Everything marked **Decided** is owner-confirmed. Everything marked **Proposed**
 | A3 | LogicShades sets subscribed capabilities; the channel mode as the only owner setting | No | Technical design |
 | A4 | "Resume ordering" on the banner when no order awaits acknowledgement | No | Technical design |
 | A5 | Subscription record | No | Phase 1E |
-| B1 | One menu and price set; item preparation time rule; price changes recorded | No | Phase 1F |
+| B1 | Price changes recorded | No | Technical design |
 | B2 | Meaning of "supported pricing scenario"; owner confirms the POS matches when saving a price or tax change | Yes | Before the pilot, with onboarding |
-| B3 | The minimum tax capabilities; unsupported items marked as needing staff | Yes | Phase 1F |
+| B3 | Unsupported items marked as needing staff; tax-inclusive pricing where a restaurant needs it | Yes | Before the pilot, with onboarding |
 | B4 | Weekly hours; dated exceptions | No | Technical design |
 | B5 | Staff cancel an order that can no longer be fulfilled | No | Technical design |
 | B6 | What structured information covers; prices and hours never from the Q&A list | No | Technical design |
-| B7 | Whole order affected; attributes and notes are not guarantees; every note shown prominently | Yes | Owner decision before technical design. Safety-related |
+| B7 | A kitchen note cannot add anything that has a price | No | Technical design |
 | C3 | Wording for unsupported requests | No | Technical design |
 | C4 | Three proposed causes | No | Technical design |
 | C5 | Which number is given out in each answering mode | No | Technical design, with carrier verification |
@@ -2080,7 +2088,6 @@ Everything marked **Decided** is owner-confirmed. Everything marked **Proposed**
 | D1 | Declining out-of-scope requests; no assumed defaults; ending abusive calls | No | Technical design |
 | D2 | The answering mode and the channel state as two separate settings | No | Technical design |
 | D3 | Test transfer at onboarding; Staff-first without a staff number means callbacks only | No | Before the pilot, with onboarding |
-| D4 | Status in Information only | No | Phase 1F, with telephone order status |
 | D5 | Wording after a stop request; notifications after an opt-out | No | Phase 1E, with the messaging provider |
 | D6 | Alternative names entered with the menu item | No | Technical design |
 | D8 | Each future channel reuses D1, C1 and the eligibility rule | No | When each channel is scheduled |
@@ -2095,6 +2102,5 @@ Everything marked **Decided** is owner-confirmed. Everything marked **Proposed**
 | H5 | Rules for any POS integration | No | First expansion |
 | H6 | The owner reviews an imported menu; nothing is written back to Square; which orders are eligible for submission | No | First expansion |
 | J3 | The table of moments at which each figure is counted | No | Technical design |
-| J4, J5 | Average order value; the label "share of answered calls" | No | Phase 1F |
 | J7 | Infrastructure cost shared equally | No | Phase 1E |
 | X2 | Call outcome precedence | No | Technical design |
