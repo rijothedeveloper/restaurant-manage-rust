@@ -14,8 +14,10 @@ On 2026-12-19 the owner changed direction: application design, functional requir
 - 1D (user journeys and business workflows): closed on 2026-12-19 under the owner's authorization, after a consolidated review and its targeted corrections.
   - `docs/product/user-journeys-and-workflows.md` holds all 23 journeys, UJ-01 to UJ-23.
   - The owner decided OD-1 to OD-16, proposals P-1 to P-10, and the 20 review findings JR-01 to JR-20. All are recorded in the requirements.
-- 1E (commercial model and provider evaluation): not started. It needs the owner's authorization.
-- 1F has not been authorized.
+- 1E (commercial model, pricing and unit economics): closed on 2026-12-19 under the owner's authorization, after a focused final review.
+  - `docs/product/commercial-model-and-unit-economics.md` holds Sections A to K, the owner's decisions E-1 to E-13, the pilot economics, the provider questions and the implications for Phase 1F.
+  - Every price and the pilot offer are provisional commercial hypotheses for validation. No provider is selected, no price is published and no offer is binding.
+- 1F (MVP scope, delivery sequence and development readiness): authorized by the owner on 2026-12-20. Not yet started at the time of the Phase 1E commit.
 
 ## Completed work
 
@@ -23,12 +25,14 @@ On 2026-12-19 the owner changed direction: application design, functional requir
 - Phase 1A: confirmed objectives, market entry, positioning, POS strategy, payment policy and the MVP direction, in `docs/product/vision-and-objectives.md`.
 - Phase 1C: functional requirements for Groups A to J, the channel state and eligibility rule, cross-cutting requirements and a Phase 1C summary, in `docs/product/capabilities-and-requirements.md`.
 - Phase 1D: 23 user journeys in `docs/product/user-journeys-and-workflows.md`, with the decisions and corrections they led to applied to the requirements.
+- Phase 1E: the commercial model and unit economics in `docs/product/commercial-model-and-unit-economics.md`.
 - Six review rounds, 84 findings in all, with their resolutions, in `reviews/2026-12-19-requirements-groups-a-b-c.md`. The last is the Phase 1D consolidated review, JR-01 to JR-20.
 
 ## Incomplete work
 
-- Phase 1 work through Phase 1C is committed locally (fourth commit, `a857d41`). Nothing is pushed, and there is no remote.
-- All Phase 1D work is uncommitted: `docs/product/user-journeys-and-workflows.md` (new), and changes to `docs/product/capabilities-and-requirements.md`, `reviews/2026-12-19-requirements-groups-a-b-c.md`, `README.md` and this file. The owner has said not to stage, commit or push.
+- Phase 1 work through Phase 1E is committed locally. The Phase 1E commit is "docs: complete Phase 1E commercial model and unit economics".
+- A remote named `origin` exists, pointing at a GitHub repository, and `main` tracks `origin/main`. The owner set it up and pushed the Phase 1C commit; Claude Code did not. The owner has said to keep later commits local for now. Do not push, modify the remote, create another repository or change branch tracking.
+- Phase 1F work is not to be committed without a new authorization.
 - `docs/product/target-restaurants.md` is kept outside Git by the owner's decision. Its path is in the local `.git/info/exclude`. It is not to be committed, deleted or uploaded. Research stopped part-way, and no research agents are to be started until the owner resumes research.
 
 ## Confirmed decisions
@@ -65,6 +69,15 @@ Product decisions. The authoritative text is in `docs/product/vision-and-objecti
 - Callbacks, decided 2026-12-19: the owner is alerted at two minutes only if nobody has opened the request; staff do not create orders in LogicShades; an online-payment-only policy is never bypassed silently.
 - Decided 2026-12-19 (OD-14 to OD-16): no text merely because staff acknowledge, so a normal order sends an acceptance text and a Ready text, with cumulative delays of 10 minutes or more announced; caller ID never authorizes reuse of a text consent, the conditions for reuse come from provider and legal verification, per-order consent is the fallback, and ordering without optional texts is the last resort; an online-payment-only restaurant may give a standing authorization, off by default, for staff to take confirmed callback orders for payment at pickup.
 - Decided 2026-12-19 after the Phase 1D review (JR-01 to JR-20): a request about an existing order, including an unverified safety report, gets the order-style alert, and an allergy warning needs one explicit staff resolution; a pause expires open web checkouts, and the owner ends an emergency closure explicitly; an expired checkout with an unknown payment has its own customer state and no retry; Payment exception leaves the order Collected for the owner to resolve; a no-show policy that owes a refund stays open until the refund is verified; a second unpaid web order gets neutral wording; an online-payment-only restaurant records two separate permissions; an opted-out caller is not asked and hears neutral wording; the owner must confirm the kitchen has an order before acknowledging it remotely; the private tracking link applies to every channel; and owner escalation is by text.
+- Phase 1E, decided 2026-12-19, all provisional (E-1 to E-13):
+  - Working assumptions: Telnyx for telephony and messaging; a managed voice approach, with Telnyx Voice AI Agents and OpenAI GPT-Live-1.1 over SIP as the two candidates to test; one dedicated LogicShades number for each pilot restaurant; planning rates of $0.08 an actual AI call minute, $0.01 a text segment, about $11 a month and $20 once for each restaurant.
+  - Standard pricing hypotheses, for each location: web and QR $79 a month; AI telephone $199; combined $249; 500 AI minutes included in the telephone and combined plans; $0.20 for each additional minute; $249 setup.
+  - Founding pilot: 90 days, combined, Staff-first, $149 a month with 250 AI minutes; $99 for the first three restaurants in exchange for feedback every two weeks; setup waived; no early termination fee; no permanent discounts.
+  - Safeguards: owner alerts at 80% and 100% of included minutes; a default $50 additional spending limit that stops AI answering, raised only on the owner's explicit authorization; a tested fallback to restaurant-managed answering.
+  - LogicShades reimburses actual unrecovered processing fees after a verified platform failure, by manual invoice credit.
+  - AI-first is not offered at the Staff-first prices. It is a Phase 1F candidate.
+  - The owner's income target, weekly availability and runway stay unconfirmed. The model uses labelled illustrations.
+- Phase 1E housekeeping, decided 2026-12-20: the $149 founding rate continues for twelve months after the pilot for the first five restaurants only, subject to pilot validation before any contractual commitment; a customer-billable AI minute is actual AI-connected seconds, aggregated monthly and rounded up once; notifications at 80% and 100% of included minutes and of the spending limit; a verified telephone fallback is a pilot readiness requirement, and a spending limit interrupts AI answering only where one exists; ordinary transactional texts are included during the pilot, with no overage billing.
 - Allergy safety: a mandatory allergy question at web and QR checkout; an explicit allergy question before the final confirmation of every telephone food order; free-text special instructions on the web require human review before acceptance or payment; an unresolved allergy warning reuses the existing escalation timings.
 
 ## Proposed decisions (not yet approved)
@@ -75,15 +88,18 @@ Product decisions. The authoritative text is in `docs/product/vision-and-objecti
 
 ## Outstanding questions
 
-No owner decision is open. What remains is verification and later-phase work. It is listed in full in the Phase 1D section of the review file, in the journey document's "Remaining dependencies", and in C8, D10 and F15 of the requirements. In outline:
+No owner decision blocks Phase 1F. What remains is listed in full in `docs/product/commercial-model-and-unit-economics.md` and in the earlier documents. In outline:
 
-- Phase 1E: the messaging provider, including whether verbal consent is accepted, whether opt-out state can be read, a sender for each restaurant, registration lead time and cost; the support commitment; pricing; Helcim partner terms. No provider is selected.
-- Phase 1F: the minimum tax capabilities; the delivery sequence; AI-first answering; kitchen ticket printing; telephone order status; whether pilots offer online-payment-only; the verification code on unpaid web orders.
-- Technical design: the Helcim items, including the invoice-number matching workflow and the 24 or 48 hour batch closure; carrier forwarding; transfer and voicemail detection; whether the order screen device can alert when asleep or muted; abuse prevention; nonfunctional targets.
-- Legal, before the pilot: the text consent wording and evidence; the FCC revocation rule in force since 2026-11-25 and the open proposal, read only in summary; California requirements, not read; no-show policies; allergy and food safety responsibilities, including reports after collection; every item under Launch preconditions.
-- Proposals still open: listed in the "Decision status" table of the requirements, each with the phase by which it should be decided. The B7 and E4 items are safety-related. An ambiguous allergy-related request is already decided: it goes to human review before acceptance.
-- Business planning inputs, which are not technical blockers: the owner's weekly hours, runway, income target, owners known, their POS systems, languages and design partners.
-- Whether and when a remote will be used.
+- Proposals still open: the 5-second threshold for an unbilled, immediately disconnected call, before the first pilot agreement; and, for Phase 1F, an AI-first price hypothesis of $399 with 1,250 minutes.
+- Provider questions for Telnyx, Twilio, Helcim and OpenAI are written and not asked. Contacting a provider needs the owner's separate approval.
+- Phase 1F: the three questions the commercial model raises (the delivery sequence, usage tracking with a spending limit in the first release, and which support-reducing capabilities are needed); the minimum tax capabilities; AI-first answering; kitchen ticket printing; telephone order status; whether pilots offer online-payment-only; the verification code on unpaid web orders.
+- Provisional product objectives for Phase 1F: onboarding toward 2 to 4 hours; support toward 30 minutes for each restaurant a month; owners doing routine tasks independently; no dependence on the founder during service hours.
+- Technical evaluation: practical testing of the two voice candidates for latency, accuracy, interruptions, tool execution and dish-name recognition; the Helcim items; carrier forwarding and what a declined caller hears; the order screen device.
+- Legal, before the pilot: the text consent wording and evidence; the FCC revocation rule and open proposal, read only in summary; California requirements, not read; no-show policies; allergy and food safety responsibilities; every item under Launch preconditions.
+- Customer validation, in the pilot: support and onboarding hours; willingness to pay; missed-call volume; conversion; the real cost of an AI minute.
+- The owner's personal inputs: income target, weekly availability and runway.
+- Requirement proposals still open: the "Decision status" table of the requirements, each with its phase.
+- When the local commits are pushed to the owner's remote. The owner has said to keep them local for now.
 
 ## Blockers
 
@@ -91,7 +107,7 @@ None.
 
 ## Next authorized activity
 
-None. Phase 1D is closed. Do not begin Phase 1E until the owner authorizes it. Do not start technical architecture or Phase 2. Do not contact external parties, including providers. Do not resume restaurant research. Do not stage, commit or push without owner authorization.
+Phase 1F, MVP scope, delivery sequence and development readiness, as authorized by the owner on 2026-12-20: one concise scope and delivery planning document under `docs/product/`, starting with Sections A to E, then stopping for the owner's decisions. Do not begin Phase 2 or technical architecture. Do not create implementation tasks. Do not contact external parties. Do not commit Phase 1F work or push anything.
 
 ## References
 
@@ -103,4 +119,5 @@ None. Phase 1D is closed. Do not begin Phase 1E until the owner authorizes it. D
 - `docs/product/target-restaurants.md` — unverified restaurant leads by city (research paused).
 - `docs/product/capabilities-and-requirements.md` — the MVP direction, functional requirements for Groups A to J, and the Phase 1C summary.
 - `docs/product/user-journeys-and-workflows.md` — the 23 Phase 1D journeys, the decisions made, the gaps found, and the remaining dependencies and risks.
+- `docs/product/commercial-model-and-unit-economics.md` — the Phase 1E commercial model: verified provider prices, assumptions, formulas, calculated costs, the provisional prices and pilot offer, provider questions and implications for Phase 1F.
 - `reviews/2026-12-19-requirements-groups-a-b-c.md` — all six review rounds, including the Phase 1D journey review, and their resolution status.
