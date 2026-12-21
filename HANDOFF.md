@@ -4,7 +4,7 @@ Last updated: 2026-12-20
 
 ## Current phase
 
-Phase 2 — Technical Architecture, authorized by the owner on 2026-12-20, beginning with Phase 2A only. **Phase 2A is closed**, on 2026-12-20, under the owner's authorization. The owner approved its architecture decisions, except sign-in for owners and administrators (A-9), which stays open until Phase 2D. **Phase 2B, domain and data design, is closed**, on 2026-12-20, under the owner's authorization. All 28 of its decisions are approved, some conditionally or provisionally. **Phase 2C, interfaces, is the next phase. It has not started and needs the owner's authorization.**
+Phase 2 — Technical Architecture, authorized by the owner on 2026-12-20, beginning with Phase 2A only. **Phase 2A is closed**, on 2026-12-20, under the owner's authorization. The owner approved its architecture decisions, except sign-in for owners and administrators (A-9), which stays open until Phase 2D. **Phase 2B, domain and data design, is closed**, on 2026-12-20, under the owner's authorization. All 28 of its decisions are approved, some conditionally or provisionally. **Phase 2C, interfaces and API design, is closed**, on 2026-12-20, under the owner's authorization. **Phase 2D, security and operations, is the next phase. It has not started and needs the owner's authorization.**
 
 Phase 1 — Product Discovery and Business Requirements, authorized by the owner on 2026-12-19, is complete. Phase 0 is complete and was accepted by the owner on 2026-12-18.
 
@@ -39,6 +39,18 @@ On 2026-12-19 the owner changed direction: application design, functional requir
   - The `architecture-reviewer` reviewed the design four times on 2026-12-20. Every verdict: not overengineered. The last, a focused consistency check, found no Critical or High finding and no unresolved material blocker. Every finding of all four reviews is applied.
   - **Nothing has been built or run.** "Outstanding verification" in the document lists every proposed test and open provider question with the milestone that settles it. The isolation design rests on PostgreSQL behaviour that its maintainers do not document, so its tests run on every change and every PostgreSQL upgrade.
   - It contains no SQL, migrations or code.
+- 2C (interfaces and API design): closed on 2026-12-20.
+  - `docs/api/interface-design.md` holds the design: the conventions and trust boundaries; the customer ordering, order screen, owner and administrator interfaces; seven voice AI operations; provider notifications; the Helcim payment association, recovery and capacity; cross-channel consistency; failure and recovery scenarios; the endpoint inventory by milestone; and the outstanding assumptions.
+  - **Decided by the owner on 2026-12-20.** The register under "Decisions" in the document is the authority.
+    - Approved as proposed: I-1, I-2, I-6, I-9, I-11, and I-12 (subject to separate authorization on the server and auditing).
+    - Approved with clarifications: I-3; I-4 (a stale request changes nothing, and an identical repeat issues no new revision while the current one is usable); I-5 (ordered poll answers and a version on every order); I-8 (on the dedicated terminal every transaction that cannot be attached by reference is surfaced for review, as is one with our reference on an unexpected terminal or with a terminal that cannot be established, amending requirement F5 and data design D-23); I-10.
+    - Approved provisionally: I-7 (our payment reference as Helcim's invoice number, until `invoiceRequest` is verified in M3); I-14 (a Helcim processing account dedicated to LogicShades online orders, for online payment only).
+    - Approved as modified: I-15 (a stable callback submission identifier tied to the session or call; a content fingerprint only compares and flags).
+    - Rejected and replaced: I-13. Requirement B7 is kept. A telephone order may carry one short, customer-confirmed kitchen note for the order, naming the dish where a preference applies to one. No note is stored for each item in M1 to M3.
+  - Changes made to approved documents, as the decisions require: requirement F5, B7 and F12; and field-level additions to the data design (a kitchen note and the confirmed details version on the quote, a details version on the session, a version on the order, the action and resulting version on the order event, a submission identifier and fingerprint on the callback request, and the Helcim terminal identifier). **No table was added. The count stays at 39.**
+  - Also approved by the owner on 2026-12-20: a provisional service-level maximum of two Cloud Run instances for the first M3 online payment rollout, as an operational setting to be revisited, with the application required to handle provider throttling safely even when Cloud Run briefly exceeds it; and temporary suppression of texts to a number across its orders at a restaurant after an ambiguous Telnyx error, kept distinct from a confirmed opt-out, with a visible exception, a recorded reason and release only by the administrator.
+  - The `architecture-reviewer` reviewed it three times on 2026-12-20. Every verdict: not overengineered. The last found one High defect, a sentence that would have let a timed-out refund be retried, and smaller ones. All findings of all three reviews are applied. The corrections made after the last review have not themselves been reviewed.
+  - It contains no code. **Nothing has been built or run.** Every provider, device and runtime check is listed under "Outstanding assumptions" in the document, with its milestone.
 
 ## Completed work
 
@@ -54,8 +66,7 @@ On 2026-12-19 the owner changed direction: application design, functional requir
 
 - Phase 1 is committed and pushed. On 2026-12-20 the owner approved keeping the GitHub repository public, with the product requirements, commercial model, pricing assumptions and delivery roadmap publicly accessible, and authorized the push. `main` and the annotated tag `v0.1.0-planning`, on the Phase 1F commit `d82939f`, are on `origin`. The owner set up the remote.
 - Do not modify the tag or Git history. Do not force-push, change the repository's visibility or change branch tracking.
-- Phase 2A is committed locally as `f66044d`, "docs: complete Phase 2A system architecture and architecture decisions".
-- Phase 2B is committed locally as "docs: complete Phase 2B domain and data design". It covers `docs/database/domain-and-data-design.md`; `docs/architecture/system-architecture.md` (the safety pause rule, the payment periods, the confirmation limit, and four open items marked as settled); one clarification under C1 in `docs/product/capabilities-and-requirements.md`; `HANDOFF.md` and `README.md`. Like the Phase 2A commit before it, it is not pushed and has no tag. Pushing and tagging need the owner's authorization.
+- Phase 2C is committed locally as "docs: complete Phase 2C interface and API design". Phase 2B is `0505707` and Phase 2A is `f66044d`. None is pushed, and no new tag exists. Pushing and tagging need the owner's authorization.
 - `docs/product/target-restaurants.md` is kept outside Git by the owner's decision. Its path is in the local `.git/info/exclude`. It is not to be committed, deleted or uploaded. Research stopped part-way, and no research agents are to be started until the owner resumes research.
 
 ## Confirmed decisions
@@ -146,7 +157,7 @@ None.
 
 ## Next authorized activity
 
-None. Phase 2B is closed. Do not begin Phase 2C, interfaces, until the owner authorizes it. Its proposed scope is the outline of the HTTP interface for the three web surfaces, the ordering operations offered to the voice AI, and the provider notifications, all built on the approved data design. No application code, SQL, migrations, Terraform, API implementations, scaffolding or task files. No cloud provisioning or external expenditure is authorized. No staging, committing, pushing or tagging without the owner's authorization. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
+None. Phase 2C is closed. Do not begin Phase 2D, security and operations, until the owner authorizes it. Its proposed scope is sign-in for owners and administrators (decision A-9), sessions and credential formats, authorization rules for each caller, secrets, privacy configuration and retention, backups and the recovery runbook, monitoring, environments and deployment. No application code, migrations, infrastructure configuration, implementation tasks, provider accounts or paid testing. No staging, committing, pushing or tagging without the owner's authorization. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
 
 ## References
 
@@ -162,5 +173,6 @@ None. Phase 2B is closed. Do not begin Phase 2C, interfaces, until the owner aut
 - `docs/product/mvp-scope-and-delivery-plan.md` — the Phase 1F release boundaries, scope decisions, release matrix, preliminary estimates, development order, exit criteria, launch preconditions, external dependencies and exclusions.
 - `docs/architecture/system-architecture.md` — the system architecture: decisions and their status, components, ordering correctness, background work, isolation, voice and privacy, recovery, cost, and the open verification items.
 - `docs/database/domain-and-data-design.md` — the Phase 2B domain and logical data design: thirteen sections, 39 approved tables, the decision register D-1 to D-28, all approved, and the outstanding verification list by milestone.
+- `docs/api/interface-design.md` — the Phase 2C interface design: conventions, endpoint inventory by milestone, voice operations, provider notifications and the Helcim payment association, with the decision register I-1 to I-15, all decided by the owner.
 - `docs/adr/` — ADR-0001 one application and one database; ADR-0002 restaurant isolation; ADR-0003 background jobs and polling; ADR-0004 hosting; ADR-0005 the voice boundary.
 - `reviews/2026-12-19-requirements-groups-a-b-c.md` — all seven review rounds, including the Phase 1D journey review and the Phase 1F final review, and their resolution status.

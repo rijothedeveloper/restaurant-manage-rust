@@ -1,6 +1,6 @@
 # System architecture
 
-Status: Phase 2A closed on 2026-12-20 under the owner's authorization. Phase 2B, the [domain and data design](../database/domain-and-data-design.md), closed the same day, and settled four of the open items listed below. The owner approved the architecture decisions that day, except sign-in for owners and administrators, which stays open until Phase 2D. Phase 2B has not started and needs the owner's authorization.
+Status: Phase 2A closed on 2026-12-20 under the owner's authorization. Phase 2B, the [domain and data design](../database/domain-and-data-design.md), and Phase 2C, the [interface design](../api/interface-design.md), closed the same day. Phase 2B settled four of the open items listed below. The owner approved the architecture decisions that day, except sign-in for owners and administrators, which stays open until Phase 2D. Phase 2B has not started and needs the owner's authorization.
 
 The architecture was reviewed three times before closure: twice by the `architecture-reviewer`, and once independently by Codex for the owner. No material blocker remained. Nothing described here has been built, tested or provisioned, and every provider, device and implementation check is listed as pending under "Open verification items".
 
@@ -434,7 +434,7 @@ sequenceDiagram
 | Concurrent confirmations, or a superseded quote | One order. A superseded quote is refused |
 | A menu, price or availability change during an order | See "Which side wins a race" |
 | Duplicate provider notifications | A notification is recorded under the provider's own identifier in the same transaction as the work it causes. A second copy does nothing (F6) |
-| A provider notification never arrives | None is treated as guaranteed. A delivery report is helpful only. An opt-out is also learned from the provider refusing a send. Call durations for billing come from the provider's records |
+| A provider notification never arrives | None is treated as guaranteed. A delivery report is helpful only. A send the provider refuses stops further texts to that number, and is recorded as an opt-out once the provider's own opt-out list confirms it. Call durations for billing come from the provider's records |
 | The restaurant loses its connection | Readiness lapses after 60 seconds and nothing more is accepted. The once-a-minute check alerts the owner once for that outage (ER3) |
 | An accepted order is not acknowledged | The screen alerts from the data. The safety pause is enforced from the data. Jobs send the texts (C7) |
 | The voice AI provider is unavailable | Ordering does not depend on it. Web ordering continues (E9), and in Staff-first the restaurant's telephone still rings (D3) |

@@ -440,12 +440,12 @@ erDiagram
 
 | Entity | What it holds | Important constraints | First needed |
 |---|---|---|---|
-| `ordering_session` | The channel (web, QR, telephone); the web session credential, as a hash, or the call reference; the hash of the private link; the pickup name and contact number; when the number was verified (E6); the allergy answer and when it was given; web special instructions; the payment choice (at pickup or online); the choice about texts for this order; the verification code as a hash, with its expiry and attempts (E6); status | The allergy answer is one of: not answered, no, yes, uncertain. It starts as not answered | M1 |
-| `quote` | Session, revision number, status, subtotal, tax, total, the preparation commitment, and when the customer's confirmation was first received | One current quote for a session. Revision numbers do not repeat within a session | M1 |
+| `ordering_session` | The channel (web, QR, telephone); the web session credential, as a hash, or the call reference; the hash of the private link; the pickup name and contact number; when the number was verified (E6); the allergy answer and when it was given; web special instructions; the payment choice (at pickup or online); the choice about texts for this order; a version of these details that rises with each change; the verification code as a hash, with its expiry and attempts (E6); status | The allergy answer is one of: not answered, no, yes, uncertain. It starts as not answered | M1 |
+| `quote` | Session, revision number, status, subtotal, tax, total, the preparation commitment, the kitchen note where a telephone order has one, when the customer's confirmation was first received, and the details version it confirmed | One current quote for a session. Revision numbers do not repeat within a session | M1 |
 | `quote_line` | The snapshot described in section 4, with chosen options | | M1 |
-| `customer_order` | The quote it came from; order number and business date; channel; status; pickup name and contact number; the totals snapshot; payment mode; the times it was accepted, acknowledged, made ready, collected or cancelled; the cancellation reason; the pickup time given; a kitchen note | **At most one order for a quote.** The order number is unique for a location and business date | M1 |
+| `customer_order` | The quote it came from; order number and business date; channel; status; pickup name and contact number; the totals snapshot; payment mode; a version that rises with each change to it; the times it was accepted, acknowledged, made ready, collected or cancelled; the cancellation reason; the pickup time given; a kitchen note | **At most one order for a quote.** The order number is unique for a location and business date | M1 |
 | `order_line` | The snapshot, copied from the quote | | M1 |
-| `order_event` | An append-only history: each status change or correction, from and to, when, and by which device or owner | Never updated or deleted | M1 |
+| `order_event` | An append-only history: each status change or correction, from and to, the action and what it set, the order's version afterwards, when, and by which device or owner | Never updated or deleted | M1 |
 | `order_flag` | Something on an order that a person must deal with: an allergy or safety warning, which blocks Ready or collection until staff resolve it (B7), or a call staff must make to the customer (C9). It holds who raised it, what it is, and its explicit resolution | Never removed, only resolved | M2 |
 
 - The order table is named `customer_order` because "order" is a reserved word in SQL.
@@ -490,7 +490,7 @@ erDiagram
 1. **Lock the session.** Anything that changes the session's answers takes this lock too: the allergy answer, special instructions, the pickup name and the contact number.
 2. **Lock the quote.** If it already became an order, return that order to the owning session. If it is superseded, refuse.
 3. **Lock the location's `location_ordering_state` row.** Then read the actual current time (section 2). Every deadline below uses it. An unpaid confirmation first received 120 seconds or more before that time has expired, and nothing is accepted (D-28).
-4. **Check the prerequisites:** an explicit allergy answer of "no", an explicit confirmation, a pickup name, a contact number, and for an unpaid web order a verified number (ER2). The session's payment choice must match: a session with any payment that is started or unknown cannot be accepted as pay at pickup. A paid checkout needs a payment verified as successful, and the checkout's expiry must not have passed (section 10).
+4. **Check the prerequisites:** an explicit allergy answer of "no", an explicit confirmation of this revision and of the current details version, a pickup name, a contact number, and for an unpaid web order a verified number (ER2). A telephone kitchen note that mentions an allergy sends the order to staff, as a second net behind the allergy answer (B7). The session's payment choice must match: a session with any payment that is started or unknown cannot be accepted as pay at pickup. A paid checkout needs a payment verified as successful, and the checkout's expiry must not have passed (section 10).
 5. **Check the channel state** (ER1): the subscription, any platform restriction, the restaurant's status, the owner's mode for the channel, ordering hours, and the telephone rule for an online-payment-only restaurant (F3). The spending limit is not checked here. It applies when a call starts, and a call in progress finishes (section 11).
 6. **Check the stops from the data:** an open emergency closure; a safety pause, including one that the orders show is due but nobody has yet recorded (section 6); a routine pause; and order screen readiness. **A web quote is also refused if any pause or closure was set after that revision was issued,** even one that has since been cleared. This is how a pause expires an open web checkout without any job, and why it is never reactivated (A4, F5). The customer reviews the order again, which issues a new revision.
 7. **Price the same cart again from the current menu,** with the current tax setting and preparation time. If the total, the contents or the preparation commitment differ from the quote, issue a new revision for reconfirmation and accept nothing (C1, C4).
@@ -549,7 +549,7 @@ Acceptance is short, and a restaurant takes tens of orders an hour, so one lock 
 | Ready | Acknowledged | Staff | Correction of a mistake (C10) |
 | Collected | Its actual previous status | Staff | Correction of a mistake (C10) |
 
-- A change is applied only if the order is still in the status it was shown in. A repeated or competing action from a second device does nothing (A2).
+- A change is applied only if the order is still at the version it was shown at. A status alone is not enough, because a correction can return an order to an earlier status. A repeated or competing action from a second device does nothing (A2).
 - No order changes status by itself after acceptance (C2).
 - An unresolved allergy or safety flag blocks Ready, or collection, until staff resolve it explicitly (B7).
 
@@ -673,7 +673,7 @@ A location is safety-paused when either of these is true:
 
 **Order screen readiness and acknowledgement.**
 
-- A poll from the primary device updates its last contact. The poll also carries the last change counter the screen applied. A poll **confirms a refresh** when that counter equals the location's current counter, which is also true of an idle screen on which nothing has changed. A confirming poll updates the last confirmed refresh. The counter lives on `location_ordering_state` and rises with every change to an active order.
+- A poll from the primary device updates its last contact. The poll also carries the last change counter the screen applied. A poll **confirms a refresh** when that counter equals the location's current counter, which is also true of an idle screen on which nothing has changed. A confirming poll updates the last confirmed refresh. The counter lives on `location_ordering_state` and rises with every change to anything the order screen shows: an order, a flag, a callback request, a pause or the ordering state.
 - **The readiness check** (ER3) is stored on the device as the time staff confirmed hearing the alert, and the start of the service period it was done for. A check done before opening counts for the period about to open.
 - **Readiness** is read from the data at acceptance: the primary device's last confirmed refresh is within 60 seconds, and its readiness check is for the current service period.
 - **One alert for an outage.** When the once-a-minute check finds the primary device quiet during ordering hours, it alerts the owner and stores that time on the device. It does not alert again until the device has returned and gone quiet again (ER3). This is one field, not device monitoring.
@@ -729,7 +729,7 @@ erDiagram
 
 | Entity | Belongs to | What it holds | Important constraints | First needed |
 |---|---|---|---|---|
-| `text_consent` | Restaurant | The telephone number; the current status (granted, opted out, lapsed); its scope (one order, or ongoing); when it was given; the channel; the wording version | One for a restaurant and number | M2 |
+| `text_consent` | Restaurant | The telephone number; the current status (granted, opted out, lapsed, or temporarily suppressed after an ambiguous provider error, which is not an opt-out and is released only by the administrator with a recorded reason); its scope (one order, or ongoing); when it was given; the channel; the wording version | One for a restaurant and number | M2 |
 | `text_consent_event` | Restaurant | Append-only history: granted, declined, opted out, re-subscribed or lapsed; the scope of what was granted; how it happened; the wording version; when | Never updated or deleted. This is the evidence (C8) | M2 |
 | `text_message` | Location | The kind of message; who it is for; its subject, named by kind and identifier; the occurrence; the template version; the five facts of an outside effect; the provider's delivery report | **One message of a kind for a subject and occurrence** | M1, shown and not sent. M2, sent |
 
@@ -770,7 +770,7 @@ The customer's choice for the current order is held on the `ordering_session`: t
 | The customer opts out between acceptance and Ready | The Ready text is not sent. The check is made at sending |
 | A text is sent, and the backend stops before recording it | It stays "attempted" and is reconciled, not re-sent |
 | Two delays of five minutes each | No text for the first. One text when the total reaches ten minutes over the last estimate given (C9) |
-| The provider refuses a send because of its own opt-out | An opt-out event is recorded for that number at that restaurant |
+| The provider refuses a send | No further text goes to that number. An opt-out event is recorded as the customer's only when the provider's own list of opt-outs confirms it. An error code alone is not proof (interface design, section 6) |
 | A verbal yes from a number with an opt-out in force | Consent is not restored (C8) |
 | A consent is twelve months without an order | It lapses, read from the dates. **Provisional** policy |
 
@@ -794,7 +794,7 @@ The customer's choice for the current order is held on the `ordering_session`: t
 
 | Entity | Belongs to | What it holds | Important constraints | First needed |
 |---|---|---|---|---|
-| `callback_request` | Location | The reason; the source (telephone or web); the customer's name and number; notes; the requested items and timing as the customer gave them, where no quote exists; the quote revision that holds the unconfirmed items, where there is one; the call it came from, where there is one; the existing order it concerns, where identified; the business date; when it was opened; the outcome, who recorded it and when; the value of a converted order, if staff enter it; and, for catering, the event date and time, guests, preferences, pickup or delivery preference, budget, special requirements and preferred callback time | An outcome is one of the five. Catering fields are empty for other reasons | M2 |
+| `callback_request` | Location | The reason; the source (telephone or web); the submission identifier, issued by the backend and unique across the restaurant, which is what makes a repeat return the same request; a fingerprint of the submission's content, used to compare a repeat and to mark possible duplicates, never as the identity (interface decision I-15); the customer's name and number; notes; the requested items and timing as the customer gave them, where no quote exists; the quote revision that holds the unconfirmed items, where there is one; the call it came from, where there is one; the existing order it concerns, where identified; the business date; when it was opened; the outcome, who recorded it and when; the value of a converted order, if staff enter it; and, for catering, the event date and time, guests, preferences, pickup or delivery preference, budget, special requirements and preferred callback time | An outcome is one of the five. Catering fields are empty for other reasons | M2 |
 
 **Design choices.**
 
@@ -909,7 +909,8 @@ erDiagram
 | Unknown | Any other state | A person, with a recorded reason, after establishing the outcome with Helcim |
 | Lapsed without payment | Succeeded | Helcim later reports an approved transaction carrying this payment's reference, for example one paid from a page left open. The checkout expired when the payment lapsed, so settling refuses the order and records the return |
 | (none) | Succeeded, marked as found | A further approved transaction carries a reference already used, on the right account, and agrees in type, amount and currency. It is a row of its own, and is settled like any success |
-| (none) | In need of review | A transaction carries one of our references and disagrees in account, type, amount or currency |
+| (none) | In need of review | A transaction carries one of our references and disagrees in account, type, amount or currency. Or it carries one of our references and was made on an unexpected terminal. Or, with no reference of ours, it was made on the dedicated terminal. Or its terminal cannot be established. A row with no reference of ours has no session or quote |
+| Started | Lapsed without payment | The call to Helcim that starts the checkout was lost before any form could open. The attempt is closed, which ends its checkout at that moment, and a new one starts with a new reference |
 | In need of review | Succeeded | A person confirms which payment attempt it belongs to. It is then settled like any success |
 | In need of review | Dismissed | A person establishes that it is not a payment for a LogicShades checkout, with a recorded reason |
 
@@ -926,7 +927,7 @@ The job that checks a payment's outcome keeps asking Helcim until Helcim's own c
 | Pending | Failed | The balance established with Helcim does not cover it. Nothing was sent |
 | Pending | Withdrawn | A larger return replaces it before it was sent, for example when the order is cancelled while a partial refund is waiting |
 | Attempted | Confirmed | Helcim confirms |
-| Attempted | Failed | Helcim positively refuses, for example a reversal after the batch closed. A refund may then follow as a new return |
+| Attempted | Failed | Helcim's answer establishes that the return was not executed: a positive refusal, for example a reversal after the batch closed, or a definite rejection of the request. A new return may then follow. An answer that leaves execution uncertain is never treated this way |
 | Attempted | Unknown | The backend stopped, or Helcim cannot say |
 | Unknown | Confirmed or failed | Helcim's positive answer, or a person |
 | Pending, attempted or unknown | Confirmed | The daily comparison finds, at Helcim, a refund of the same amount against the same payment |
@@ -940,7 +941,7 @@ Nothing moves back to Pending, and nothing is sent from any state but Pending.
   - **Two customers, the same amount, the same restaurant.** Each has a different session, so a different payment attempt and a different reference. Helcim's two transactions carry different references, and each can attach only to its own attempt. Neither can settle the other's order.
   - **An ambiguous match stays visible.** A transaction that carries one of our references and disagrees in account, type, amount or currency is recorded as in need of review. It is never attached or settled automatically, and it shows as a financial exception until a person resolves it (J8).
   - **A further transaction on the same reference is not ambiguous.** It belongs to that checkout. It is recorded as a payment of its own and settled like any success. Since its checkout already has an order, or has expired, that means an automatic return (F5).
-  - **A transaction with none of our references** is the restaurant's own business on its Helcim account. It is ignored (F5).
+  - **A transaction with none of our references,** amended by interface decision I-8 on 2026-12-20: on the Helcim terminal dedicated to LogicShades online orders, it is unexplained, is recorded as in need of review, and makes that day's comparison not clean until a person resolves it. Where its terminal cannot be established it is also recorded for review. On any other terminal of the restaurant's account it is the restaurant's own business and is ignored (F5). Nothing is ever attached, settled or returned on amount, currency and timing.
   - **Provisional:** that our reference can be read back on every transaction, for example as the invoice number, is the candidate mechanism and is not yet verified (F11, F15).
 - **The pending order is the quote** (section 5). A payment first points at the quote, and at the order only when acceptance succeeds. If acceptance cannot succeed, the payment is still there to be returned, and no order row was ever created.
 - **A payment starts only on a checkout that could be accepted.** Starting one runs acceptance's checks, steps 1 to 9, without writing an order (F5). A stale quote, a pause or an unanswered allergy question stops it before anything is charged.
@@ -984,7 +985,7 @@ Nothing moves back to Pending, and nothing is sent from any state but Pending.
   |---|---|---|
   | Location | LogicShades' own record of one site | `location` |
   | Helcim business account | Helcim's account for a business. Helcim says a new one is needed for "a different physical business location" | Its reference, on the location |
-  | Processing account | "A sub-account that lives inside your main Helcim account". A business account can have more than one, for a different currency, bank account, reporting or batch | The reference of the one used for online orders, on the location |
+  | Processing account | "A sub-account that lives inside your main Helcim account". A business account can have more than one, for a different currency, bank account, reporting or batch | The identifier of its terminal, on the location. **Approved provisionally** (interface decision I-14): a processing account dedicated to LogicShades online orders |
   | Payment credential | The token the backend uses to call Helcim | In Secret Manager. Only the secret's name is on the location, never the credential |
 
   The location also holds whether the account is approved and tested (F12), and whether tipping is on.
@@ -1040,7 +1041,7 @@ Nothing moves back to Pending, and nothing is sent from any state but Pending.
 | A first attempt is reported approved after the second attempt's order was accepted | The first is recorded as Succeeded and returned in full. The order is unchanged |
 | Two customers pay the same amount at the same moment | Each transaction carries its own attempt's reference and settles only its own order |
 | A prepaid order is closed as Not collected under a policy that keeps the payment | The policy version is recorded on the order's history. Nothing is owed, and no exception stays open |
-| A notification arrives for a transaction with none of our references | Ignored (F5) |
+| A notification arrives for a transaction with none of our references | On the dedicated terminal, or where its terminal cannot be established: recorded for review. On any other terminal: ignored (F5, interface decision I-8) |
 
 **Applicability.** M2: `external_payment_entry` only. M3: everything else, in the approved order: full returns and corrections first, then partial refunds.
 

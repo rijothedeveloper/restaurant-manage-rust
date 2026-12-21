@@ -323,6 +323,7 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
   - Dietary preferences are distinguished from allergy-related safety questions.
   - Restaurant-approved structured modifiers and preparation preferences are preferred to free text.
   - Ordinary preparation preferences can be recorded as kitchen notes.
+    - **Confirmed** by the owner on 2026-12-20 for telephone orders, with limits (interface design, section 5): one short, customer-confirmed note for the order, of preparation or packaging preferences, such as "no onions" or "sauce on the side". Where a preference applies to one dish, the note names the dish and the quantity. The complete note is read back before confirmation, and the AI asks when the dish meant is unclear. No note is stored for each item in M1 to M3. A configured modifier is used wherever one applies. A note never introduces a chargeable extra, overrides availability or a restriction, bypasses a required choice or allergy handling, authorizes a substitution, or alters system behaviour. Anything needing staff judgement, a price change or allergy handling follows the existing workflow. The web restrictions in E4 are unchanged.
   - Allergy safety never relies exclusively on the AI, on keyword detection, on a disclaimer, or on staff noticing an ordinary note.
   - **Flag allergy.** Authorized restaurant staff have a "Flag allergy" action on an order. It raises the same allergy warning as every other route.
   - **An unresolved allergy warning:**
@@ -359,7 +360,7 @@ The four-month target in [vision-and-objectives.md](vision-and-objectives.md) is
     - There is no automatic acceptance and no payment for an unresolved allergy concern raised before acceptance.
     - An identified safety warning requires explicit staff resolution before the affected preparation or handover can proceed.
     - The urgent reporting procedure for a concern raised after collection is preserved.
-- **Proposed:** a kitchen note cannot add anything that has a price.
+- **Decided** by the owner on 2026-12-20: a kitchen note cannot add anything that has a price.
 
 ## Channel state and eligibility
 
@@ -1258,7 +1259,7 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
 | The checkout is submitted more than once | It is a technical retry (C12): one payment and one order |
 | A notification arrives, late or on time | It only prompts a check with Helcim. A record changes only from the transaction LogicShades fetches |
 | A notification arrives twice, or out of order | It has no further effect |
-| A notification concerns a transaction not associated with any LogicShades checkout | It is ignored |
+| A notification concerns a transaction not associated with any LogicShades checkout | It is ignored, unless it was made on the Helcim processing account dedicated to LogicShades online orders. **Amended** by the owner on 2026-12-20 (interface decision I-8): on that account every transaction that cannot be attached to a checkout by its reference is surfaced for review and reconciliation. So is a transaction that carries a LogicShades reference on an unexpected terminal, and any transaction whose terminal cannot be established. It is never attached, settled or returned on amount, currency and timing alone |
 | A payment is confirmed after its order was cancelled or its checkout expired | It is corrected by a reversal or refund |
 | The restaurant becomes unavailable during checkout | Before payment, the checkout stops and no payment is taken. After payment, the order is not accepted and the payment is corrected |
 | Ordering is paused while a checkout is open | The checkout expires and the payment form is removed. A payment verified afterwards is corrected |
@@ -1412,6 +1413,7 @@ Before a correction, the system verifies payment ownership, the restaurant, the 
   - A restaurant that wants online payment applies for its own Helcim merchant account. Helcim does the identity and risk checks.
   - Online payment is also switched on only after: the account is approved; a live test payment and its reversal or refund have succeeded; the owner has confirmed that the business name shown to the customer is theirs; and the restaurant has supplied its no-show and refund policy.
   - A restaurant without an approved account uses configuration A.
+  - **Decided provisionally** by the owner on 2026-12-20 (interface decision I-14): the first online-payment activation uses a Helcim processing account dedicated to LogicShades online orders. This applies to online payment only. A new legal business, a card reader or a separate bank account is not assumed to be needed. The requirement, and any commercial condition, stay subject to provider verification in M3.
 
 ### F13. Processing cost reduction
 
