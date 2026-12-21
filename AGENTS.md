@@ -27,10 +27,10 @@ Confirmed by the owner on 2026-12-20, after the Phase 2A architecture evaluation
 - **Frontend:** React, TypeScript. One codebase, served by the backend (ADR-0001).
 - **Database:** PostgreSQL 18, with row-level security for restaurant isolation (ADR-0002). Dbmate migrations as version-controlled SQL files with a generated schema snapshot.
 - **Background work:** a job table in PostgreSQL, run inside the backend. Short polling for the order screen (ADR-0003).
-- **Cloud:** Google Cloud, region us-west1, with separate development and production projects (Cloud Run, Cloud SQL Enterprise edition with high availability, a global load balancer, Secret Manager, one Cloud Scheduler job), Terraform, Docker, GitHub Actions. Structured logs and built-in monitoring (ADR-0004). Not in use without a new decision: Cloud Tasks, Cloud Run Jobs, Cloud Storage, OpenTelemetry tracing.
+- **Cloud:** Google Cloud, region us-west1, with separate development and production projects (Cloud Run, Cloud SQL Enterprise edition with high availability, a global load balancer, Secret Manager, one Cloud Scheduler job), Terraform, Docker, GitHub Actions. Structured logs and built-in monitoring (ADR-0004). One Cloud Storage bucket holds Terraform state only (Phase 2D decision S-11). Not in use without a new decision: Cloud Tasks, Cloud Run Jobs, Cloud Storage for application data or any other purpose, OpenTelemetry tracing.
 - **Payments:** Helcim, as a single purchase. Stripe is deferred.
 - **Provisional, not selected:** Telnyx for telephony and texts, and the voice AI provider.
-- **Open:** sign-in for owners and administrators, decided in Phase 2D. Google Identity Platform is a preferred candidate. Restaurant permissions, isolation, device credentials and authorization stay in LogicShades.
+- **Sign-in for owners and administrators:** Google Identity Platform, with sessions issued and ended by LogicShades and an authenticator app as the only second factor. Approved provisionally in Phase 2D, until the sign-in checks listed in `docs/security/security-and-operations.md` have been run, including an independent test that the token shows a second factor was used. Customers have no accounts. Restaurant permissions, isolation, device credentials and authorization stay in LogicShades.
 - **Later milestones:** Square as the first external POS integration, and WhatsApp Business Platform.
 - **Future store hub:** Rust with local PostgreSQL and offline synchronization. Not designed.
 

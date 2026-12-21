@@ -1,6 +1,6 @@
 # Domain and data design
 
-Status: Phase 2B closed on 2026-12-20 under the owner's authorization. This document holds all thirteen sections of the domain and data design. The owner approved all 28 of its decisions that day, some conditionally or provisionally. They are listed under "Decisions". Phase 2C has not started and needs the owner's authorization.
+Status: Phase 2B closed on 2026-12-20 under the owner's authorization. This document holds all thirteen sections of the domain and data design. The owner approved all 28 of its decisions that day, some conditionally or provisionally. They are listed under "Decisions". Phase 2C and Phase 2D have since closed. Phase 2D, on 2026-12-21, added one table and the sign-in fields, by the owner's decision S-22: they are marked "2D" where they appear.
 
 Nothing described here has been built or run. Every test and every provider question is listed under "Outstanding verification".
 
@@ -52,8 +52,9 @@ erDiagram
 |---|---|---|---|---|
 | `restaurant` | Itself: the tenant | Name, status (active, suspended, offboarded), and from M2 the messaging profile reference and registration status (section 7) | | M1 |
 | `location` | Restaurant | Name, address, time zone, contact number, the LogicShades telephone number that calls arrive on and texts are sent from, the verified staff number where one is used (D3), the public ordering address, which is also the location's public code (section 3), the tax rate and method (section 2), the preparation time for each rush level (C6), the automatic acceptance limit, the payment configuration and its two permissions (F3), the cash discount notice (F7), whether catering inquiries are taken (G4), and in M3 the Helcim business account and processing account references, the credential's secret name, and the no-show policy with its version (section 10) | The public code and the LogicShades number are each unique across the platform. The public code never changes once issued, because credentials, links and QR codes carry it | M1 |
-| `owner_account` | Restaurant | Name, email, the number for alerts, status. How the owner proves identity is decided in 2D | Email unique | M1 minimal |
-| `admin_account` | The platform | The LogicShades administrator. No restaurant | Kept in a separate table from owners | M1 minimal |
+| `owner_account` | Restaurant | Name, email, the number for alerts, status (active, disabled, held after a restore, or frozen during a disputed recovery). From M2, for sign-in (2D): Google's identifier for the user, which is the sign-in identity; the time from which the account's sessions are valid; the enrolled second factors as last recorded; until when the account is restricted; until when an enrolment window is open; the hash of the recovery code; and when each contact detail last changed | Email unique. Google's identifier unique | M1 minimal |
+| `admin_account` | The platform | The LogicShades administrator. No restaurant. From M2, the same sign-in fields as an owner account, without the recovery code and the restriction | Kept in a separate table from owners | M1 minimal |
+| `console_session` | Restaurant for an owner's session. The platform for an administrator's | One signed-in session of an owner or of the administrator (2D, decision S-22): identifier; the hash of its secret; the owner account and its restaurant, or the administrator account; when it was created; last activity; latest possible expiry; the sign-in time at Google; the last successful verification at Google; the last fresh authentication; and when and why it ended | Exactly one principal: an owner account with its restaurant, or an administrator account with no restaurant. Never both and never neither. Several sessions may exist for one account. An ended session is never revived | M2 |
 | `device` | Location | Name, credential (stored only as a hash), status (active, revoked), whether it is the primary alert device, last contact, last confirmed refresh, the readiness check it last passed, and when the owner was alerted that it had gone quiet | At most one primary alert device for each location | M1 |
 | `location_ordering_state` | Location | The single row that acceptance locks (section 5): the current rush level with the service period it was set in, the day's order counter with its business date, and the change counter read by the order screen | One for each location | M1 |
 | `location_channel` | Location | One row for the web and QR channel and one for the telephone channel: the owner's mode (Disabled, Information only, Automated), and for the telephone the answering mode. A platform restriction is held in `platform_restriction` only (section 13) | One row for each channel at a location | M2. In M1 every channel is treated as open |
@@ -77,7 +78,7 @@ Payment configuration belongs to the location (D-24, section 10).
 | Module | Owns |
 |---|---|
 | Restaurants and locations | `restaurant`, `location`, `location_subscription`, `location_channel`, `device` |
-| Sign-in and audit | `owner_account`, `admin_account`, sessions, `audit_event` |
+| Sign-in and audit | `owner_account`, `admin_account`, `console_session`, `audit_event` |
 | Menu, hours and availability | Everything in section 4 except the calculation |
 | Pricing and tax | The calculation only. It owns no table |
 | Ordering | `location_ordering_state`, `ordering_pause`, and everything in section 5 |
@@ -202,7 +203,7 @@ Different kinds of record are kept for different reasons. Exact periods, and the
 
 | Role | Used by | Can do |
 |---|---|---|
-| Migration role | dbmate, in the pipeline | Owns the tables. Creates and alters them. As the owner, it is not subject to the policies, which data corrections in migrations need |
+| Migration role | dbmate, in tests and at each release | Owns the tables. Creates and alters them. As the owner, it is not subject to the policies, which data corrections in migrations need |
 | Application role | The backend | Reads and writes rows through policies. May execute the five functions below. Owns nothing, and has no superuser or bypass attribute |
 | Resolver role | Nobody signs in as it. It only owns the five functions below | Has no superuser or bypass attribute, and no permission to write anything. It may read only the few columns those functions need, through a read-only policy of its own on four tables |
 
@@ -211,6 +212,7 @@ Different kinds of record are kept for different reasons. Exact periods, and the
 - Row-level security is enabled on every restaurant-owned table. **Verified:** with security enabled and no policy, "a default-deny policy is used".
 - Policies are not forced on the table owner (D-7). The application's role is never the owner, so it is always subject to them. A test confirms that it owns no table.
 - One policy for each table, the same everywhere: a row is visible, and may be written, only when its `restaurant_id` equals the restaurant set for the current transaction. The policy covers both reading and writing.
+- **One table has a second policy for the application's role:** `console_session` (2D, decision S-22). An owner's session row carries its restaurant and falls under the policy above. An administrator's session row carries no restaurant, so that policy never shows it. A second policy shows a row with no restaurant only inside a platform transaction, which the backend opens through one separate entry point that sets a platform marker for that transaction and never sets a restaurant. The second policy fails closed like the first: it applies only when the marker has exactly its one expected value and no restaurant is set. A marker that was never set, is empty, or has any other value shows nothing, and so does a marker together with a restaurant. So an administrator's session cannot be read in any restaurant's context, an owner's session cannot be read in a platform transaction, and with neither set nothing is visible. The owner chose one table for both kinds of session. Two tables would have needed no second policy.
 
 ### A missing, empty or invalid restaurant fails closed
 
@@ -254,7 +256,7 @@ Some work must happen before the restaurant is known, or across restaurants. The
 |---|---|---|
 | Location by its public ordering address or code | **Kept** | A customer, a device or a link arrives with only this |
 | Location by the number called | **Kept** | A call or a text arrives with only a telephone number |
-| Owner account by sign-in identity | **Kept**, form decided in 2D | An owner signs in before any restaurant is known |
+| Owner account by sign-in identity | **Kept.** The identity is Google's identifier for the user (2D) | An owner signs in before any restaurant is known |
 | Find due jobs | **Kept**, reduced to reading | The runner must find due work across restaurants. It no longer claims anything |
 | List active locations | **Added** | Recurring work and the administrator's views must go through every restaurant |
 | Session by its hash | Removed | The session credential carries the public code |
@@ -269,7 +271,7 @@ Some work must happen before the restaurant is known, or across restaurants. The
 |---|---|---|---|
 | Location by public code | The code field of `location` | The location and restaurant identifiers, and whether the location is active | The first request from any browser carries nothing else |
 | Location by number called | The number field of `location` | The location and restaurant identifiers | A provider sends only the number |
-| Owner account by sign-in identity | The identity field of `owner_account` | The account and restaurant identifiers, and whether the account is active | Sign-in comes before the context. Its exact form waits for 2D |
+| Owner account by sign-in identity | The identity field of `owner_account`, which holds Google's identifier for the user | The account and restaurant identifiers, and whether the account is active | Sign-in comes before the context. It is used once, when Google's token is exchanged for a session. Every later request carries a session credential that begins with a public code, and needs no lookup of this kind |
 | Find due jobs | The due time, status and claim expiry of `job` | The identifier, kind and restaurant of each job that is due and unclaimed, or whose claim has expired | Dispatch is across restaurants. It only finds candidates. The application then claims each one under that job's own restaurant (section 6) |
 | List active locations | The status fields of `restaurant` and `location` | Location and restaurant identifiers | The once-a-minute check, daily reconciliation and the administrator's views (sections 6, 12, 13) each then work through one restaurant at a time, under its own context |
 
@@ -296,13 +298,13 @@ Rules for all five:
 - **The resolver never writes.** The first version had its job function mark jobs as claimed, which needed permission to update across restaurants. That is removed. The function only finds candidates, and claiming is an ordinary update made by the application under one restaurant's policy.
 - **What this does and does not allow.** It allows the application to learn which restaurant a request belongs to, which jobs are due, and which locations exist. It does not allow any read of an order, a customer, a payment, a message or a menu across restaurants, and no write at all.
 - **Pending:** all of this is tried on Cloud SQL itself, not only locally, because a managed database may limit what roles can do.
-- **Where each incoming request gets its restaurant.** A browser, a device, a private link and a Helcim notification carry the public code. A call, an incoming text and a delivery report carry the location's number. The voice provider's later requests carry the per-call value, which begins with the public code. The scheduled call carries none and works through the list. An owner signing in uses the sign-in lookup. A device being paired is opened from the owner's signed-in console.
+- **Where each incoming request gets its restaurant.** A browser, a device, a private link and a Helcim notification carry the public code. A call, an incoming text and a delivery report carry the location's number. The voice provider's later requests carry the per-call value, which begins with the public code. The scheduled call carries none and works through the list. An owner signing in uses the sign-in lookup, and an owner's later requests carry a session credential that begins with the public code of one of the restaurant's locations. An administrator's credential begins with a fixed marker and is read in a platform transaction. A device being paired is opened from the owner's signed-in console.
 - **A new exemption needs review** and a line in this table.
 
 Other points:
 
 - **A job's contents are read only after its restaurant is set.** The find function returns no business data.
-- **Tables with no restaurant:** `admin_account`, `platform_restriction` and dbmate's own table. They hold no restaurant's data.
+- **Tables with no restaurant:** `admin_account`, `platform_restriction` and dbmate's own table. They hold no restaurant's data. `console_session` holds both kinds of row, kept apart by its two policies.
 - **Recurring work is not stored as jobs.** The once-a-minute call runs the quiet-screen check and, once a day, reconciliation, by going through the list of locations.
 - **The administrator** works inside one restaurant's context at a time, set explicitly and recorded as support access (section 13).
 
@@ -893,6 +895,8 @@ erDiagram
 
 **Payment states.** Started, succeeded, declined, unknown, lapsed without payment, in need of review, or dismissed. "Unknown" has no time limit.
 
+**After a restore of the database** (2D, decision S-21). A location carries one time before which its payments are refund-restricted. It is empty in ordinary running. While it is set, no return of any kind starts on a payment taken before it, until that payment is cleared as the [security and operations design](../security/security-and-operations.md) describes. An automatic return that becomes due on such a payment waits as pending. A payment cleared individually carries the time it was cleared.
+
 **Return states.** Pending, which means owed and not yet submitted; withdrawn, which means replaced before anything was sent; then the states of any outside effect: attempted, confirmed, failed or unknown. Pending, attempted and unknown are the unresolved states.
 
 **Payment transitions.**
@@ -1169,6 +1173,7 @@ Nothing moves back to Pending, and nothing is sent from any state but Pending.
 | Entity | Belongs to | What it holds | Important constraints | First needed |
 |---|---|---|---|---|
 | `admin_account` | The platform | The administrator's name, email and status (section 1) | | M1 minimal |
+| `console_session` | Restaurant, or the platform | A signed-in session of an owner or the administrator (section 1). How it is issued, checked and ended is in the [security and operations design](../security/security-and-operations.md) | Exactly one principal | M2 |
 | `platform_restriction` | The platform | A restriction on a channel or capability, for one location or for every location; who set it, why and when; who lifted it and when | | M2 |
 | `audit_event` | Restaurant | Append-only: the actor (owner, device, administrator or system); the action; what it concerned; a short before and after; the reason where one is required; when | Never updated or deleted (section 1) | M1 |
 
@@ -1180,7 +1185,7 @@ Nothing moves back to Pending, and nothing is sent from any state but Pending.
 - **Platform-wide changes** have no restaurant, so they cannot sit in `audit_event`. The only one in the MVP is a platform restriction, and its own row records who set and lifted it.
 - **No onboarding tables.** The checklist is a document. Its recorded results are ordinary data: the menu, the tax setting, the verified staff number, the owner's confirmations as audit events, and the device's readiness check.
 - **A restaurant's export and its offboarding** are procedures (A5, I7). They need no tables beyond the restaurant's status.
-- **Sessions and credentials** for owners and administrators wait for 2D (A-9).
+- **Sessions and credentials** for owners and administrators were designed in 2D (A-9): `console_session` above, and the [security and operations design](../security/security-and-operations.md).
 
 **Failure scenarios.**
 
@@ -1199,7 +1204,7 @@ Nothing moves back to Pending, and nothing is sent from any state but Pending.
 
 ## All proposed tables
 
-Thirty-nine tables: 23 first needed in M1, 11 in M2 and 5 in M3. "Scope" says whether a row belongs to the platform, a restaurant or one location.
+Forty tables: 23 first needed in M1, 12 in M2 and 5 in M3. The fortieth, `console_session`, was added by the owner's decision S-22 on 2026-12-21. "Scope" says whether a row belongs to the platform, a restaurant or one location.
 
 | Table | Purpose | Scope | Section | First needed |
 |---|---|---|---|---|
@@ -1237,13 +1242,14 @@ Thirty-nine tables: 23 first needed in M1, 11 in M2 and 5 in M3. "Scope" says wh
 | `external_payment_entry` | Pay-at-pickup collection and exceptions | Location | 10 | M2 |
 | `usage_month` | A month's usage statement for a location, frozen when closed | Location | 11 | M2 |
 | `platform_restriction` | A restriction set by LogicShades | Platform | 13 | M2 |
+| `console_session` | A signed-in session of an owner or the administrator | Restaurant, or the platform | 1, 3, 13 | M2 |
 | `payment` | One online payment | Location | 10 | M3 |
 | `payment_return` | One reversal or refund | Location | 10 | M3 |
 | `reconciliation_day` | That a day's comparison with Helcim ran | Location | 10, 12 | M3 |
 | `hours_exception` | A dated closure or special hours | Location | 4 | M3 |
 | `category_schedule` | When a category is offered | Location | 4 | M3 |
 
-Sessions for owners and administrators are added in 2D, with the sign-in decision.
+Sessions for owners and administrators were added in 2D, as `console_session` above.
 
 ## Outstanding verification
 
@@ -1252,6 +1258,7 @@ None of these has been performed. Each is a proposed test or an open question, a
 | Item | Kind | Settled in |
 |---|---|---|
 | Row-level security: no restaurant on a fresh connection; reuse after a commit and after a rollback; two restaurants alternating on one connection; a missing and an invalid restaurant; reads, inserts, updates and deletes across restaurants; references across restaurants and locations; background jobs | Runtime test | M1, first development step |
+| The two policies on `console_session`: an administrator's session unreadable in any restaurant's context; an owner's session unreadable in a platform transaction and in another restaurant's context; nothing readable with neither set, with an empty or wrong marker, or with a marker and a restaurant both set; a connection reused after a platform transaction; a row with both principals or with neither refused | Runtime test | M2, before sign-in is built |
 | The connection pool with SQLx: that a transaction-local setting never survives into the next use of a connection | Runtime test | M1, first development step |
 | The resolver role: read-only, the listed columns only, a policy on four tables only, and that its policies apply inside the five functions | Runtime test, on Cloud SQL itself | M1, first development step, repeated when the development database is provisioned |
 | Job claiming: two workers, an expired claim, and a worker that lost its claim | Runtime test | M1 |
@@ -1312,7 +1319,7 @@ Recorded on 2026-12-20. "Approved" means approved by the owner as proposed.
 | D-27 | Support access as an audit event; `platform_restriction` as its own record; no onboarding tables | **Approved** |
 | D-28 | A confirmation of an order that needs no online payment first, including pay at pickup, lasts at most 120 seconds from the first valid confirmation the backend received. A dropped call does not cancel processing. A retry cannot restart the time. The actual current time is read after the locks are held. At or beyond 120 seconds an unaccepted confirmation expires, the expiry is recorded, and telling the customer is attempted through a permitted channel, with no guarantee where none exists. An accepted order stays accepted. A fresh, deliberate confirmation after revalidation is permitted. It never extends D-14 and never overrides a safety, eligibility or emergency closure rule. Online payment checkouts keep their own rules | **Approved provisionally** by the owner on 2026-12-20, as an explicit clarification of the dropped-call rule in C1 |
 
-The owner also decided on 2026-12-20 to keep all 39 proposed tables and their milestone allocation, and not to apply the optional simplifications.
+The owner also decided on 2026-12-20 to keep all 39 proposed tables and their milestone allocation, and not to apply the optional simplifications. On 2026-12-21, in Phase 2D, the owner added one table for owner and administrator sessions (decision S-22 in the [security and operations design](../security/security-and-operations.md)). The allocation is now 40 tables: 23 in M1, 12 in M2 and 5 in M3.
 
 ## Independent review
 

@@ -1,6 +1,6 @@
 # System architecture
 
-Status: Phase 2A closed on 2026-12-20 under the owner's authorization. Phase 2B, the [domain and data design](../database/domain-and-data-design.md), and Phase 2C, the [interface design](../api/interface-design.md), closed the same day. Phase 2B settled four of the open items listed below. The owner approved the architecture decisions that day, except sign-in for owners and administrators, which stays open until Phase 2D. Phase 2B has not started and needs the owner's authorization.
+Status: Phase 2A closed on 2026-12-20 under the owner's authorization. Phase 2B, the [domain and data design](../database/domain-and-data-design.md), and Phase 2C, the [interface design](../api/interface-design.md), closed the same day. Phase 2B settled four of the open items listed below. The owner approved the architecture decisions that day, except sign-in for owners and administrators, which Phase 2D decided provisionally. Phase 2D, the [security and operations design](../security/security-and-operations.md), closed on 2026-12-21. Where it changed something stated here, a dated note says so.
 
 The architecture was reviewed three times before closure: twice by the `architecture-reviewer`, and once independently by Codex for the owner. No material blocker remained. Nothing described here has been built, tested or provisioned, and every provider, device and implementation check is listed as pending under "Open verification items".
 
@@ -31,7 +31,7 @@ The architecture was reviewed three times before closure: twice by the `architec
 | A-6 | Background jobs in PostgreSQL, run in-process, with Cloud Scheduler as a recovery mechanism | **Approved** 2026-12-20 | [ADR-0003](../adr/0003-background-jobs-in-postgresql-and-short-polling.md) |
 | A-7 | Short polling for the order screen | **Approved** 2026-12-20 | ADR-0003 |
 | A-8 | One React and TypeScript codebase, served by the Rust backend | **Approved** 2026-12-20 | ADR-0001 |
-| A-9 | Sign-in for owners and administrators. Google Identity Platform is a preferred candidate | **Open** until Phase 2D | "Sign-in" below |
+| A-9 | Sign-in for owners and administrators: Google Identity Platform, with sessions managed by LogicShades and an authenticator app as the second factor | **Approved provisionally** in Phase 2D (decision S-1), subject to the sign-in checks listed there | The [security and operations design](../security/security-and-operations.md) |
 | A-10 | Google Cloud hosting: Cloud Run, Cloud SQL Enterprise with high availability, a load balancer, in us-west1, with separate development and production projects | **Approved** 2026-12-20, with its clarifications | [ADR-0004](../adr/0004-hosting-on-google-cloud.md) |
 | A-11 | The voice integration boundary. No provider is selected | **Approved** 2026-12-20 | [ADR-0005](../adr/0005-voice-ai-integration-boundary.md) |
 | A-12 | Structured logging and built-in monitoring. Tracing deferred | **Approved** 2026-12-20 | ADR-0004 |
@@ -97,7 +97,7 @@ flowchart LR
 | Observability | Structured logs and Google Cloud's built-in monitoring | **Approved** |
 | Payment processor | Helcim, as a single purchase. Stripe deferred | **Approved** earlier (F5, F14) |
 | Money | Never floating point (AGENTS.md). The representation is proposed in 2B | **Approved** rule |
-| Sign-in for owners and administrators | Google Identity Platform as a preferred candidate, or our own | **Open** until 2D |
+| Sign-in for owners and administrators | Google Identity Platform, with our own sessions | **Approved provisionally** in 2D (S-1) |
 | Telephony, texts and voice AI | Telnyx as the working assumption, with two voice candidates | **Provisional** (plan J2) |
 
 Not introduced: microservices, Kubernetes, a message broker, Redis or any cache, a second database technology, event sourcing, CQRS, distributed transactions, a workflow engine.
@@ -139,7 +139,7 @@ The business modules contain no HTTP and no provider code. The adapters contain 
 | Job runner | Runs due jobs and the once-a-minute checks | Rust | Inside the main application | The job table | M1 minimal, M2 full |
 | Scheduled call | Calls the job runner once a minute, as a recovery mechanism | Cloud Scheduler | Separately: a managed service | HTTPS, authenticated | M1 |
 | Database | All durable state, including jobs and sessions | PostgreSQL 18 | Separately: Cloud SQL | SQL over an encrypted connection | M1 |
-| Migrations | Schema changes | dbmate | Separately: a step in the delivery pipeline | SQL | M1 |
+| Migrations | Schema changes | dbmate | Separately: a step of each release, run by the founder in production (2D, decision S-12) | SQL | M1 |
 | Telephony and texts | Numbers, call forwarding target, texts | Telnyx, provisional | Outside | SIP, HTTPS | M2 |
 | Voice AI | Listens and speaks. Calls our ordering operations | Provisional | Outside | See "Voice AI and privacy" | M1 demonstration |
 | Helcim | Card payment | Helcim | Outside | Hosted form in the customer's browser. HTTPS from the backend | M3 |
@@ -455,14 +455,14 @@ sequenceDiagram
 
 - Automatic acceptance is suspended on every channel.
 - No job with an outside effect runs: no text, payment correction, refund or reversal.
-- Staff can still see existing orders.
+- Staff can still see existing orders. Phase 2D (decision S-21) replaced this: every device is revoked at a restore, and only a confirmed owner or the administrator, signed in again, can see orders until the restaurant reopens.
 
 The LogicShades administrator, who is the founder during the pilot, reconciles the period between the restore point and the failure. Only the administrator is authorized to release the hold, and does so explicitly.
 
 | The restored database may predate | Source used to reconcile |
 |---|---|
 | A successful payment | Helcim's transaction records. Each is matched to an order, or returned |
-| A completed refund or reversal | Helcim's records. None is issued a second time |
+| A completed refund or reversal | Helcim's records. None is issued a second time. Phase 2D found that Helcim's documentation does not link a refund to its payment, so every older payment is refund-restricted until cleared (security design, section G) |
 | A text already delivered | The provider's message records. None is re-sent |
 | An accepted or completed order | The restaurant's own knowledge of what it received and prepared. Affected customers are contacted |
 | A customer's withdrawn text consent | The provider's record of opt-outs, applied before any text is sent again. Consent granted in the gap is treated as not given |
@@ -501,7 +501,7 @@ How each sensitive item travels:
 
 ## Sign-in for owners and administrators
 
-**Open until Phase 2D** (A-9). Google Identity Platform is a preferred candidate. The owner prefers managed authentication if it materially reduces the workload. Whatever is chosen, these stay in LogicShades: restaurant permissions and roles, isolation, device credentials and pairing, authorization, sessions, the audit trail, and guest checkout, which stays account-free.
+**Decided provisionally in Phase 2D** (A-9, decision S-1): Google Identity Platform, with sessions managed by LogicShades and an authenticator app as the only second factor. The design, and the checks it still depends on, are in the [security and operations design](../security/security-and-operations.md). What follows is the evaluation as it stood when Phase 2A closed, kept as the record. Google Identity Platform was then a preferred candidate. The owner prefers managed authentication if it materially reduces the workload. Whatever is chosen, these stay in LogicShades: restaurant permissions and roles, isolation, device credentials and pairing, authorization, sessions, the audit trail, and guest checkout, which stays account-free.
 
 | | Google Identity Platform | Our own |
 |---|---|---|
@@ -527,7 +527,7 @@ How each sensitive item travels:
 - **What it adds:** Google's library in the console, token checking in Rust without an SDK, and one more thing in local development.
 - **How it would fit:** the browser signs in with Google, and the backend checks the token once and issues its own session. Requests then do not depend on Google, and disabling an account is ours to enforce. The order screen and guest checkout never touch it.
 
-**To settle in 2D:**
+**Left for 2D, and settled there:**
 
 - The second factor: authenticator apps, evaluated alongside texts and any other suitable option, with the published charge for each.
 - Enrolling an authenticator app end to end, including in the emulator.
@@ -558,8 +558,8 @@ flowchart LR
     RUN --> SQL
     RUN --> SM
     SCH -- "Once a minute" --> RUN
-    GH -- "Image" --> RUN
-    GH -- "Migrations" --> SQL
+    GH -- "Image, released by the founder" --> RUN
+    GH -- "Migrations, run by the founder at release" --> SQL
 ```
 
 - **One container image** holds the backend and the built web pages. A deployment is one image and, when needed, one migration step before it. Migrations stay compatible with the running version, so a deployment needs no downtime.
@@ -589,7 +589,7 @@ flowchart LR
 | Cloud SQL Enterprise, 1 vCPU and 3.75 GiB, high availability | 730 × ($0.0826 + 3.75 × $0.014) | $98.62 |
 | Database storage and backups | As in commercial F4: $0.34 a GiB with high availability, $0.08 a GiB of backup | $9.45 |
 | Load balancer | $0.025 an hour for the forwarding rule | $18.25 |
-| Egress, secrets, registry, DNS and the domain | As in commercial F4, which also allowed for object storage that is not used. The scheduled call is free | $5.60 |
+| Egress, secrets, registry, DNS and the domain | As in commercial F4, which also allowed for object storage. One bucket now holds Terraform state only (2D, decision S-11). The scheduled call is free | $5.60 |
 | **Production** | | **$179** |
 | Development environment | As in commercial F4 | $16.37 |
 | **Total** | | **$196** |
@@ -645,10 +645,10 @@ All of these are pending. None has been performed. Each is assigned to the phase
 | The tables and paths exempt from row-level security, with least access | Settled in 2B: five read-only functions (D-7). Runtime tests are pending |
 | Telnyx: the documented time limit on a synchronous tool, re-read word for word | 2C, because the confirm operation is sized against it |
 | Texts: that the outcome of a send can be looked up by our own reference | 2C, from documentation |
-| Sign-in for owners and administrators (A-9), including the charge for an authenticator-app second factor and suitable Rust libraries | 2D |
-| Authentication of the scheduled call, in detail | 2D |
-| The recovery runbook | 2D |
-| The lifetime of a private tracking link, and how long infrastructure logs are kept | 2D |
+| Sign-in for owners and administrators (A-9), including the charge for an authenticator-app second factor and suitable Rust libraries | Decided provisionally in 2D. The charge is not stated by Google, and the libraries are chosen in implementation |
+| Authentication of the scheduled call, in detail | Settled in 2D |
+| The recovery runbook | Designed in 2D. Written out and drilled before the first real order |
+| The lifetime of a private tracking link, and how long infrastructure logs are kept | Settled in 2D |
 | Telnyx: where recordings are kept, whether tool request bodies are logged, the number of retries for voice notifications | 2D, from documentation. Otherwise the provider questions (plan J2) |
 | Row-level security with SQLx and the connection pool, and the isolation tests | M1, first development step |
 | The two-second polling interval and the five-second display objective, measured on the real device | M1 |

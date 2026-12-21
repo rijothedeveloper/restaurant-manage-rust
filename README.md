@@ -4,7 +4,7 @@ A multi-tenant restaurant management and business automation platform for indepe
 
 ## Status
 
-**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which is decided in part 2D. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is next and has not started. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. There is no application code yet. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
+**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is next and has not started. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. There is no application code yet. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
 
 ## Technology direction
 
@@ -28,6 +28,7 @@ One Rust (Axum, SQLx) modular monolith for all business logic, one PostgreSQL da
 | `docs/adr/` | Architecture decision records, ADR-0001 to ADR-0005 |
 | `docs/database/` | Domain and logical data design: [domain-and-data-design.md](docs/database/domain-and-data-design.md) |
 | `docs/api/` | Interface design: [interface-design.md](docs/api/interface-design.md) |
+| `docs/security/` | Security and operations: [security-and-operations.md](docs/security/security-and-operations.md) |
 | `reviews/` | Requirements review records |
 | `.claude/agents/` | Claude Code subagents |
 | `.claude/skills/` | Claude Code skills |

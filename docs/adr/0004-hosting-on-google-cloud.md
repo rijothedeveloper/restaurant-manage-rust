@@ -33,6 +33,7 @@ The pilot needs dependable hosting that one person can run, against an approved 
 - **One global load balancer** for the custom domain.
 - **Secret Manager** for every secret. **One Cloud Scheduler job** in each environment, authenticated.
 - **GitHub Actions** builds the image, runs migrations with dbmate and deploys.
+  - Note, 2026-12-21: Phase 2D (decision S-12, approved provisionally) narrows this for production. GitHub Actions checks, builds and deploys to development only, and holds no production credential. In production the founder runs the migrations and the deployment in Google Cloud. See the [security and operations design](../security/security-and-operations.md), section I. One Cloud Storage bucket holds Terraform state only (decision S-11).
 - **Structured logs and Google Cloud's built-in monitoring.** Tracing is deferred while there is one service.
 
 Cost, calculated for us-west1 and Enterprise edition on 2026-12-20: about $179 a month for production and $16 for development. The planning baseline stays at about $196 a month. The itemized figures and the free-allowance assumptions are in the system architecture. No provisioning or expenditure is authorized.

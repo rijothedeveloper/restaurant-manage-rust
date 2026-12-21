@@ -1,12 +1,12 @@
 # Interface design
 
-Status: Phase 2C closed on 2026-12-20 under the owner's authorization. The owner decided all fifteen of its decisions that day: fourteen approved, several with clarifications or provisionally, and one rejected and replaced. They are listed under "Decisions". Phase 2D has not started and needs the owner's authorization.
+Status: Phase 2C closed on 2026-12-20 under the owner's authorization. The owner decided all fifteen of its decisions that day: fourteen approved, several with clarifications or provisionally, and one rejected and replaced. They are listed under "Decisions". Phase 2D closed on 2026-12-21 and added the sign-in and account-security requests in section 4.
 
 ## How to read this document
 
 - It defines the interfaces of the one backend: what each group of callers can ask for, what comes back, and how failures and retries behave. It follows the approved [system architecture](../architecture/system-architecture.md), ADR-0001 to ADR-0005 and the approved [data design](../database/domain-and-data-design.md).
 - It is an outline, not a specification of every field. It contains no code. The examples are illustrations of shape.
-- Sign-in, sessions, credential formats and protection against cross-site requests are left to Phase 2D. This document says only where each kind of caller must be authenticated.
+- Sign-in, sessions, credential formats and protection against cross-site requests were designed in Phase 2D, in the [security and operations design](../security/security-and-operations.md). This document says where each kind of caller must be authenticated, and section 4 lists the sign-in requests.
 - Requirements are cited by identifier, for example C7, from [capabilities-and-requirements.md](../product/capabilities-and-requirements.md). "Data design D-23" means a decision in the data design.
 
 | Label | Meaning |
@@ -41,7 +41,7 @@ One more path, `/internal/tick`, is called once a minute by Cloud Scheduler and 
 
 ### Trust boundaries
 
-What each caller must present, and what that does and does not allow. How each credential is made, stored and protected is designed in 2D.
+What each caller must present, and what that does and does not allow. How each credential is made, stored, ended and protected is in the [security and operations design](../security/security-and-operations.md), section B.
 
 | Caller | Must present | Allows | Never allows |
 |---|---|---|---|
@@ -97,7 +97,7 @@ Errors are for requests that are wrong, not for answers that are "no". Every err
 | 404 | The thing does not exist for this caller | Also returned for another restaurant's data, so that nothing reveals its existence |
 | 409 | The request conflicts with a durable record | A refund request reference replayed with a different amount (data design D-23) |
 | 429 | Too many requests | Abuse limits (X5) |
-| 503 | The service cannot take this request now | The recovery hold, for a confirmation, a payment or a refund. Staff actions on existing orders continue |
+| 503 | The service cannot take this request now | The recovery hold, for a confirmation, a payment or a refund. Phase 2D (decision S-21) changed what else happens under the hold: every device is revoked, and nothing on an existing order can be changed until its restaurant reopens |
 
 - The `code` is stable and meant for programs. The `message` is plain and safe to show.
 - An error never reveals whether another customer, order or restaurant exists (C12).
@@ -337,7 +337,26 @@ POST /api/v1/screen/orders/0195…e2/acknowledge
 
 ## 4. Owner and administrator
 
-Sign-in itself is designed in 2D. Every request below needs an owner's or an administrator's session, and each change is recorded as an audit event (data design D-27).
+Every request below needs an owner's or an administrator's session, and each change is recorded as an audit event (data design D-27). The console is served on its own host name (2D, decision S-15), and its session cookies are sent nowhere else.
+
+### Sign-in and account security
+
+Designed in Phase 2D. The rules behind each request are in the [security and operations design](../security/security-and-operations.md), sections A to C. All are M2. Owner requests are under `/api/v1/console` and the administrator's under `/api/v1/admin`. Neither group accepts the other's session.
+
+| Area | Requests | Notes |
+|---|---|---|
+| Sign in | Exchange Google's token for a session. The token travels in the request body, once | Outcomes: `signed_in`; `enrol`, when no authenticator is recorded and an enrolment window is open; `refused`, which never says why. One sign-in gives one session |
+| Authenticate again | Present a fresh Google token on an existing session, before a sensitive operation | Lasts for that operation, or five minutes. A sensitive request without it has the outcome `verify` |
+| Sessions | Sign out. End all my sessions | Ending is immediate |
+| Recovery code | Replace a lost recovery code, authenticated again with the authenticator, and with a one-time code sent to the trusted alert number. The old code stops working when the new one is issued. The new code is in that one response and never again | Outcome `restricted` while the account is restricted |
+| Authenticator | Record that an authenticator was added or replaced, authenticated again. The backend reads the new factors from Google itself | Ends the account's other sessions and starts the restriction, except before the restaurant's first location is activated |
+| Contact details | Change the alert number or the email, authenticated again | Both the old and the new value are notified |
+| A recovery in progress | Freeze a pending recovery in the owner's own restaurant, with no further authentication. Confirm another owner's recovery, authenticated again | |
+| Administrator | Open a recovery and enter the recovery code as the owner reads it. Open an enrolment window. End an account's sessions. Disable an account. Revoke a device in an emergency (S-7) | None of these can read the recovery code, shorten a wait, lift a restriction or a freeze, or pair a device |
+
+- **A restricted account** receives the outcome `restricted` on each operation the 24-hour restriction covers. Nothing else changes for it.
+- **When Google's identity service cannot be reached,** a request that needs a verification it cannot get is answered 503. The allowances are in the [security and operations design](../security/security-and-operations.md), section B.
+- **Under the recovery hold,** a console request that would change an order, a payment, a text or a setting has the outcome `held`. Confirmations, payments and refunds are answered 503, as in section 1. Who may read anything is in section G of that document.
 
 ### Owner console
 
@@ -556,7 +575,7 @@ For OpenAI, the incoming-call notification is answered by accepting the call wit
 |---|---|---|
 | Sending | **Documented:** a send can carry its own notification address, and an idempotency key honoured for 24 hours | Each text is sent once, from the location's own number, with a notification address that carries the public code. Our reference is sent as the key, only as protection against an accidental duplicate |
 | Delivery | **Documented:** `message.sent`, then `message.finalized` with a status such as delivered or failed. A message can be fetched by its identifier for about ten days | Stores the delivery outcome on the text. A failure raises the staff flag where C9 requires one |
-| An unknown send | **Documented:** a message can be fetched only by the identifier Telnyx returned | A text whose answer was lost has no identifier to ask with. It is left as unknown, and flagged where C9 requires. It is never sent again, as the approved data design requires (D-17) |
+| An unknown send | **Documented:** a message can be fetched only by the identifier Telnyx returned. Phase 2D found, also from documentation, that Telnyx's detail records can be searched by time and direction. They show that a message existed, not reliably what it said, and are used only in recovery after a restore | A text whose answer was lost has no identifier to ask with. It is left as unknown, and flagged where C9 requires. It is never sent again, as the approved data design requires (D-17) |
 | Incoming text | **Documented:** `message.received`, with the sender, the receiving number and the text | Classified, not stored (data design, section 7) |
 | Opt-out words | **Documented:** Telnyx itself blocks on STOP, UNSUBSCRIBE, CANCEL, END, QUIT and others, replies itself, and marks the incoming notification with the kind of automatic response. Blocks apply to one messaging profile | Records an opt-out event for that number at that restaurant. Does not reply a second time (D5). **CANCEL is treated by Telnyx as an opt-out,** unless the restaurant's profile is set otherwise. The opt-out is recorded, and the active order for that number is flagged for staff to call. **The order itself is never cancelled automatically** (D5) |
 | A send is refused with error 40300 | **Documented, and inconsistent.** Three Telnyx pages call it "Blocked due to STOP message". One page gives it as a number "not assigned to a messaging profile". Another lists it as "Destination number unreachable" | The code alone is not treated as proof of an opt-out. See the table below |
@@ -756,6 +775,7 @@ Every channel calls the same operations of the ordering module. An interface dif
 | Order screen | S1 basic, S2, S3, S4, S5 collected only, S10 | S1 full, S5 full, S6 to S9, S11 to S14 | Prepaid orders on the same requests |
 | Owner console | None. Data is entered by hand | Everything except export, refunds and the payment account | Export, refunds, payment account, dated hours, full menu and reports |
 | Administrator | None | All | Unchanged |
+| Sign-in and account security | None. M1 has device pairing with a code issued by hand | All | Unchanged |
 | Voice operations | V1 to V4 | V5, V6 | V7 |
 | Provider notifications | H1, H2, H6. H4 only if that candidate's testing is authorized | H3 | H5 |
 
@@ -815,7 +835,7 @@ None has been tested. Each is assigned.
 | Whether Telnyx recognizes a stop request that is not one of its keywords | Not stated | Before the first real text, M2 |
 | What error 40300 means in practice, which Telnyx's pages describe three ways; whether an incoming CANCEL keeps its word; whether CANCEL can be removed from a profile's opt-out words | Documented inconsistently | Before the first real text, M2 |
 | That a retry of `create_callback_request` re-sends the same submission identifier, from the provider and from the model | Developer testing | M1 and M2 voice evaluation |
-| Authorization, privacy review and attempt limits for telephone order status | Design | 2D, before M3 |
+| Authorization, privacy review and attempt limits for telephone order status | Design | Designed in 2D (decision S-14, provisional). The privacy review remains, before M3 |
 | Helcim's limits across instances: behaviour at 429 during a deployment overlap | Developer testing | M3 |
 | That Telnyx's opt-out list can be read, and returns the keyword | Documented | Before the first real text, M2 |
 | Which provider records give a call's duration when the call-end notification is lost | Provisional | M2, before the first invoice |
@@ -828,8 +848,8 @@ None has been tested. Each is assigned.
 | Whether refunds and reversals made at Helcim can be listed individually | Not stated | M3 developer testing |
 | Whether a decline can be retried on the same Helcim checkout | Not stated | M3 developer testing |
 | That the AI keeps kitchen notes to ordinary preferences, names the dish, asks when unsure, uses modifiers first, and never promises an outcome it has not received | Developer testing | Conversation tests, M1 and M2 (D9) |
-| The limits on repeated order-status attempts | Design | 2D |
-| Credential formats, sessions, sign-in, protection against cross-site requests, and rate limits | Design | 2D |
+| The limits on repeated order-status attempts | Design | Set in 2D (decision S-14, provisional) |
+| Credential formats, sessions, sign-in, protection against cross-site requests, and rate limits | Design | Designed in 2D |
 
 ## Independent review
 
