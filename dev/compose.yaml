@@ -1,0 +1,17 @@
+name: logicshades-local
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      - POSTGRES_PASSWORD
+    ports:
+      - "127.0.0.1:${PGPORT}:5432"
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+volumes:
+  database:

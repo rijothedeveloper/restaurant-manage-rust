@@ -4,11 +4,48 @@ A multi-tenant restaurant management and business automation platform for indepe
 
 ## Status
 
-**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan and the first task, M1-01, on 2026-12-21, and the other sixteen task specifications are drafts. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. There is no application code yet. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
+**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan and the first task, M1-01, on 2026-12-21, and the other sixteen task specifications are drafts. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. The first implementation task, M1-01 (backend foundation and local development), is in `backend/` and `dev/`: a Rust service that starts locally and reports its own health. There is no business feature yet. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
 
 ## Technology direction
 
 One Rust (Axum, SQLx) modular monolith for all business logic, one PostgreSQL database with Dbmate migrations, and one React and TypeScript codebase served by the backend, on Google Cloud (Cloud Run, Cloud SQL) managed with Terraform. No separately deployed Python service is planned for the MVP milestones. The confirmed direction is in [AGENTS.md](AGENTS.md), and the decisions are in `docs/adr/`.
+
+## Running locally
+
+The backend runs on your own computer only. It needs these tools:
+
+- Docker with Compose, running.
+- Rust 1.100, which `rust-toolchain.toml` selects, with rustfmt and Clippy.
+- dbmate 2.39 and sqlx-cli 0.9 (`cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres`).
+- The PostgreSQL 18 client programs, `psql` and `pg_dump`.
+- `make`.
+
+From the repository root:
+
+```sh
+make db-up      # start PostgreSQL 18 in Docker and create the local roles and database
+make migrate    # apply migrations; there are none yet, and it says so
+make check      # formatting, Clippy, the query check and every test
+make run        # start the backend on 127.0.0.1:8080
+```
+
+In a second terminal, or in a browser:
+
+```sh
+curl -i http://127.0.0.1:8080/health
+```
+
+A healthy backend answers 200 with `{"status":"ok"}`. Any other path, such as `/healthz`, answers 404. To see it report an outage, leave the backend running, run `make db-down`, and ask again: it answers 503 after two seconds. Run `make db-up` and it answers 200 again without a restart. Stop the backend with Ctrl+C.
+
+| Command | What it does |
+|---|---|
+| `make db-up` | Starts the local database. The first run also writes `.env` with generated local passwords |
+| `make db-down` | Stops the local database and keeps its data |
+| `make migrate` | Applies migrations to the local database |
+| `make check` | Runs every check. It is the gate a task must pass |
+| `make run` | Runs the backend |
+
+**Keep `.env` with its database.** `.env` is private, is never committed, and holds the passwords of the local database that `make db-up` created. If `.env` is deleted while that database's Docker volume still exists, a new `.env` gets new passwords that the old database does not accept, and `make db-up` stops with "Role setup failed".
 
 ## Who does what
 
@@ -30,6 +67,9 @@ One Rust (Axum, SQLx) modular monolith for all business logic, one PostgreSQL da
 | `docs/api/` | Interface design: [interface-design.md](docs/api/interface-design.md) |
 | `docs/security/` | Security and operations: [security-and-operations.md](docs/security/security-and-operations.md) |
 | `docs/planning/` | The M1 implementation plan: [m1-implementation-plan.md](docs/planning/m1-implementation-plan.md) |
+| `backend/` | The Rust backend: one package, with its tests |
+| `dev/` | Local development: the database container, the roles and the script behind the `make` commands |
+| `Makefile` | The local commands: `db-up`, `db-down`, `migrate`, `run`, `check` |
 | `tasks/` | Task specifications for Codex, one file each. M1-01 is approved. The rest are drafts awaiting approval |
 | `reviews/` | Requirements review records |
 | `.claude/agents/` | Claude Code subagents |

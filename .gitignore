@@ -7,3 +7,6 @@
 # Local environment and secret files (see AGENTS.md: secrets are never committed)
 .env
 .env.*
+
+!.env.example
+/backend/target/
