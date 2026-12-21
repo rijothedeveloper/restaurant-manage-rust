@@ -4,7 +4,9 @@ Last updated: 2026-12-20
 
 ## Current phase
 
-Phase 1 — Product Discovery and Business Requirements, authorized by the owner on 2026-12-19. Phase 0 is complete and was accepted by the owner on 2026-12-18.
+Phase 2 — Technical Architecture, authorized by the owner on 2026-12-20, beginning with Phase 2A only. **Phase 2A is closed**, on 2026-12-20, under the owner's authorization. The owner approved its architecture decisions, except sign-in for owners and administrators (A-9), which stays open until Phase 2D. **Phase 2B has not started and needs the owner's authorization.**
+
+Phase 1 — Product Discovery and Business Requirements, authorized by the owner on 2026-12-19, is complete. Phase 0 is complete and was accepted by the owner on 2026-12-18.
 
 On 2026-12-19 the owner changed direction: application design, functional requirements and technical documentation come first, and customer research runs later alongside product development.
 
@@ -22,7 +24,12 @@ On 2026-12-19 the owner changed direction: application design, functional requir
 
 **Phase 1 product planning is complete.** Phase 1B customer validation is explicitly deferred, and runs alongside development.
 
-Phase 2 (technical architecture) has not started. It needs the owner's authorization.
+- 2A (system architecture): closed on 2026-12-20.
+  - `docs/architecture/system-architecture.md` holds the architecture: one Rust backend, one PostgreSQL database and one frontend codebase; ordering correctness; the order screen; background work; restaurant isolation; voice AI and privacy; payments in M3; failure and recovery; logs and sensitive data; the sign-in comparison; deployment and cost; and the open verification items, each assigned to a phase.
+  - `docs/adr/` holds five accepted ADRs, 0001 to 0005.
+  - The owner approved the five-part structure of Phase 2: 2A system architecture, 2B domain and data design, 2C interfaces, 2D security and operations, 2E the M1 implementation plan.
+  - Reviews before closure: the `architecture-reviewer` on the first proposal, ten findings, all corrected; the owner's ten corrections, all applied; a focused consistency review by the `architecture-reviewer`, no material blocker and nine smaller findings, all corrected; and an independent review by Codex, supplied by the owner, whose seven findings were each compared with the documents and whose remaining corrections were applied. That review is not stored in the repository, by the owner's instruction.
+  - Nothing has been built, tested or provisioned. Every provider, device and implementation check is pending.
 
 ## Completed work
 
@@ -36,9 +43,9 @@ Phase 2 (technical architecture) has not started. It needs the owner's authoriza
 
 ## Incomplete work
 
-- Phase 1 work through Phase 1F is committed locally. The Phase 1F commit is "docs: complete Phase 1F MVP scope and delivery planning".
-- A remote named `origin` exists, pointing at a GitHub repository, and `main` tracks `origin/main`. The owner set it up.
-- On 2026-12-20 the owner authorized pushing `main` to `origin` with an annotated tag `v0.1.0-planning`, on condition that the repository is private. `git status -sb` and `git tag -l` show whether that has been done. Do not force-push, rewrite history, change the repository's visibility or change branch tracking.
+- Phase 1 is committed and pushed. On 2026-12-20 the owner approved keeping the GitHub repository public, with the product requirements, commercial model, pricing assumptions and delivery roadmap publicly accessible, and authorized the push. `main` and the annotated tag `v0.1.0-planning`, on the Phase 1F commit `d82939f`, are on `origin`. The owner set up the remote.
+- Do not modify the tag or Git history. Do not force-push, change the repository's visibility or change branch tracking.
+- Phase 2A is committed locally as "docs: complete Phase 2A system architecture and architecture decisions". It covers `docs/architecture/system-architecture.md`, the five files under `docs/adr/`, two sections of `AGENTS.md` ("Technology direction" and one line of "Architecture boundaries", both authorized by the owner), `HANDOFF.md` and `README.md`. It is not pushed and has no tag. Pushing and tagging need the owner's authorization.
 - `docs/product/target-restaurants.md` is kept outside Git by the owner's decision. Its path is in the local `.git/info/exclude`. It is not to be committed, deleted or uploaded. Research stopped part-way, and no research agents are to be started until the owner resumes research.
 
 ## Confirmed decisions
@@ -57,7 +64,14 @@ Working rules:
 Technology decisions:
 
 - Dbmate is the database migration tool.
-- Helcim is the initial payment processor. Stripe and in-person Helcim terminals are deferred.
+- Phase 2A, approved 2026-12-20. The authoritative text is in `docs/adr/` and `docs/architecture/system-architecture.md`:
+  - Rust, PostgreSQL 18, React, TypeScript, Google Cloud and Terraform are confirmed (A-13).
+  - A modular monolith: one backend and one database, with Axum, Tokio, SQLx and Serde, and one React and TypeScript codebase served by the backend (A-2, A-3, A-8; ADR-0001).
+  - Rust owns all authoritative business logic and transactional operations. No separately deployed Python service is planned for M1 to M3. Python may be introduced for specialized AI work or offline evaluation when a demonstrated need justifies it and the owner approves (A-4; ADR-0001).
+  - Restaurant isolation in the application and in PostgreSQL row-level security, from M1, with isolation tests on populated data for two restaurants (A-5; ADR-0002).
+  - Background jobs in a PostgreSQL table, run in-process, with Cloud Scheduler as a recovery mechanism. Short polling for the order screen. Safety rules are worked out from the data and never depend on a job. An outside effect is never blindly retried (A-6, A-7; ADR-0003).
+  - Hosting: us-west1; separate development and production projects; one Cloud Run service; Cloud SQL Enterprise edition with high availability; one load balancer; GitHub Actions; structured logs and built-in monitoring. The planning baseline stays at about $196 a month (A-10, A-12; ADR-0004).
+  - The voice integration boundary: a fixed set of ordering operations, the restaurant taken from the call and never from the AI, and recording and conversation retention turned off and proved with synthetic test calls before any real customer call. No provider is selected (A-11; ADR-0005).
 - Orders and payments have independent lifecycles.
 
 Product decisions. The authoritative text is in `docs/product/vision-and-objectives.md` and `docs/product/capabilities-and-requirements.md`, where every item is labelled Decided, Provisional, Proposed, Deferred or To verify. In outline:
@@ -98,15 +112,15 @@ Product decisions. The authoritative text is in `docs/product/vision-and-objecti
 
 ## Proposed decisions (not yet approved)
 
-- The rest of the technology direction in `AGENTS.md`, including Serde, is a baseline for architecture evaluation, not a set of accepted decisions.
+- Sign-in for owners and administrators (A-9) is open until Phase 2D. Google Identity Platform is a preferred candidate, and the owner prefers managed authentication if it materially reduces the workload. The comparison is in the system architecture. Its charge for an authenticator-app second factor is not stated in Google's pricing, so it is not described as free until verified. Restaurant permissions, isolation, device credentials and authorization stay in LogicShades either way.
 - Native AI provider SDKs are a preference where appropriate, not a requirement.
 - Product proposals: listed by section under "Decision status" in `docs/product/capabilities-and-requirements.md`, with the main ones under "Remaining product decisions" in its Phase 1C summary. They are to be confirmed individually, as each Phase 1D journey reaches them.
 
 ## Outstanding questions
 
-No product scope question is open. What remains is authorization, verification and evidence. It is set out in Sections I7, J2 and J6 of `docs/product/mvp-scope-and-delivery-plan.md`, and in the earlier documents. In outline:
+No product scope question is open. What remains is authorization, verification and evidence. The technical items are listed, each with the phase that settles it, under "Open verification items" in `docs/architecture/system-architecture.md`. It is set out in Sections I7, J2 and J6 of `docs/product/mvp-scope-and-delivery-plan.md`, and in the earlier documents. In outline:
 
-- Authorizations, each separate and none given: Phase 2 itself; cloud provisioning; testing of the voice candidates; a device purchase; a legal engagement; outreach to choose the first pilot restaurant; a provider account, registration and provider questions; a Helcim account and its test account. Only public documentation research is authorized.
+- Authorizations, each separate and none given: Phase 2B and later parts; cloud provisioning; testing of the voice candidates; a device purchase; a legal engagement; outreach to choose the first pilot restaurant; a provider account, registration and provider questions; a Helcim account and its test account. Only public documentation research is authorized.
 - Designed provisionally in Phase 2, on recorded assumptions: the voice provider, carrier forwarding, the telephone fallback, messaging isolation, consent support and device alerting.
 - Before the first real order: the launch preconditions assigned to it, an approved text registration with a real end-to-end test, the carrier and fallback tests, and the device test.
 - Before payment activation: the Helcim questions, a developer test account, the restaurant's merchant approval, and the launch preconditions assigned to it.
@@ -122,7 +136,7 @@ None.
 
 ## Next authorized activity
 
-None beyond completing the authorized push and tag once its condition is met. Phase 1 product planning is complete, and Phase 1F is closed. Do not begin Phase 2 or technical architecture until the owner authorizes it. Do not create implementation tasks or application code. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
+None. Phase 2A is closed. Do not begin Phase 2B, domain and data design, until the owner authorizes it. No application code, project scaffolding, database schemas, SQL migrations, Terraform configuration, infrastructure provisioning, implementation backlog or task files. No cloud provisioning or external expenditure is authorized. No staging, committing or pushing without the owner's authorization. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
 
 ## References
 
@@ -136,4 +150,6 @@ None beyond completing the authorized push and tag once its condition is met. Ph
 - `docs/product/user-journeys-and-workflows.md` — the 23 Phase 1D journeys, the decisions made, the gaps found, and the remaining dependencies and risks.
 - `docs/product/commercial-model-and-unit-economics.md` — the Phase 1E commercial model: verified provider prices, assumptions, formulas, calculated costs, the provisional prices and pilot offer, provider questions and implications for Phase 1F.
 - `docs/product/mvp-scope-and-delivery-plan.md` — the Phase 1F release boundaries, scope decisions, release matrix, preliminary estimates, development order, exit criteria, launch preconditions, external dependencies and exclusions.
+- `docs/architecture/system-architecture.md` — the system architecture: decisions and their status, components, ordering correctness, background work, isolation, voice and privacy, recovery, cost, and the open verification items.
+- `docs/adr/` — ADR-0001 one application and one database; ADR-0002 restaurant isolation; ADR-0003 background jobs and polling; ADR-0004 hosting; ADR-0005 the voice boundary.
 - `reviews/2026-12-19-requirements-groups-a-b-c.md` — all seven review rounds, including the Phase 1D journey review and the Phase 1F final review, and their resolution status.

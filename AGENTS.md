@@ -20,15 +20,19 @@ Claude designs and reviews. Codex implements and tests. The owner approves.
 
 ## Technology direction
 
-This is the current baseline, not a mandate to build any of it yet. Confirmed by the owner: Dbmate for migrations, Helcim as the initial payment processor, and Stripe deferred. Everything else here, including Serde, is proposed until an architecture evaluation confirms it. Challenge any item with evidence, but never change an approved choice silently.
+Confirmed by the owner on 2026-12-20, after the Phase 2A architecture evaluation. The decisions and their reasons are in `docs/adr/`, and the architecture is in `docs/architecture/system-architecture.md`. Never change an approved choice silently: challenge it with evidence and propose a new ADR.
 
-- **Core backend:** Rust, Axum, Tokio, SQLx, Serde. Modular monolith.
-- **AI services:** Python, FastAPI, Pydantic. Native AI provider SDKs are preferred where appropriate, not required. RAG and pgvector only where justified.
-- **Frontend:** React, TypeScript.
-- **Database:** PostgreSQL. Dbmate migrations as version-controlled SQL files with a generated schema snapshot.
-- **Cloud:** Google Cloud (Cloud Run, Cloud Run Jobs, Cloud SQL, Cloud Storage, Secret Manager, Cloud Tasks where justified), Terraform, Docker, GitHub Actions, OpenTelemetry.
-- **Integrations:** Telnyx, WhatsApp Business Platform, Square (first external POS), Helcim (first payment processor). Stripe is deferred.
-- **Future store hub:** Rust with local PostgreSQL and offline synchronization.
+- **Core backend:** Rust, Axum, Tokio, SQLx, Serde. A modular monolith, deployed as one service (ADR-0001).
+- **AI services:** no separately deployed Python service for M1 to M3 (see "Architecture boundaries"). Managed voice AI services reach the backend through a fixed set of ordering operations (ADR-0005). A deployed Python service, RAG or pgvector needs a new decision.
+- **Frontend:** React, TypeScript. One codebase, served by the backend (ADR-0001).
+- **Database:** PostgreSQL 18, with row-level security for restaurant isolation (ADR-0002). Dbmate migrations as version-controlled SQL files with a generated schema snapshot.
+- **Background work:** a job table in PostgreSQL, run inside the backend. Short polling for the order screen (ADR-0003).
+- **Cloud:** Google Cloud, region us-west1, with separate development and production projects (Cloud Run, Cloud SQL Enterprise edition with high availability, a global load balancer, Secret Manager, one Cloud Scheduler job), Terraform, Docker, GitHub Actions. Structured logs and built-in monitoring (ADR-0004). Not in use without a new decision: Cloud Tasks, Cloud Run Jobs, Cloud Storage, OpenTelemetry tracing.
+- **Payments:** Helcim, as a single purchase. Stripe is deferred.
+- **Provisional, not selected:** Telnyx for telephony and texts, and the voice AI provider.
+- **Open:** sign-in for owners and administrators, decided in Phase 2D. Google Identity Platform is a preferred candidate. Restaurant permissions, isolation, device credentials and authorization stay in LogicShades.
+- **Later milestones:** Square as the first external POS integration, and WhatsApp Business Platform.
+- **Future store hub:** Rust with local PostgreSQL and offline synchronization. Not designed.
 
 ## Simplicity
 
@@ -49,8 +53,8 @@ Simplicity never overrides financial correctness, payment safety, data integrity
 
 ## Architecture boundaries
 
-- Rust owns authoritative business logic, transactions, permissions, financial calculations and order state.
-- Python handles specialized AI work and reaches transactional operations only through authorized Rust APIs.
+- Rust owns all authoritative business logic and transactional operations, including permissions, financial calculations and order state.
+- No separately deployed Python service is planned for M1 through M3. Python may be introduced for specialized AI work or offline evaluation when a demonstrated technical need justifies it and the owner approves it. Any such component reaches transactional operations only through authorized Rust APIs.
 - AI never decides authoritative prices, taxes, payment status or availability.
 - Every ordering channel uses the same central order engine.
 - Orders and payments have independent lifecycles.
