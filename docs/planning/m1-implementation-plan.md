@@ -1,0 +1,696 @@
+# M1 implementation plan
+
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Approved. M1-02 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01 only, and P-9 is deferred. No code exists, and nothing here has been built or run.
+
+## How to read this document
+
+- It turns the approved designs into a build order for M1, the internal demonstration. It follows the [delivery plan](../product/mvp-scope-and-delivery-plan.md), the [system architecture](../architecture/system-architecture.md), the [data design](../database/domain-and-data-design.md), the [interface design](../api/interface-design.md) and the [security and operations design](../security/security-and-operations.md). It does not repeat them and does not change them.
+- Each task is one file in `tasks/`. This document holds what is common to all of them.
+- "P-1" to "P-14" are decisions this plan needs from the owner. Section 12 lists each with its status.
+
+## 1. What M1 is, in this plan
+
+M1 demonstrates one restaurant, set up by hand, taking a complete order by web and by telephone through the same ordering behaviour, with the order appearing on the restaurant's order screen and being taken through to collection. Texts are shown and not sent. There are no payments. Two restaurants are kept apart from the first piece of work.
+
+**M1 is built and demonstrated on the founder's computer.** No cloud project, provider account or paid service is needed to complete any task in this plan.
+
+| Left out of this plan | Why | When |
+|---|---|---|
+| A deployed development environment | The delivery plan put it in its first step. Cloud provisioning is not authorized, and M1 runs locally (P-1, approved) | When the owner authorizes provisioning |
+| Testing with a real voice candidate | It needs provider accounts and paid calls, which are not authorized. The telephone exit criteria of the delivery plan (I1) cannot be met on a simulator, and stay open (P-6, P-9) | A separate, authorized step |
+| The device test on a real tablet | It needs a hardware purchase | A separate, authorized step |
+| Owner and administrator sign-in, `console_session`, real texts, payments, channel modes, pauses, flags, callbacks, reports | Approved for M2 or M3 | Their own milestones |
+
+**Two things stay open throughout M1 because nothing is deployed:** the condition on decision D-7 that the isolation design is proved on Cloud SQL itself, and the check of Google's signed token on the scheduled call.
+
+**The order of work differs from the delivery plan's in one way.** The delivery plan put a bare order on the order screen first, and added modifiers, the cart and the allergy question afterwards. This plan builds the customer's side in full first, because the owner asked for the menu, pricing, sessions, the cart and confirmation before the screen. The delivery plan's "first web order", an order on the order screen with the right total, is checkpoint D here.
+
+## 2. Rulings for M1
+
+The approved documents leave some M1 details open, or state them in two places with different wording. A task must not leave Codex to choose. Each row is how the tasks treat it.
+
+**Read from the approved documents.** These follow from what is already approved and need no new decision.
+
+| Question | Ruling | Basis |
+|---|---|---|
+| Which wording governs where two approved documents differ | The data design, for the database, locking and acceptance. The security design, for credentials. So the lock order is session, then quote, then location; a job is claimed by a conditional update; and a device credential is a cookie | Data design sections 5 and 6; security design section B |
+| Number verification for an unpaid web order | No verification step in M1 (P-11, approved for the simulated M1 demonstration only). The requirement itself is unchanged, and verification is built in M2, before any real order | Requirement E6; release matrix, "Verification codes" |
+| Channel modes and pauses | The checks exist and find nothing to stop | The same |
+| Weekly hours | Enforced twice, as acceptance does: the ordering window must be open now, and the location must be open at the pickup time. The profile says whether an order can be placed now | Release matrix B4; data design section 5, steps 5 and 8 |
+| The automatic acceptance limit, and items that need staff | Enforced. Either gives the outcome `needs_staff` | Data design section 5 lists neither as an M2 addition |
+| The unpaid-order safeguard, catering, callbacks, the review route | Not in M1 | Data design section 5 |
+| Tax | One rate for the location, on the taxable subtotal, rounded half up. An item marked not taxable adds nothing | Data design section 2; release matrix B3 |
+| The fifth lookup function, owner account by sign-in identity | Not built in M1. Its identity field arrives in M2. M1 builds and tests the other four | Data design section 1 |
+| The second-location guard (D-8) | The database allows at most one active location for a restaurant. The test data has one restaurant with a second location that is not active, which still holds rows, so that separation by location is tested | Data design section 3, "Location scope" |
+| A sold-out change from the order screen | Writes an audit event | Data design section 4 |
+| An expired confirmation in M1 | A notice that staff would call, shown and not created | Data design D-28; interface design section 2 |
+| The job that completes a call record when the end of a call is lost | Not in M1. A per-call value already stops working after two hours | Data design section 9: "M2 in full" |
+
+**The owner's decisions** are in section 12. Those that change what M1 does: P-2 readiness, P-3 pairing by hand, P-4 what M1 leaves out of staff follow-up and what it keeps, P-5 allergy words in a kitchen note.
+
+**An allergy disclosed after acceptance** (P-4, as the owner modified it). The interface design says that an allergy answer of yes or uncertain arriving after the order was accepted is still answered `locked`, and raises a warning on the order. M1 keeps that, without the M2 table `order_flag`.
+
+- The order stays locked. Nothing in it or in the session changes.
+- In the same transaction, under the session's lock, the backend then takes the order and the location's state, in that order, as an order action does. It appends one `order_event` with the action `allergy_disclosed`, recording the answer given. The event's from and to are the order's current status. The order's version rises by one, and the location's change counter rises.
+- It happens once for an order. A repeat is `locked` again and writes nothing more.
+- The `locked` answer carries `allergy_alert`, true whenever the request held an allergy answer of yes or uncertain for an accepted order that has not been collected. It is true on a repeat too, so a caller who lost the first answer is still told.
+- After collection there is nothing left for staff to act on. The answer is `locked` with `allergy_alert` false, and nothing is written.
+- The order screen's poll shows it in the order's `flags` list, which the interface design's poll already has, as one entry of the kind `allergy`. In M1 the list is worked out from the event. The screen shows a warning on that order that cannot be dismissed.
+- The customer is told, through the notice `allergy_alert`, that the restaurant has been shown the answer and has not confirmed that it can accommodate it.
+- **What M1 does not have:** resolving the warning, refusing Ready or collection while it stands, a sound for it, and the owner's escalation. Those need `order_flag` and arrive in M2. M1 has no real customers.
+- It is a field-level use of `order_event`, which the data design already allows to record what happens to an order beside its status. No table is added.
+
+**Words in a kitchen note** (P-5, approved provisionally). Matching a word stem only ever adds an escalation to staff. It never replaces the allergy question, never changes its answer, and a note in which no stem is found is never read as a sign that food is safe. No outcome depends on a stem being absent.
+
+**Interface details fixed for M1** (P-8). The interface design names the behaviour and leaves these open. The owner approved the ones M1-01 uses on 2026-12-21: the health path, the error codes, the unknown path and the request identifier. They are recorded in the interface design. The rest are pending and provisional, and are added to the interface design when approved.
+
+| Detail | Value |
+|---|---|
+| Voice operation paths | `POST /api/v1/voice/operations/find-items`, `/price-cart`, `/set-order-details`, and the stated `/confirm-order` |
+| Headers | `X-LS-Request: 1` on every changing request from a browser. `X-LS-Poll` and `X-LS-Applied` on the poll. `X-LS-Link` for a private link's secret. `X-LS-Provider-Secret` on a voice operation. `X-LS-Tick-Secret` on the scheduled call. `X-Request-Id` on every response |
+| The per-call value on a voice operation | The body field `call_value`. How a real provider carries it is unverified (P-9) |
+| Health path | `GET /health`, the one health path in every environment (approved by the owner on 2026-12-21). The uptime check and the release check of the security design read it. The name does not end in z, because Google's documentation says some such paths are reserved on Cloud Run and recommends avoiding all of them. There is no `/healthz` and no alias for it. 200 with `{"status":"ok"}`, or 503 with the code `unavailable` and no detail. It fails when the database cannot be reached, or when a migration this build knows is not recorded as applied. A build knows the migrations whose files it was built with. With none, only reaching the database is checked. A migration the build does not know is ignored, because migrations go out before the code that needs them. From M1-07 it also fails when the job runner's loop has not woken for five minutes. The loop wakes whether or not it holds a scheduler call |
+| Error codes, in the one error shape | `validation_failed` (400, the interface design's own example), `unauthorized` (401), `forbidden` (403), `not_found` (404), `invalid_transition` (409), `rate_limited` (429), `unavailable` (503), and `internal` (500) for an unexpected failure, with no detail |
+| An unknown path, or a method a path does not take | 404 with `not_found` |
+| The request identifier | Generated by the backend for every request, as a version 7 UUID, as the interface design's example shows. One sent by the caller is ignored, so nothing a caller chooses reaches a log line |
+| An order action that is not a permitted step from the order's current status, at the current version | 409 with `invalid_transition`. The screen never offers one. `blocked` is not used in M1, because flags and pauses are M2 |
+| Order number | The day's counter for the location, shown with at least three digits, for example `042` |
+| A pairing code | The location's public code, a hyphen, and eight random digits. A wrong, used or expired code is answered 401 with `unauthorized` |
+| The private link | `/o/{code}/order#` followed by the session's identifier, a dot, and a keyed hash of it. One key in M1 |
+| Kinds of cart problem | `sold_out`, `choice_required`, `too_many_options`, `quantity`, which the customer must change. `needs_staff`, which staff must decide |
+| What `reconfirm` says changed | One or more of `revision`, `details`, `price`, `contents`, `preparation_time` |
+| Reasons on `not_accepted` | `outside_hours`, `closed_at_pickup` |
+| Reasons on `needs_staff` | `allergy`, `kitchen_note`, `item_needs_staff`, `large_order` |
+| Reasons a location cannot take an order now, in C1 | `outside_hours`, with the next opening time. `no_hours` |
+| C1's own `notices` | An empty list in M1. It is the location's notices, and is a different thing from the session's `notices` below |
+| The session's `notices` list | The field exists, empty, from M1-06. Each entry has a `kind` and display `text`. Kinds: `call_restaurant` after `needs_staff`, from M1-08; `allergy_alert` after an allergy disclosed after acceptance, from M1-08; `staff_callback` after `expired`, from M1-09; `acceptance_text`, from M1-14. C8 carries it from M1-10. The poll carries, from M1-11, the notices of its location's active orders, and of confirmations refused or expired in the last 30 minutes, and the order screen shows them. `allergy_alert` is worded for the customer and is left out of the poll: staff see the flag on the order instead |
+| An order's `flags` in the poll | Empty, or one entry of the kind `allergy` with the time it was raised, when an allergy was disclosed after acceptance. It has no identifier and cannot be resolved in M1 |
+| Extra fields in the poll | At the top, `location`, with its public `code` and `name`, so that the screen can read the menu after a reload. On an order: `contact_number`, `kitchen_note`, `pickup_at`, and `alert_step`: 0 while the alert is `new`, then 1, 2 and so on, one for each minute it stays unacknowledged. The screen sounds once for each step |
+| The poll's `ordering` in M1 | `state` is `automatic`. `rush` is `normal`. `banner` is null, or `screen_not_ready` when `ready` is false |
+| The `say` field of a voice answer | The outcome's own name, except `still_placing_order` for `processing`, as the interface design shows, and `allergy_alert` when `set-order-details` is `locked` with `allergy_alert` true. A key, not wording |
+| A call's outcome, of the nine in requirement X2 | `order_accepted` when the call's session has an accepted order. Otherwise `customer_abandoned`. In M1 it is worked out when read, so an order accepted after the caller hung up is counted. The stored field and the other outcomes are M2 |
+| The scheduled call, locally | `make run` and `make dev` call the scheduled path when the application has started and then once a minute. The path accepts the secret only in the `local` environment, which is the only one M1 supports. Any environment added later refuses every call until the check of Google's signed token is built with it. Section 5, "Background jobs on the founder's computer", explains it |
+
+**Settings fixed for M1-01** (P-8, approved for M1-01 on 2026-12-21, with the owner's rule for `APP_ENV`). The names and defaults the first task needs.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `APP_ENV` | Required, no default | One of an explicit list of supported values. In M1 the list holds `local` alone. A missing, empty or unknown value stops the start. Another value is added only with the first deployed environment, by its own decision |
+| `DATABASE_URL` | Required, no default | The application role's connection. Never logged |
+| `PORT` | `8080` | The application listens on the local machine's loopback address only. Listening anywhere else is deployment configuration, and is not built in M1 |
+| `DB_POOL_MAX` | `10` | Most connections in the pool. None is opened until needed |
+| `DB_ACQUIRE_TIMEOUT_MS` | `3000` | Longest wait for a connection |
+| `HEALTH_TIMEOUT_MS` | `2000` | The limit on the whole health operation, including the wait for a connection. When it passes, the answer is 503 |
+| `LOG_LEVEL` | `info` | |
+
+M1-01 has no request limit, no body limit and no repeating interval. Those arrive with the first task that needs each.
+
+| Used by the commands and the tests, never read by the application | Value |
+|---|---|
+| `MIGRATION_DATABASE_URL` | The migration role's connection. dbmate is pointed at this name, so it never shares `DATABASE_URL` |
+| `SETUP_DATABASE_URL` | The local server's administrative account. It creates roles and databases, applies the database-level privileges, and copies and removes test databases |
+| Database-level privileges | On every database the application uses: the application's role may connect, and neither it nor the public may create a temporary table or a schema. Applied to the working database, the template and every copied test database, each time one is created |
+| Role names | `ls_migrate`, `ls_app`, `ls_resolver`. The same in every environment, because migrations name them in grants |
+| Database names | `logicshades_dev` for working. `logicshades_template` for the migrated template. `ls_test_` and a random suffix for each test |
+| PostgreSQL's port on the founder's computer | `5432`, on the local machine only. A setting, in case it is taken |
+| Local passwords | Generated on the first `make db-up` into an untracked file, from the system's random source with standard shell tools. Not committed and not printed |
+
+| Log line | Fields |
+|---|---|
+| Every line | `time`, in UTC. `level`. `event` |
+| A request, `event` is `request` | `request_id`, `method`, `route` (the route's pattern, or `unmatched`), `status`, `duration_ms` |
+| A failed health check, `event` is `health_failed` | `request_id`, and `reason`: `database_unreachable`, or `migration_missing`, which also covers dbmate's table being absent or unreadable when the build knows a migration. From M1-07, `runner_stalled` |
+| Start and stop, `event` is `started` or `stopped` | `port` |
+
+**Behaviour outside `local`.** The application starts only as `local` in M1. Where a later task describes what happens when it is not local, such as the secure-transport header or the scheduled call's refusal, that behaviour is built and tested when the first other environment is added. Nothing in M1 may treat an unknown environment as local, and it cannot, because an unknown value stops the start.
+
+**Values fixed for M1.** No approved document gives these. Each is a setting with this default, and is provisional.
+
+| Setting | Default |
+|---|---|
+| Requests for an address | 120 a minute on the public profile and menu. 60 a minute on session requests |
+| Confirmations | 10 in ten minutes for an address. 5 in ten minutes for a contact number |
+| Most of one item on a cart line | 50 |
+| Text lengths | Pickup name 60 characters. Kitchen note 140. The words given to `find-items` 100 |
+| A contact number | A ten-digit United States number, with or without `+1`, whose area code and exchange do not begin with 0 or 1. Stored as `+1` and ten digits |
+| The job runner | Wakes every second. A claim lasts five minutes. Five attempts. After a failure the job is due again 30 seconds later for each attempt made |
+| A confirmation answered `processing` | After 3 seconds without an outcome. `retry_after_seconds` is 2 |
+| Pickup minutes on acknowledge | 5 to 180. Counted from the moment of acknowledgement. Without it, the pickup time is the one the quote promised |
+| The screen's choices of minutes | 10, 15, 20, 30, 45 |
+| The confirmation page reading its order again | Every 10 seconds |
+| A device's stored contact times | Each written at most once in ten seconds (data design D-18) |
+
+**Wording fixed for M1.** Provisional copy, for the owner to change (P-10, approved as provisional).
+
+| Where | Words |
+|---|---|
+| `call_restaurant` | "No order was placed. Please call the restaurant to place this order." |
+| `staff_callback` | "Simulated: staff would be asked to call the customer. Nothing was created." |
+| `acceptance_text` | "Simulated text, not sent: Your order {number} is confirmed. Pickup about {time}." |
+| `allergy_alert` | "Your order was already placed and has not been changed. The restaurant has been shown your allergy answer. It has not confirmed that it can accommodate it. Please call the restaurant before you collect." |
+| The warning on the order screen | "Allergy reported after this order was placed. Speak to the customer before handing it over." |
+
+## 3. Repository layout
+
+```
+AGENTS.md  CLAUDE.md  HANDOFF.md  README.md
+docs/                 design documents, as today
+tasks/                one file for each task
+reviews/              only when a review needs a durable record
+backend/              one Cargo package: the application
+  Cargo.toml
+  src/                a library, and a thin main that starts it
+  tests/              integration tests, against real PostgreSQL
+  examples/           development tools: seed data, a pairing code, a simulated call
+  .sqlx/              stored query metadata, committed
+frontend/             one Vite project, with one entry point for each screen
+db/
+  migrations/         dbmate SQL files
+  schema.sql          the generated schema snapshot, committed
+dev/                  local development only: the PostgreSQL container, role setup, seed data files, call scripts
+Makefile              the handful of commands below
+```
+
+Nothing is created until a task needs it. `frontend/` appears with the first page, and `dev/` grows as tasks add to it.
+
+## 4. The Cargo package and its modules
+
+**One package: a library and a thin binary. No workspace.**
+
+- There is one deployed service and nothing else to share code with. A workspace solves slow builds and shared libraries, and neither problem exists yet.
+- The application is a library with a small `main` that starts it. Integration tests in `backend/tests/` can only use a library, so this is needed, and it is still one package.
+- Module boundaries are kept by Rust's own visibility rules and by review.
+- **Development tools are not in the released binary.** Loading seed data, issuing a pairing code and playing a simulated call are Cargo examples in `backend/examples/`. They use the library, may use test-only dependencies, and are not part of the container image.
+- A workspace is reconsidered only if build times become a measured problem.
+
+| Module | Owns | May call |
+|---|---|---|
+| `config` | Settings read from the environment at start. Local secrets come from an untracked file. Every duration the application waits for is a setting, so that a test can shorten it | Nothing |
+| `db` | The connection pool and the only way to open a transaction: for a restaurant, for a location, or for one of the lookup functions | Nothing |
+| `http` | Routing, the one error shape, reading credentials, the cross-site checks, response headers, request limits, request logging. One submodule for each caller group: ordering, screen, voice, hooks, internal. Everything specific to a provider's message format lives here | Every business module |
+| `restaurants` | `restaurant`, `location`, `device` | `db`, `audit` |
+| `audit` | `owner_account`, `admin_account`, `audit_event`. In M2 it gains sign-in | `db` |
+| `menu` | The menu tables, `service_period`, hours, the business day, sold-out state | `db`, `audit` |
+| `pricing` | The calculation of lines, subtotal, tax and total. It owns no table and reads no database | Nothing |
+| `ordering` | `ordering_session`, `quote`, `quote_line`, `customer_order`, `order_line`, `order_event`, `location_ordering_state`. Cart, details, confirmation, acceptance, the order's lifecycle | `menu`, `pricing`, `restaurants`, `jobs`, `messaging` |
+| `calls` | `call_record`, the per-call value, the voice operations as thin callers of `ordering` | `ordering`, `menu`, `restaurants`, `jobs` |
+| `messaging` | `text_message`, and one sender with a simulated implementation in M1 | `db`, `jobs` |
+| `jobs` | `job`, `provider_event`, the runner, the scheduled call | `db` |
+
+This is the ownership in the data design, section 1. A module that owns work for the runner registers it when the application starts, in `main`'s wiring. `jobs` therefore calls no business module by name, and no two modules depend on each other.
+
+Rules, from the architecture: a business module contains no HTTP and no provider code; an adapter contains no business rule; only the owning module changes its tables; no module reaches the pool except through `db`.
+
+**Not introduced:** a generic repository layer, a dependency-injection framework, an event bus, a plugin mechanism, or a trait for anything that has one implementation. The simulated text sender is the one exception, because the real sender replaces it in M2 behind the boundary the architecture already requires.
+
+## 5. Tools and commands
+
+| Need | Tool |
+|---|---|
+| Rust | The stable toolchain, pinned in `rust-toolchain.toml`. `cargo fmt`, `cargo clippy` with warnings as errors, `cargo test` |
+| Database | PostgreSQL 18, in a container started by Docker Compose from `dev/` |
+| Migrations | dbmate, in strict mode, with the schema snapshot regenerated and committed with every migration |
+| Queries | SQLx's checked macros only, in the application. The one exception is the health path's read of dbmate's own table. `cargo sqlx prepare` writes the query metadata, and `cargo sqlx prepare --check` fails a build whose queries and schema disagree. Test code may use unchecked statements for fixtures and for inspecting the catalogue |
+| Frontend | Node's current long-term release, npm, Vite, React, TypeScript, ESLint, Vitest |
+| Checks on every change | `make check` on the founder's computer. This is the acceptance gate (P-14). One GitHub Actions workflow file is written in M1-01 to run the same command. It holds no credential and deploys nothing, as decision S-12 requires. Codex leaves it uncommitted, and it is not pushed or run until the owner decides |
+
+| Command | Does |
+|---|---|
+| `make db-up` / `make db-down` | Starts or stops local PostgreSQL, and creates the three database roles |
+| `make migrate` | Applies migrations to the working database as the migration role, and regenerates `db/schema.sql`. While there is no migration file it succeeds and changes nothing |
+| `make seed` | Loads the three demonstration restaurants |
+| `make run` | Starts the backend, serving the built frontend. From M1-07 it also calls the scheduled path at the start and then once a minute |
+| `make dev` | Starts the backend and Vite's development server together |
+| `make check` | Formatting, linting, the query check, and every backend and frontend test. This is what a task must pass, and it is run on the founder's computer |
+
+**How `make check` works.** It needs PostgreSQL running, and stops with a plain message when it is not. It never touches the working database or its seed data.
+
+1. It builds a fresh template database with the setup credential, owned by the migration role, and runs dbmate on it as the migration role. With no migration file, the template is an empty database.
+2. Formatting, then linting with warnings as errors.
+3. The query check, against the template. **Before the first checked query exists,** which is the state M1-01 leaves, it has nothing to compare and must succeed, with or without a warning from the tool, and there is no `backend/.sqlx/` directory. **From the first checked query,** in M1-02, the metadata is committed, and the step fails when any is missing or differs from the schema.
+4. The tests. Each integration test copies the template into its own database, applies the database-level privileges to the copy, and removes it afterwards.
+5. From M1-02, a comparison of the committed `db/schema.sql` with the template's schema. From M1-04, the frontend's linting, type check and tests.
+
+Linting and the test build compile from the committed metadata, without asking a database, once metadata exists. That proves the committed files are enough for a build that has no database, which is how the release image will be built.
+
+**The checks workflow.** One file, written by Codex in M1-01 and left uncommitted. It is not committed, pushed or run until the owner decides (P-14).
+
+- It starts on a push and on a pull request, with read-only access to the repository's contents. It names no secret, signs in to no cloud and deploys nothing. Any action it uses is GitHub's own and is pinned to a commit.
+- **It holds no credential of any kind.** It prepares PostgreSQL the way a developer does: `make db-up` starts PostgreSQL 18 with Docker Compose and generates disposable passwords while the workflow runs. They exist only inside that run and are never printed.
+- It installs the pinned Rust toolchain, dbmate, `sqlx-cli` and PostgreSQL 18's client programs, each at a fixed version.
+- It then runs `make check`, which builds and migrates the template itself, so the workflow has no migration step of its own.
+- Until its first run it is unproven. A correction it then needs is raised as its own small change.
+
+**Background jobs on the founder's computer.** The approved rule is that an instance runs due background work only while it holds a call from the scheduler made in the last five minutes (security design, section I). M1 keeps the rule and supplies the call locally.
+
+- From M1-07, `make run` and `make dev` call the scheduled path, `POST /internal/tick`, as soon as the application answers and then once a minute. That call is the local stand-in for Cloud Scheduler. Without it the runner wakes, does no work and still reports healthy, exactly as a version deployed without traffic would.
+- The call carries a local secret, generated into the untracked settings file. There is no built-in value. With no secret configured, the path refuses every call.
+- **The production rule is unchanged.** The path accepts the secret only in the `local` environment, and the application starts in no other environment in M1. When the first deployed environment is added, the path refuses every call there, so the runner does nothing, until the check of Google's signed token is built. The secret is compared in constant time and is never logged.
+- An order does not wait for the runner. A confirmation attempts acceptance in the request itself. The job is what finishes it if the application stops in between.
+- In tests, the application runs in the test's own process, as `local`, with a secret made for that run. A test calls the scheduled path itself, or shortens the five-minute setting to show that work stops without a recent call.
+
+**For the feasibility check of M1-01.** These are assumptions about the tools until Codex has run them. The first two and the last two were read in the tools' current public source on 2026-12-21, and none has been run. Codex may verify them in disposable temporary projects and isolated databases outside the repository, and removes those afterwards. No production data, real credential or paid service is used.
+
+1. dbmate's schema snapshot leaves out grants and ownership, so a database is never built from `schema.sql`.
+2. dbmate runs PostgreSQL's own dump program from the computer, so PostgreSQL 18's client programs must be installed.
+3. The query metadata must be prepared for the tests as well as the application.
+4. dbmate stops with an error when there is no migration file, and creates no table. `make migrate` and `make check` must allow for that.
+5. The query check succeeds when the code holds no checked query. It may or may not print a warning, and no warning text is a criterion. Once checked queries exist, it must fail on missing or incorrect metadata, which M1-02 shows.
+
+Which database role the query check must connect as, once tables have policies, is settled in M1-02's feasibility check.
+
+## 6. Dependencies proposed for approval
+
+A new dependency needs the owner's approval (AGENTS.md). **The owner approved this list on 2026-12-21 (P-7).**
+
+- Only what is named here may be added. Nothing further is added without the owner's approval.
+- A dependency is introduced only when its assigned task needs it, and not before.
+- "Version today" is the current stable release, read from the public registries on 2026-12-21. The exact stable versions, and that they work together, are verified during implementation. `Cargo.lock` is committed and kept, so that builds are reproducible, and so is the frontend's lock file from M1-04.
+- "Ships" means it is compiled into the application that would be released, or sent to a browser. Everything else is used only to develop, test or check.
+
+**Rust, in the application.**
+
+| Dependency | Version today | First task | For |
+|---|---|---|---|
+| `axum` | 0.8 | 01 | HTTP routing and request handling. Approved in the technology direction |
+| `tokio` | 1 | 01 | The asynchronous runtime, timers and signals. Approved in the technology direction |
+| `sqlx` | 0.9 | 01 | PostgreSQL access with queries checked at build time. Its PostgreSQL, Tokio, macro, `uuid` and `chrono` features only. Its own migration feature is not used. Approved in the technology direction |
+| `serde` | 1 | 01 | Reading and writing data structures. Approved in the technology direction |
+| `serde_json` | 1 | 01 | JSON bodies and log lines. Approved in the technology direction |
+| `tracing` | 0.1 | 01 | Structured log events |
+| `tracing-subscriber` | 0.3 | 01 | Writing those events as JSON lines |
+| `uuid` | 1 | 01 | The request identifier, and identifiers as a Rust type |
+| `thiserror` | 2 | 01 | Declaring error types |
+| `tower-http` | 0.7 | 04 | Response headers and serving the built frontend. Not used in M1-01 |
+| `chrono` | 0.4 | 02 | Times as a Rust type. A location's time zone is applied by PostgreSQL, so no time-zone library is needed |
+| `sha2` | 0.11 | 06 | Hashing credentials before they are stored |
+| `hmac` | 0.13 | 06 | The private link's keyed hash |
+| `rand` | 0.10 | 06 | Making secrets and codes |
+| `subtle` | 2 | 06 | Comparing secrets in constant time |
+| `base64` | 0.23 | 06 | Writing a secret or a hash as text for a cookie or a link, and reading a provider's signature. **Added in this revision.** The earlier list had no way to do either |
+| `ed25519-dalek` | 3 | 15 | Checking a provider's signature on a notification |
+
+**Rust, for tests and development tools only. Not in the released application.**
+
+| Dependency | Version today | First task | For |
+|---|---|---|---|
+| `reqwest` | 0.13 | 01 | Calling the running application from tests and from the development tools. Without its encryption features, because it only calls the local machine |
+
+**Frontend, sent to the browser.**
+
+| Dependency | Version today | First task | For |
+|---|---|---|---|
+| `react`, `react-dom` | 19 | 04 | The two screens |
+
+**Frontend, for building and testing only.**
+
+| Dependency | Version today | First task | For |
+|---|---|---|---|
+| `typescript` | 7 | 04 | Type checking |
+| `vite`, `@vitejs/plugin-react` | 8, 6 | 04 | Building the pages, and the development server |
+| `vitest`, `jsdom` | 5, 31 | 04 | Tests, with a browser-like environment |
+| `@testing-library/react`, `@testing-library/dom` | 16, 10 | 04 | Testing components as a person uses them. The second is required by the first |
+| `@types/react`, `@types/react-dom` | 19 | 04 | Types for React |
+| `eslint`, `@eslint/js`, `typescript-eslint` | 10, 10, 8 | 04 | Linting |
+
+**Tools on the founder's computer, and in the checks workflow. None ships.**
+
+| Tool | Version today | First task | For |
+|---|---|---|---|
+| The Rust stable toolchain, with `rustfmt` and `clippy` | 1.100 | 01 | Building, formatting and linting. Pinned in `rust-toolchain.toml` |
+| Docker, with Compose, and the official `postgres:18` image | | 01 | Local PostgreSQL 18 |
+| dbmate | 2.39 | 01 | Migrations. Approved in the technology direction |
+| `sqlx-cli` | 0.9, matching `sqlx` | 01 | Preparing and checking query metadata |
+| PostgreSQL 18's client programs | 18 | 01 | `pg_dump`, which dbmate runs for the schema snapshot, and `psql`, which the role script and the template step use |
+| `make`, `curl`, and the standard shell tools of the computer | | 01 | The commands of section 5, calling the application by hand, and generating local passwords |
+| Node, the current long-term release, with npm | 26 | 04 | Building and testing the frontend |
+| GitHub Actions, with GitHub's own checkout action pinned to a commit | | 01, written and not run | The checks workflow |
+
+Not proposed: a state library, a component library, a styling framework, a browser test runner, an object-relational mapper, a migration library other than dbmate, a test-container library, a time-zone library, a configuration or settings-file library, an error-handling framework.
+
+## 7. Build sequence
+
+Seventeen tasks. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
+
+| # | Task | Depends on | Tables introduced | Requests |
+|---|---|---|---|---|
+| M1-01 | Backend foundation and local development | | None | Health path |
+| M1-02 | Restaurant isolation | 01 | `restaurant`, `location`, `owner_account`, `admin_account` | |
+| M1-03 | Menu, hours and the public menu | 02 | `menu_category`, `menu_item`, `modifier_group`, `modifier_option`, `item_modifier_group`, `service_period` | C1, C2 |
+| M1-04 | Frontend shell and the menu page | 03 | None | |
+| M1-05 | Pricing and tax | 03 | None | |
+| M1-06 | Ordering session, cart and details | 05 | `ordering_session`, `quote`, `quote_line` | C3, C4, C5, C7 |
+| M1-07 | Durable jobs | 02 | `job` | H6 |
+| M1-08 | Confirmation and acceptance | 06, 07 | `customer_order`, `order_line`, `order_event`, `location_ordering_state` | C6 |
+| M1-09 | Completing a confirmation: the job and the 120-second limit | 08 | None | C6 `processing`, `expired` |
+| M1-10 | Web ordering flow and the confirmation page | 04, 09 | None | C8 |
+| M1-11 | Device pairing and the order screen's state | 09 | `device`, `audit_event` | S1, S2 |
+| M1-12 | Order lifecycle and sold-out | 11 | None | S3, S4, S5, S10 |
+| M1-13 | Order screen | 10, 12 | None | |
+| M1-14 | Simulated texts | 10, 11 | `text_message` | |
+| M1-15 | Call sessions | 06, 07 | `call_record`, `provider_event` | H1, H2 |
+| M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
+| M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
+
+**Status.** M1-01 is Approved, on 2026-12-21. M1-02 to M1-17 are Draft.
+
+**Critical path:** every task from 01 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
+
+**Two tasks are large, and are reviewed in two parts under one approval.** M1-06: the session, its credential and the cross-site checks first, then the cart and details. M1-10: the tracking request first, then the page. Each part is reviewed and committed before the next begins.
+
+**Checkpoints.** Each is the earliest point at which the owner can do the thing on the owner's own computer.
+
+| | The owner can | After |
+|---|---|---|
+| A | Start the application locally and see it report healthy | M1-01 |
+| B | View a restaurant's menu in a browser | M1-04 |
+| C | Place a web order and see it accepted, on its confirmation page | M1-10 |
+| D | See that order on the restaurant's order screen. This is the delivery plan's "first web order" | M1-13 |
+| E | Take an order through acknowledge, ready and collected | M1-13 |
+| F | Place the same order through the voice operations, with a simulated caller | M1-16 |
+
+## 8. Coverage
+
+### Tables
+
+All 23 M1 tables, each with the task that introduces it.
+
+| Table | Task | Table | Task |
+|---|---|---|---|
+| `restaurant` | 02 | `ordering_session` | 06 |
+| `location` | 02 | `quote` | 06 |
+| `owner_account` | 02 | `quote_line` | 06 |
+| `admin_account` | 02 | `job` | 07 |
+| `menu_category` | 03 | `customer_order` | 08 |
+| `menu_item` | 03 | `order_line` | 08 |
+| `modifier_group` | 03 | `order_event` | 08 |
+| `modifier_option` | 03 | `location_ordering_state` | 08 |
+| `item_modifier_group` | 03 | `device` | 11 |
+| `service_period` | 03 | `audit_event` | 11 |
+| `text_message` | 14 | `call_record` | 15 |
+| `provider_event` | 15 | | |
+
+- M1 creates only the fields M1 uses. A field that the data design marks as arriving in M2 or M3 is added by a migration in that milestone.
+- `owner_account` and `admin_account` have no M1 request. They are created in M1-02 because the data design allocates them to M1, the seed data needs an owner, and `owner_account` carries one of the resolver's policies.
+- The migration that creates `location_ordering_state` also creates its row for every existing location.
+- **Eighteen of the 23 exist when a web order can first be placed,** at checkpoint C: four from M1-02, six from M1-03, three from M1-06, one from M1-07 and four from M1-08. The other five arrive with the order screen, the simulated texts and calls.
+
+### Requests
+
+All 21 M1 requests.
+
+| Request | Task | Request | Task |
+|---|---|---|---|
+| C1 profile | 03 | S1 pairing | 11 |
+| C2 menu | 03 | S2 state, with the alert | 11 |
+| C3 start a session | 06 | S3 acknowledge | 12 |
+| C4 replace the cart | 06 | S4 ready | 12 |
+| C5 details | 06 | S5 collect | 12 |
+| C6 confirmation | 08, completed in 09 | S10 item availability | 12 |
+| C7 read the session | 06 | V1 `find_items` | 16 |
+| C8 tracking | 10 | V2 `price_cart` | 16 |
+| H1 call start | 15 | V3 `set_order_details` | 16 |
+| H2 call events | 15 | V4 `confirm_order` | 16 |
+| H6 scheduled call | 07 | | |
+
+The lookup functions: location by public code in 02; list active locations in 02; find due jobs in 07; location by number called in 15.
+
+### Security controls
+
+Every control the security design lists for M1, with its task. Its section E and section B hold the rules.
+
+| Control | Task |
+|---|---|
+| The one error shape, the request identifier, and logs built from a fixed list of fields with no names, numbers or bodies | 01 |
+| The content policy and no framing by other sites, on served pages | 04 |
+| The secure-transport header | With the first deployed environment. The application starts only as `local` in M1 |
+| The header every changing request must carry, and the check of where a request came from | 06 for customer requests, 11 and 12 for screen requests |
+| A session must exist before a cart is priced | 06 |
+| A limit on requests for an address, counted in memory | 03 for the public pages, 06 for sessions and carts |
+| A limit on confirmations, for an address and for a contact number | 08 |
+| Lengths and types of every input checked on the server, and free text stored and shown as text, never interpreted | Each task that takes input |
+| The customer session's lifetime: 2 hours without use, 24 hours at most | 06 |
+| The private link's lifetime: until the order is resolved and 14 days more, never over 60 days | 10 |
+| A pairing code: one use, ten minutes, five attempts | 11 |
+| A device credential: ends after 30 days without contact, and at once when revoked | 11 |
+| A provider's notification: its signature, a five-minute limit, and its identifier seen once | 15 |
+| A voice operation: the provider's secret and the per-call value, and a finished call's value refused | 15, 16 |
+| Another restaurant's data answered as not found | 02, then every task |
+
+### Requirements
+
+| Task | Requirements it covers |
+|---|---|
+| 02 | I1 to I7 isolation, A1 by hand |
+| 03 | B1, B4, B5 as data, E1 |
+| 05 | B2, B3 |
+| 06 | E2, E3, E4, B7 the allergy question |
+| 08, 09 | C1 to C4 for pay at pickup, ER2 and ER3 eligibility, C12 technical retries, decision D-28 |
+| 10 | E7 the confirmation page, E9 |
+| 11 | A2 one device, C7 the alert |
+| 12 | F4 collection, B5 sold-out |
+| 14 | C8, C9 simulated |
+| 15, 16 | D1 with a simulated caller, X2 basic, B7 the kitchen note. D2 and D3, transfer and fallback, are not built: in M1 "simulated" means absent |
+| 17 | The exit criteria of the delivery plan (I1) that can be met locally |
+
+### Deferred verification
+
+Each deferred check, with the task that performs it or the reason it stays deferred.
+
+| Check | Where |
+|---|---|
+| Row-level security: a fresh connection, reuse after commit and rollback, two restaurants alternating, an invalid value, reads and writes across restaurants, references across restaurants and locations | M1-02 |
+| The resolver role: reading only, the listed columns only, its policies applying inside the functions | M1-02, locally. Repeated on Cloud SQL when a cloud database exists |
+| A table without a policy, or owned by the application's role, fails the build | M1-02, as a test that covers every later table |
+| Job claiming: two workers, an expired claim, a lost claim, a claim under the wrong restaurant | M1-07 |
+| Acceptance: concurrent confirmations, a superseded quote, a change racing acceptance, the lock order, deadlines read after the locks | M1-08 |
+| The 120-second limit, with a simulated callback | M1-09 |
+| A device reaches nothing at another location; a credential with another location's code finds nothing | M1-11 |
+| The 2-second poll and the 5-second display objective | M1-13 in a browser. On a real tablet: deferred, hardware |
+| Locked, hidden, muted, offline and reconnected devices; sound without a touch after a reload | Deferred, hardware |
+| Voice: operation times, what the provider passes to the model, the per-call value's transport, privacy settings, interruption and replay | Deferred, needs authorized provider testing |
+| The exit criteria's interruptions and ambiguous requests, which only a real conversation can show | Deferred, needs authorized provider testing |
+| The ten-second write interval against the sixty-second rule, on a real device | The rule is tested in M1-11. On a real tablet: deferred, hardware |
+| The checks workflow running on GitHub | Deferred. No pushes (P-14). `make check` on the founder's computer is the gate. The workflow file is written, left uncommitted, and unproven until its first run |
+| The real size of a request log entry; the scheduled call's signed token; decision D-7's condition on Cloud SQL | Deferred, needs a cloud environment |
+
+## 9. Testing strategy
+
+| Level | What it is | Runs |
+|---|---|---|
+| Unit | Pure Rust functions and React components, with no database and no network | `make check`, in seconds |
+| Integration | The application's library and the real local PostgreSQL, called over HTTP, as the application's real role | `make check` |
+| Concurrency | Integration tests that start competing requests or workers together and assert on the one permitted result | `make check`. Each is run repeatedly, to catch a pass that depends on order |
+| End to end | Scripted scenarios through the public requests only, from a menu to a collected order, by web and by the voice operations | `make check` |
+| Manual | A short checklist the owner follows in a browser. The real-tablet checks are listed and deferred | At checkpoints B to F |
+
+Every external provider is simulated. No test needs a paid service, a provider account or a network beyond the local machine.
+
+**Test support, built in M1-01 and M1-02 and used by every later task.**
+
+- **Each integration test has its own database.** It is copied from a template that dbmate migrated once at the start of the run. Copying and removing a test database is done with the local setup credential, never by the application's role, which cannot create a database. The database-level privileges are applied to each copy, so the application's role cannot create a temporary table there either. Finding due jobs and the scheduled call work across restaurants, so tests that share a database would disturb each other. A database is never built from the schema snapshot.
+- **Tests act as the application's real role.** Everything a test asserts about the application is done as that role. The migration role is used only to create fixtures and to arrange data that the application itself could not write.
+- **Standard test data, and the seed.** Three restaurants. The first is open at every hour of every day, and has a second location that is not active. The second has ordinary weekly hours, including a day that closes after midnight. The third has no hours and is always closed. A test or a demonstration that needs an open or a closed restaurant uses the first or the third, so that nothing depends on the hour at which it is run.
+
+**Time in tests.**
+
+- **A deadline stored on a record** is read against the database clock, which is the only clock for deadlines. A test that needs time to have passed moves the stored time on the record. It does not replace the clock.
+- **A wait held in memory,** such as how recent a scheduler call must be, how often the runner wakes, a request limit's window, or how long a confirmation may be answered `processing`, is a setting. A test shortens it.
+- **A rule about the time of day,** such as opening hours, the business day and a sold-out item coming back, is a function that takes the moment as a value. A test passes the moment it wants. The request passes the database's current time.
+
+| Subject | Level | Task |
+|---|---|---|
+| Restaurant isolation on real PostgreSQL | Integration | 02, then every task that adds a table |
+| A reference from one location's row to another location's row is refused | Integration | 03, the first task with such references |
+| A missing, wrong or reused restaurant context | Integration | 02 |
+| Connection reuse after a commit and after a rollback | Integration | 02 |
+| Migrations: each applies from empty, in order, and the committed snapshot matches the result | Integration | 02, then every task that adds one |
+| Database constraints | Integration | Each task that adds a table |
+| Authorization: another session, a link used to change something, another location's device, another call's value, a missing or wrong credential | Integration | 06, 10, 11, 16 |
+| Money and tax | Unit | 05 |
+| Modifier validation | Unit, integration | 05, 06 |
+| Stale requests and quote revisions | Integration | 06 |
+| Concurrent confirmations | Concurrency | 08 |
+| Lost responses and duplicate submissions | Integration | 06, 08, 12, 16 |
+| The D-28 confirmation limit | Integration | 09 |
+| Menu and availability changes during checkout | Integration | 08, 12 |
+| The allergy question and the kitchen note | Unit, integration | 06, 08, 16 |
+| Order-state transitions | Unit, integration | 12 |
+| Concurrent staff actions | Concurrency | 12 |
+| Job claims and restart recovery | Concurrency, integration | 07, 09, 17 |
+| Simulated provider failures | Integration | 14, 15 |
+| Voice operation retries | Integration | 16 |
+| Device refresh and readiness | Integration, manual | 11, 13 |
+| An order from menu to collection | End to end | 17 |
+
+## 10. Estimates
+
+The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any architecture existed, and included 22 hours of deployment and all of the design work. The design is now done, and deployment is outside this plan.
+
+**Founder hours for each task** cover reading and approving the task, steering Codex, running the checks, reading the review, the correction rounds, manual verification and the commit. They assume the first attempt does not pass review. Approving a task and reading its review are counted here, and nowhere else.
+
+| Task | Founder hours | Codex working time |
+|---|---|---|
+| M1-01 Backend foundation and local development | 8 | 3 |
+| M1-02 Restaurant isolation | 12 | 4 |
+| M1-03 Menu, hours and the public menu | 8 | 3 |
+| M1-04 Frontend shell and the menu page | 8 | 3 |
+| M1-05 Pricing and tax | 6 | 2 |
+| M1-06 Ordering session, cart and details | 14 | 4 |
+| M1-07 Durable jobs | 8 | 3 |
+| M1-08 Confirmation and acceptance | 15 | 5 |
+| M1-09 Completing a confirmation | 10 | 3 |
+| M1-10 Web ordering flow and the confirmation page | 16 | 5 |
+| M1-11 Device pairing and the order screen's state | 12 | 3 |
+| M1-12 Order lifecycle and sold-out | 10 | 3 |
+| M1-13 Order screen | 13 | 4 |
+| M1-14 Simulated texts | 7 | 2 |
+| M1-15 Call sessions | 9 | 3 |
+| M1-16 Voice operations and the simulated caller | 14 | 5 |
+| M1-17 Recovery tests, scenario suite and demonstration | 16 | 4 |
+| **Tasks** | **186** | **59** |
+
+| Founder hours | Optimistic | Realistic | Conservative |
+|---|---|---|---|
+| The seventeen tasks | 135 | 186 | 265 |
+| Problems that appear only when tasks meet | 8 | 15 | 30 |
+| Updating the handoff at the six checkpoints, and recording at the end which exit criteria are met and which stay open. The demonstration itself is in M1-17's hours | 4 | 6 | 9 |
+| **Total** | **147** | **207** | **304** |
+
+- **Corrected on 2026-12-21: task approvals had been counted twice.** They were in each task's hours and again in the last row, which was 8, 12 and 18. That row now holds only the handoff updates and the closing record. The warning for an allergy disclosed after acceptance (P-4) added one hour each to M1-08 and M1-13. Together the realistic total moved from 211 to 207.
+- **Codex's working time is not added to the founder's.** It is elapsed time in which code is being written and tests run, much of it unattended. The founder hours already assume that Codex writes the code.
+- **Independent review** by Claude Code is included in the founder hours as the time the owner spends starting a review, reading its findings and deciding. The review itself takes about an hour of elapsed time for a task, and that hour is not a founder hour and is not added. Review time is counted once.
+- **Not included:** real voice testing, the real-tablet test, a cloud environment, and anything in M2.
+- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 207 is a little above it.
+
+**Calendar,** by the delivery plan's own formula: months = hours ÷ (weekly hours × 4.33 − 5).
+
+| Hours a week | C: web order accepted (105 h) | D and E: on the order screen, to collection (140 h) | F: telephone order (170 h) | M1 complete (207 h) | Conservative (304 h) |
+|---|---|---|---|---|---|
+| 15 | 1.8 months | 2.3 | 2.8 | 3.5 | 5.1 |
+| 25 | 1.0 | 1.4 | 1.6 | 2.0 | 2.9 |
+| 40 | 0.6 | 0.8 | 1.0 | 1.2 | 1.8 |
+
+The hours at each checkpoint are the realistic task hours up to it, in the order of section 7.
+
+**Largest schedule risks.**
+
+1. **Isolation in M1-02.** Row-level security with a connection pool, and the lookup functions running under their owner's policies, are the least certain part of the design and are still pending a runtime test. If a lookup function cannot work as designed, the task stops and the design is challenged before anything else is built.
+2. **Acceptance in M1-08 and M1-09.** They hold the most concurrency in M1, and are the most likely to need several review rounds. They were one task and are split so that each review stays readable.
+3. **SQLx's checked queries with row-level security and a separate migration role.** The build-time check needs a migrated database and the right role. M1-01 sets up the check and has no checked query, so friction here is found in M1-02, the first task with tables.
+4. **The order screen's sound and polling on a real tablet.** It cannot be settled without hardware.
+5. **The telephone half.** The four voice operations are our own interface and can be built and tested locally. The two call notifications in M1-15 follow Telnyx's documented format while Telnyx is still provisional, and the way the per-call value travels is unverified. That code is kept in the HTTP adapter so that a change of provider rewrites only it (P-9).
+6. **Rework.** Each task assumes one correction round. Two is not unusual for the first tasks, while conventions settle, and is likely for M1-08, M1-11, M1-12, M1-13 and M1-15, which carry the most rules.
+
+## 11. How a task moves
+
+The workflow is the one in `AGENTS.md`. Nothing is added to it.
+
+1. **Approve.** The owner reads the task file and moves it from Draft to Approved. Nothing starts before that.
+2. **Feasibility.** Codex reads the task and the documents it cites, and says whether anything blocks it, including each dependency it would add. It may try the tools in disposable temporary projects and isolated databases outside the repository, and removes them afterwards. A concrete problem with the design stops the task and comes back to Claude Code and the owner.
+3. **Implement.** Codex creates one local branch for the task, implements it, and writes the tests the task names. Nothing is pushed (P-14).
+4. **Verify.** Codex runs `make check` and the task's own verification commands, and reports the exact commands and their real output, with any password, connection string, token or other secret replaced by `[redacted]`. The task moves to Under Review.
+5. **Review.** Claude Code reads the actual diff and the test evidence, runs the checks itself, and reports findings with a severity, or says there are none.
+6. **Correct.** Codex fixes confirmed findings, or disagrees with evidence. Claude Code verifies each fix against its finding.
+7. **Accept and commit.** The owner does the manual check where the task has one, authorizes the local commit, and the task moves to Completed. A push needs its own authorization.
+8. **Hand off.** `HANDOFF.md` is updated at a checkpoint (A to F), not after every task. The owner runs `/handoff update` there. `README.md` and `HANDOFF.md` are written by Claude Code. Where a task needs words in them, Codex gives the commands and facts in its report, and Claude Code adds them during review.
+9. **Next.** The owner approves the next task. Tasks are approved one at a time, or a few at a time where they do not depend on each other's review.
+
+No review file is written unless findings need a durable record. No further agent or process is introduced.
+
+**Definition of done, for every task.**
+
+- Every acceptance criterion in the task is met, and every test it names exists and passes.
+- `make check` passes, and Codex's report gives the exact commands run and their real output.
+- A test fails when the behaviour it protects is broken. A test that cannot fail does not count.
+- A migration comes with the regenerated schema snapshot and query metadata, in the same change.
+- Nothing outside the task's scope is changed, and no dependency is added beyond those approved.
+- No secret, credential or real customer detail is in the repository, a test, a log line or the report. Command output is redacted before it is reported.
+- Claude Code's review has no open finding of Medium severity or above, and each fix has been verified.
+- The owner has done the manual check, where the task has one, and has authorized the commit.
+
+## 12. The owner's decisions
+
+Decided by the owner on 2026-12-21, except where the status says otherwise.
+
+| # | Decision | Status |
+|---|---|---|
+| P-1 | M1 is built and demonstrated locally. The deployed development environment of the delivery plan's first step waits for a separate authorization | **Approved** |
+| P-2 | Readiness in M1. The order screen's poll works out and shows whether the location's screen is ready, from the primary device's last confirmed refresh. Acceptance does not refuse an order for it in M1 | **Approved, for the isolated, simulated M1 demonstration only.** The production requirement is unchanged: an order is not accepted when no order screen is ready (ER3). It is built in M2, with the readiness check and the owner's alert, before any real order |
+| P-3 | Pairing by hand in M1: a development tool issues a one-use code, valid ten minutes, for one location. It is held as a hash on a `device` row with the status `pending`, which also counts the failed attempts. The first device paired at a location is its primary. This adds one status value and three fields to `device` | **Approved.** Recorded in the data design |
+| P-4 | What M1 leaves out of staff follow-up, because callback requests, the review route and order flags are M2. (a) `needs_staff` says that no order was placed and that the customer should telephone the restaurant, and creates nothing. The quote is recorded as not accepted, with its reason. (b) The web checkout has no special-instructions field. (c) As first proposed, a changed allergy answer after acceptance gave `locked` and nothing more. (d) The telephone grace of decision D-14 at the end of ordering hours is not applied. (e) The simulated acceptance text is recorded only when the customer chose to receive texts | **Approved as modified.** (c) is replaced: the order stays locked, and an allergy answer of yes or uncertain after acceptance raises a visible warning for staff, recorded as an `order_event`, as section 2 describes. The M2 table `order_flag` is not introduced. Real callbacks stay deferred. The simulated notices for an order that was not accepted or whose confirmation expired, and the telephone kitchen note, are kept as planned. (a), (b), (d) and (e) stand as proposed |
+| P-5 | A kitchen note sends the order to staff when it contains one of a short, fixed list of word stems, compared without regard to case: `allerg`, `anaphyl`, `epipen`, `intoleran`, `celiac`, `coeliac` | **Approved provisionally.** It is an added escalation only. It never replaces the explicit allergy question, and it is never used to infer that food is safe |
+| P-6 | This plan ends at "built and demonstrated locally". That is not the delivery plan's M1 exit. Its telephone criteria with a real voice candidate, and the tablet test, stay open and need their own authorization | **Approved** |
+| P-7 | The dependencies in section 6, including Docker Compose for local PostgreSQL, a Makefile, and a GitHub Actions workflow that only runs checks | **Approved.** The list in section 6 is approved. Each dependency is introduced only when its assigned task needs it. Exact stable versions and compatibility are verified during implementation, `Cargo.lock` is preserved, and nothing further is added without approval |
+| P-8 | The interface details and the values in section 2, to be added to the interface design when approved | **Approved for M1-01, with one modification.** `APP_ENV` accepts explicitly supported values only, and a missing, empty or unknown value is rejected. For M1-01 the application binds to loopback, and no deployment configuration is introduced. The health path is `GET /health` in every environment, which the owner chose on 2026-12-21 over `/healthz` because of Cloud Run's reserved paths, with no alias. **The rest of P-8 is pending,** and is needed before M1-03 |
+| P-9 | The telephone tasks and voice testing. Either authorize testing of a voice candidate before M1-15, so that the call notifications are built against a provider that has been tried; or build M1-15 against Telnyx's documented format and accept that its adapter may be rewritten | **Deferred.** To be decided before M1-15. No paid provider testing is authorized |
+| P-10 | A cart with no lines cannot be confirmed: the outcome is `incomplete`. And the provisional wording in section 2 | **Approved.** The wording stays provisional |
+| P-11 | Verification codes in M1: no verification step at all | **Approved, for the isolated, simulated M1 demonstration only.** The production requirement is unchanged: an unpaid web order needs a verified number (E6, ER2). It is built in M2, before any real order |
+| P-12 | Alternatives for a sold-out item: up to three available items from the same category, in the menu's order | **Approved provisionally** |
+| P-13 | An item that sells out, or a price that changes, between pricing and confirmation: the quote is priced again, a new revision is issued that shows the problem or the new price, and the outcome is `reconfirm`. Nothing is accepted | **Approved** |
+| P-14 | Whether task branches may be pushed, so that the checks workflow runs on GitHub | **Decided: no pushes.** `make check` on the founder's computer is the acceptance gate. The checks workflow is written by Codex and left uncommitted. It is not run or pushed |
+
+## 13. Independent review
+
+### Before the tasks were written
+
+The `architecture-reviewer` read the first version of this plan on 2026-12-21. It found the sequence sound, the single package right, nothing overengineered, and all 23 tables and 21 requests assigned once. It found seven Medium defects, all in what the plan left unstated. Each was checked and applied.
+
+| Finding | Resolution |
+|---|---|
+| The M1 security controls and the second-location guard belonged to no task | A coverage table for them, and a ruling on the guard |
+| The health path was under-specified, and would have failed a version with no traffic | Defined by the runner's heartbeat and the schema, in section 2 |
+| The test structure would not work: a binary cannot be imported by tests, a shared database makes job tests unreliable, and some waits cannot be moved in a record | A library with a thin main, a database for each test, and three rules for time |
+| Development tools and a local secret sat in the production binary | Tools are Cargo examples. The scheduled path refuses every call unless configured as local |
+| The plan called M1 complete on a simulator | Reworded. The delivery plan's exit stays open (P-6), and voice testing is a decision (P-9) |
+| Refusing orders for readiness in M1 pulled an M2 rule forward | Readiness is shown in M1 and enforced in M2 (P-2) |
+| Some rulings were new rules, and some were missing | Moved to the owner as P-4, or added |
+| Smaller points: module ownership, the alert's task, the critical path, arithmetic, three light estimates, missing dependencies | Applied. Acceptance was split into two tasks, and the total rose from 193 to 205 hours |
+
+### After the tasks were written
+
+The `requirements-analyst` read the plan and all seventeen task specifications on 2026-12-21. It confirmed the counts, 23 tables and 21 requests, and that the plan and the tasks agree on them. It found the sequence, the coverage and the discipline about scope sound, nothing overengineered, and every task correctly marked Draft. It found nine High defects. Each was a place where a task said what must happen and left a value, an outcome or a boundary unstated, so that Codex would have had to invent it.
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| An empty cart could have become an order | High | `incomplete` (P-10) |
+| Tests and demonstrations depended on the hour they were run | High | An always-open and an always-closed restaurant in the test data and the seed |
+| Three tasks needed things their stated predecessors did not provide | High | Dependencies corrected for M1-11, M1-13, M1-14 and M1-16 |
+| The order actions cited an outcome that does not exist, and left bounds unstated | High | 409 `invalid_transition`, and the bounds, in section 2 |
+| The order screen listed items no screen request returns, and reloaded itself against the interface design | High | The list comes from the public menu. The page asks staff to reload |
+| Confirmation listed four outcomes the interface design does not give it, and left the result of a late sold-out item open | High | Only the seven outcomes. P-13. Reasons and what-changed values in section 2 |
+| Two races and a dropped call after confirmation were not covered | High | Added to M1-08 and M1-16 |
+| Call sessions left a repeated call-start, an unknown number and the call's outcome undefined | High | Defined in M1-15 and section 2 |
+| Pairing did not say how a code finds its location, and the poll left several fields open | High | The code begins with the public code. Fields in section 2 |
+| The plan ruled out verification codes as if it were settled | Medium | Now the owner's decision, P-11 |
+| Values that no document supplies: limits, intervals, lengths, codes, wording | Medium | Three tables in section 2 |
+| Criteria that could not be observed; M1-01's health rule against migrate-before-code; a workflow that needs a push | Medium | Reworded. P-14 |
+| Unassigned requirements: alternatives, the location lock on a sold-out change, the cross-location test, the screen's cross-site check, the confirmation limit for a number | Medium | Assigned. P-12 |
+| Smaller points: fields ahead of M1, plan and task disagreements, estimates for three tasks | Low | Applied. The total rose from 205 to 211 hours |
+
+The reviewer judged that M1-01 was ready once its three edits were made and P-1, P-7 and P-8 were decided, and advised against approving beyond M1-05 until the High findings were corrected. They are corrected here and in the tasks. The third review, below, checked those corrections.
+
+
+### After the owner's decisions of 2026-12-21
+
+The owner decided P-1 to P-14 as section 12 records, and required eight corrections before M1-01 is approved. They were made, and the `architecture-reviewer` then read M1-01, those corrections and the nine High findings above, on 2026-12-21. It found no Critical or High defect, nothing overengineered and nothing in M1-01 that contradicts an approved design. It did not run anything, and did not check the dependency versions or the tools' behaviour.
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| A repeated late allergy answer had no defined answer, so a caller who lost the first answer might never be told | Medium | The `locked` answer carries `allergy_alert`, true on a repeat too |
+| The order screen never showed the poll's `notices`, so staff would not see the simulated staff callback | Medium | M1-13 shows them. The customer's `allergy_alert` is left out of the poll |
+| A call's outcome could not become `order_accepted` after the caller hung up, because it was already stored | Medium | Worked out when read, in M1. The stored field arrives in M2 |
+| A repeated call-start was described two ways | Medium | A seen identifier changes nothing. A new identifier for the same call replaces the per-call value |
+| M1-01: how the database is reached, a missing dbmate table, and two test methods that could not work as written | Low | Stated in M1-01 |
+| The workflow's service password cannot be generated by the job | Low | Superseded by the owner's clarification below: the workflow starts PostgreSQL with `make db-up`, which generates its credentials while it runs, and holds no credential at all |
+| The dependency list was not exact in three places | Low | `tower-http` starts in M1-04, the client programs are named, and passwords use standard shell tools |
+| Smaller points: the pairing tool's role, S1's failure answer, `uncertain` on the web request, a late answer on a collected order, where the screen finds its location's code, M1-07's setting names, the wording of the last estimate row | Low | Applied |
+| Of the nine earlier High findings | | Six fixed. Three partly fixed, which are the second, third and fourth rows above |
+
+The poll's own `flags` list, which the interface design already has, now carries the late allergy warning in place of a new field. **These last corrections have not themselves been reviewed.** The advice above still holds: each task from M1-06 onwards should be read once more against the interface design when it comes up for approval.
+
+### The owner's approval of 2026-12-21
+
+The owner approved the plan, P-7, and P-8 for M1-01, and approved M1-01, with five clarifications. All are applied to M1-01 and to this plan: the outage test accounts for pooled connections, and one limit covers the whole health operation; the application's role cannot create a temporary table, and the database-level privileges reach every copied test database, with the refusal's cause asserted; the query check's success with no checked query does not depend on a warning; the workflow file is left uncommitted and generates its credentials while it runs; and Codex may verify tool behaviour in disposable projects outside the repository.
+
+A consistency check against the architecture, the security design and the interface design found one conflict, and the owner resolved it: `/healthz` became `/health`, because Google's documentation reserves some paths ending in z on Cloud Run, where the security design's uptime check and release check read the health path. These last changes were checked by Claude Code and have not been independently reviewed.

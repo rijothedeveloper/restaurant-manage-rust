@@ -98,6 +98,14 @@ Errors are for requests that are wrong, not for answers that are "no". Every err
 | 409 | The request conflicts with a durable record | A refund request reference replayed with a different amount (data design D-23) |
 | 429 | Too many requests | Abuse limits (X5) |
 | 503 | The service cannot take this request now | The recovery hold, for a confirmation, a payment or a refund. Phase 2D (decision S-21) changed what else happens under the hold: every device is revoked, and nothing on an existing order can be changed until its restaurant reopens |
+| 500 | An unexpected failure | The code `internal`, with no detail (2E, decision P-8) |
+
+**Fixed for the first implementation task** (2E, decision P-8, approved by the owner on 2026-12-21 for task M1-01).
+
+- The codes in use: `validation_failed` (400), `not_found` (404), `unavailable` (503) and `internal` (500). The codes for the other statuses are in the [M1 implementation plan](../planning/m1-implementation-plan.md), section 2, and are pending.
+- An unknown path, or a method a path does not take, is a 404 with `not_found`.
+- Every response carries `X-Request-Id`, a version 7 UUID that the backend generates. One sent by the caller is ignored.
+- `GET /health` answers 200 with `{"status":"ok"}`, or 503 with `unavailable` and no detail. It is not under `/api/v1`, and needs no credential. It is the one health path in every environment, and the uptime check and the release check of the security design read it. Its name does not end in z, because Google's documentation reserves some such paths on Cloud Run. There is no `/healthz` alias.
 
 - The `code` is stable and meant for programs. The `message` is plain and safe to show.
 - An error never reveals whether another customer, order or restaurant exists (C12).

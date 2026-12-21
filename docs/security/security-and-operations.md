@@ -755,7 +755,7 @@ Designed for one person who is not watching a screen. An urgent alert reaches th
 | The service does not answer, from outside | Yes | |
 | Errors rise sharply | Yes | |
 | The database is down, or connections are nearly used up | Yes | |
-| The job runner has stopped | Yes, after five minutes. A stopped runner cannot report itself, so the uptime check asks a health path that fails when the runner has not run | |
+| The job runner has stopped | Yes, after five minutes. A stopped runner cannot report itself, so the uptime check asks the health path, `GET /health`, which fails when the runner has not run | |
 | The recovery hold has been on for more than four hours | Yes | Shown whenever it is on |
 | A backup failed | Yes | |
 | A payment or return has been unknown for an hour, or a return failed | Yes, from M3 | |
@@ -909,14 +909,14 @@ The job runner is inside the service (ADR-0003), so every running instance of ev
 | Situation | What the job runner does |
 |---|---|
 | A new version is deployed with no traffic | Nothing. It has received no scheduler call. The old version keeps the traffic, the scheduler's calls and the work. The migrations already applied only add, so the old version is unaffected |
-| The new version is checked before traffic moves | Nothing. The check reads the health path, which confirms that the version started, reached the database and found the schema it expects. The check creates no order and sends nothing |
+| The new version is checked before traffic moves | Nothing. The check reads the health path, `GET /health`, which confirms that the version started, reached the database and found the schema it expects. The check creates no order and sends nothing |
 | Traffic moves, and both versions run for a short time | Both may hold a recent call for up to five minutes, exactly as two instances of one version do. This is safe for the reasons below. A version leaves alone any kind of job it does not know |
 | Rollback | Traffic and the scheduler's calls return to the previous version. The newer version's runner stops within five minutes. A job it had claimed and not finished is recovered when its claim expires, by the ordinary rules. A kind of job only the newer version knows waits, and the alert for old unclaimed work shows it |
 | The recovery hold | The runner is off by the service's setting, the scheduled path refuses, and the scheduled job is paused (section G) |
 
 | Could a release cause | Why not |
 |---|---|
-| A second order | Acceptance happens inside the customer's own request, in one transaction, under the session's lock. No job creates an order (data design section 5) |
+| A second order | Acceptance is one transaction under the session's lock, whether it runs in the customer's own request or in the job that completes a confirmation. The database allows one order for a quote, and the first recorded decision is final (data design section 5) |
 | A second text | A text is recorded before it is handed over, and a job is claimed by one runner through a conditional update. A text whose outcome is uncertain is never sent again (data design section 6) |
 | A second payment | A payment is started only by a customer's request, with its own reference. A job only asks Helcim what happened |
 | A second refund | One unresolved return for a payment. An unknown return is asked about and never sent again |

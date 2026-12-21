@@ -1,10 +1,10 @@
 # Handoff
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 
 ## Current phase
 
-Phase 2 — Technical Architecture, authorized by the owner on 2026-12-20, beginning with Phase 2A only. **Phase 2A is closed**, on 2026-12-20, under the owner's authorization. The owner approved its architecture decisions, except sign-in for owners and administrators (A-9), which Phase 2D then decided provisionally. **Phase 2B, domain and data design, is closed**, on 2026-12-20, under the owner's authorization. All 28 of its decisions are approved, some conditionally or provisionally. **Phase 2C, interfaces and API design, is closed**, on 2026-12-20, under the owner's authorization. **Phase 2D, security and operations, is closed**, on 2026-12-21, under the owner's authorization. All 23 of its decisions are decided, several provisionally or with conditions. **Phase 2E, the M1 implementation plan, was authorized by the owner on 2026-12-21,** for planning and task specification only.
+Phase 2 — Technical Architecture, authorized by the owner on 2026-12-20, beginning with Phase 2A only. **Phase 2A is closed**, on 2026-12-20, under the owner's authorization. The owner approved its architecture decisions, except sign-in for owners and administrators (A-9), which Phase 2D then decided provisionally. **Phase 2B, domain and data design, is closed**, on 2026-12-20, under the owner's authorization. All 28 of its decisions are approved, some conditionally or provisionally. **Phase 2C, interfaces and API design, is closed**, on 2026-12-20, under the owner's authorization. **Phase 2D, security and operations, is closed**, on 2026-12-21, under the owner's authorization. All 23 of its decisions are decided, several provisionally or with conditions. **Phase 2E, the M1 implementation plan, is final.** The owner approved the plan on 2026-12-21 and **approved the first task, M1-01.** M1-02 to M1-17 are Draft. No code exists yet.
 
 Phase 1 — Product Discovery and Business Requirements, authorized by the owner on 2026-12-19, is complete. Phase 0 is complete and was accepted by the owner on 2026-12-18.
 
@@ -60,6 +60,26 @@ On 2026-12-19 the owner changed direction: application design, functional requir
   - The `architecture-reviewer` reviewed the design three times. The third review, on 2026-12-21, found no Critical or High defect, no material blocker and nothing overengineered, and eight Medium defects in wording and runbook steps. All are applied. The corrections after the third review have not themselves been reviewed.
   - The approved budget stays at about $196 a month. The revised operating estimate is about $197, the difference being an unverified estimate for quarterly restore drills. With a private repository, workflow usage beyond the included $12 a month is charged by the minute, with no fixed ceiling.
   - It contains no code and no infrastructure configuration. Nothing has been provisioned, built, run or tested. Every provider, legal and runtime check is carried forward under "Outstanding verification" in that document.
+- 2E (M1 implementation plan): approved by the owner and final, on 2026-12-21. Phase 2D was committed locally on 2026-12-21 as `caebcbd`.
+  - `docs/planning/m1-implementation-plan.md` holds the plan: what M1 is in this plan; rulings, interface details, default values and provisional wording for M1; the repository layout; one Cargo package with a library and a thin binary; tools and commands; proposed dependencies; the build sequence and checkpoints A to F; coverage of the 23 tables, the 21 requests, the security controls, the requirements and the deferred checks; the testing strategy; estimates; how a task moves; and the decisions awaiting the owner.
+  - `tasks/` holds seventeen task specifications, M1-01 to M1-17, one file each. **M1-01 is Approved,** by the owner on 2026-12-21. M1-02 to M1-17 are Draft, and none of them may be implemented until the owner approves it.
+  - Fourteen decisions, P-1 to P-14. The plan's section 12 is the authority. Decided by the owner on 2026-12-21:
+    - Approved: P-1, P-3, P-6, P-10 and P-13.
+    - Approved for the isolated, simulated M1 demonstration only, with the production requirement unchanged and built in M2: P-2 (screen readiness is shown and not enforced) and P-11 (no verification step).
+    - Approved as modified: P-4. An allergy answer of yes or uncertain after acceptance keeps the order locked and raises a visible warning for staff, recorded as an `order_event`. `order_flag` stays in M2. Real callbacks stay deferred.
+    - Approved provisionally: P-5 (kitchen-note word stems, as an added escalation only, never a substitute for the allergy question and never a sign that food is safe) and P-12.
+    - P-7: approved. The dependency list in the plan's section 6 is the allowlist. Each dependency is introduced only when its assigned task needs it, exact versions and compatibility are verified during implementation, `Cargo.lock` is preserved, and nothing further is added without approval.
+    - P-8: approved for M1-01, with `APP_ENV` accepting explicitly supported values only (`local` alone in M1), a loopback-only listener and no deployment configuration. The rest of P-8 is pending, and is needed before M1-03.
+    - The health path is `GET /health` in every environment, with no `/healthz` alias. The owner chose it on 2026-12-21 because Google's documentation reserves some paths ending in z on Cloud Run. The interface design and the security design name it.
+    - P-9: deferred until before M1-15. No paid provider testing is authorized.
+    - P-14: no pushes. `make check` on the founder's computer is the acceptance gate. Codex writes the checks workflow and leaves it uncommitted. It is not run or pushed.
+  - M1 in this plan is built and demonstrated locally. The delivery plan's M1 exit criteria that need a real voice candidate or a real tablet stay open.
+  - Estimate: 207 founder hours realistic (147 optimistic, 304 conservative), with a web order accepted at about 105 hours and an order on the order screen through to collection at about 140. Task approvals had been counted twice, and that is corrected.
+  - Reviewed three times: the plan by the `architecture-reviewer` before the tasks were written, and the plan with all tasks by the `requirements-analyst`. The second review found nine High defects, each a place where a task left a rule for Codex to invent. All are corrected. A third review, by the `architecture-reviewer` on 2026-12-21, read M1-01, the owner's eight required corrections and those nine findings. It found no Critical or High defect and four Medium ones, in M1-13, M1-15 and M1-16, and judged three of the nine only partly fixed. All are corrected. The corrections after the third review have not themselves been reviewed, and each task from M1-06 onwards should be read once more against the interface design when it comes up for approval.
+  - One sentence in `docs/security/security-and-operations.md` was corrected: it said no job creates an order, and the completion job does.
+  - Field-level additions to approved documents, as the decisions require. Data design: the pending status and pairing-code fields on `device` (P-3); the customer's session as an actor on `order_event`, with the M1 form of the late allergy warning (P-4); and that the application's role cannot create a table, including a temporary one. Interface design: the 500 status, and what is fixed for M1-01. Security design: the health path's name in two places. No table was added.
+  - The owner's final clarifications of 2026-12-21 are applied to M1-01 and the plan. They were checked by Claude Code and not independently reviewed.
+  - No code, migration, scaffolding or configuration file exists.
 
 ## Completed work
 
@@ -75,7 +95,7 @@ On 2026-12-19 the owner changed direction: application design, functional requir
 
 - Phase 1 is committed and pushed. On 2026-12-20 the owner approved keeping the GitHub repository public, with the product requirements, commercial model, pricing assumptions and delivery roadmap publicly accessible, and authorized the push. `main` and the annotated tag `v0.1.0-planning`, on the Phase 1F commit `d82939f`, are on `origin`. The owner set up the remote.
 - Do not modify the tag or Git history. Do not force-push, change the repository's visibility or change branch tracking.
-- Phase 2C is committed locally as "docs: complete Phase 2C interface and API design". Phase 2B is `0505707` and Phase 2A is `f66044d`. None is pushed, and no new tag exists. Pushing and tagging need the owner's authorization.
+- Phase 2A to 2E are committed locally and not pushed: 2A `f66044d`, 2B `0505707`, 2C `d4efb33`, 2D `caebcbd`, and 2E as "docs: finalize Phase 2E implementation plan and approve M1-01". No new tag exists. Pushing and tagging need the owner's authorization.
 - `docs/product/target-restaurants.md` is kept outside Git by the owner's decision. Its path is in the local `.git/info/exclude`. It is not to be committed, deleted or uploaded. Research stopped part-way, and no research agents are to be started until the owner resumes research.
 
 ## Confirmed decisions
@@ -143,6 +163,7 @@ Product decisions. The authoritative text is in `docs/product/vision-and-objecti
 ## Proposed decisions (not yet approved)
 
 - Sign-in for owners and administrators (A-9): Google Identity Platform is approved provisionally (S-1). It is settled only when the sign-in checks have been run in M2.
+- Phase 2E: P-8 is pending for every task after M1-01, and is needed before M1-03. P-9 is deferred until before M1-15. The rest of P-1 to P-14 are decided, in `docs/planning/m1-implementation-plan.md`, section 12.
 - Whether the repository becomes private. A private repository is the owner's preferred direction. Changing visibility or any GitHub setting needs separate authorization.
 - Native AI provider SDKs are a preference where appropriate, not a requirement.
 - Product proposals: listed by section under "Decision status" in `docs/product/capabilities-and-requirements.md`, with the main ones under "Remaining product decisions" in its Phase 1C summary. They are to be confirmed individually, as each Phase 1D journey reaches them.
@@ -167,7 +188,7 @@ None.
 
 ## Next authorized activity
 
-Phase 2E only: the M1 implementation plan and task specifications for Codex, awaiting the owner's approval. No application code, migrations, scaffolding, Terraform, deployment workflows, infrastructure provisioning, provider accounts or paid tests. No implementation task may start, and Phase 3 may not start, without the owner's authorization. Keep Phase 2E uncommitted until the owner authorizes a commit. No pushing or tagging. Do not change the repository's visibility or any GitHub setting. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
+Implementation of M1-01 only, by Codex, when the owner starts it with the task's prompt: a feasibility check first, then the task's scope and nothing beyond it. Claude Code then reviews the actual changes and test evidence. Codex does not commit, push, merge or tag, and leaves the checks workflow file uncommitted. `make check` on the founder's computer is the acceptance gate. No other task may be implemented until the owner approves it. Before M1-03 the owner decides the rest of P-8, and before M1-15 the owner decides P-9. Phase 2E is committed locally and is not pushed. No pushing or tagging. Do not change the repository's visibility or any GitHub setting. No Terraform, deployment workflow run, infrastructure provisioning, provider account or paid test. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
 
 ## References
 
@@ -185,5 +206,7 @@ Phase 2E only: the M1 implementation plan and task specifications for Codex, awa
 - `docs/database/domain-and-data-design.md` — the Phase 2B domain and logical data design: thirteen sections, 40 approved tables, the decision register D-1 to D-28, all approved, and the outstanding verification list by milestone.
 - `docs/api/interface-design.md` — the Phase 2C interface design: conventions, endpoint inventory by milestone, voice operations, provider notifications and the Helcim payment association, with the decision register I-1 to I-15, all decided by the owner.
 - `docs/security/security-and-operations.md` — the Phase 2D security and operations design, closed, with the decision register S-1 to S-23 and the outstanding verification.
+- `docs/planning/m1-implementation-plan.md` — the Phase 2E plan for M1, with the owner's decisions on P-1 to P-14 in its section 12.
+- `tasks/` — seventeen M1 task specifications. M1-01 is Approved. The rest are Draft.
 - `docs/adr/` — ADR-0001 one application and one database; ADR-0002 restaurant isolation; ADR-0003 background jobs and polling; ADR-0004 hosting; ADR-0005 the voice boundary.
 - `reviews/2026-12-19-requirements-groups-a-b-c.md` — all seven review rounds, including the Phase 1D journey review and the Phase 1F final review, and their resolution status.
