@@ -1,11 +1,11 @@
 # M1-01: Backend foundation and local development
 
-Status: Approved by the owner on 2026-12-21. Authorized for implementation by Codex, within this scope.
+Status: Completed. Accepted by the owner on 2026-12-21. It was approved by the owner on 2026-12-21 and implemented by Codex within this scope. "Completion", at the end, records the outcome.
 
 | | |
 |---|---|
 | Depends on | Nothing |
-| Owner's decisions | P-1 approved. P-7 approved. P-8 approved for this task, with the owner's rule for `APP_ENV` and the health path `GET /health`. P-14 decided: no pushes. All are recorded in the plan's section 12 |
+| Owner's decisions | P-1 approved. P-7 approved. P-8 approved for this task, with the owner's rule for `APP_ENV` and the health path `GET /health`. P-14 decided: no pushes, which is how it stood while this task was implemented and reviewed. The owner revised P-14 on 2026-12-21, when the task was closed. All are recorded in the plan's section 12 |
 | Checkpoint | A: the owner starts the application locally and sees it report healthy |
 | Estimate | Founder 8 hours, which already includes reading and approving this task and reading the review. Codex's working time, about 3 to 4 hours, and the review's elapsed time, about 1 hour, are not founder hours and are not added |
 
@@ -168,3 +168,32 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 - The report states, for each tool assumption in the plan's section 5, what Codex found when it ran the tool, and that any temporary project or database used to find out has been removed.
 - The report gives the exact version of every dependency added, and says that they build and test together.
 - The report says that the workflow file was written, is uncommitted and was not run.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-21.** This section records the outcome. When the task was closed, nothing above it was changed except the status line and the note on P-14 in the table.
+
+- **Implementation commit:** `4f115c3daf3e0cb1ab88b00d83c7aa136b1c1769`, "feat(backend): establish Rust backend foundation and health checks (M1-01)", on the branch `task/M1-01-backend-foundation`.
+- **Independent review:** Claude Code's static review and a focused recheck, both made on the working files before they were committed, found no required finding. Findings O4 and O5 were corrected by Codex and verified. The review report is not kept in the repository. The committed implementation files are byte for byte the ones that were reviewed. `README.md` was added to the commit afterwards and was not part of that review.
+- **Runtime verification, 2026-12-21:** `make db-up`, `make migrate` and `make check` passed in the working tree, with 3 unit tests and 11 integration tests and none failed or ignored. With PostgreSQL stopped, `make check` failed with its message, and it passed again once PostgreSQL was restored.
+- **Clean checkout, 2026-12-21:** the same commands, and `make run` with `GET /health` answering 200, passed in a fresh clone of the commit, with its own database, volume and ports and a build from nothing.
+- **Checkpoint A, by the owner:** done on 2026-12-21. The application started locally. `GET /health` answered 200 with PostgreSQL running, 503 with it stopped, and 200 again after it was restarted, without the application being restarted.
+- **The checks workflow** was written and is uncommitted. It has not been run.
+- **Published** on GitHub, on the task branch, under the owner's authorization of 2026-12-21.
+
+### Observations carried forward
+
+None of these changes this task's scope or its acceptance. They are recorded here so that they are not lost. The identifiers are those of the review.
+
+| Item | Observation | What happens with it |
+|---|---|---|
+| O1 | If `.env` is deleted while the local database's Docker volume still exists, `make db-up` generates new passwords that the existing database does not accept, and stops with "Role setup failed" | A warning was added to `README.md`. No code change is planned |
+| O2 | The health deadline tests accept an elapsed time of the limit plus at most one fifth, which is 250 to 300 ms | The assertions are kept as they are unless real instability is seen |
+| O3 | The check that `DATABASE_URL` names the application's role on a loopback address is tested: `config::tests::settings` covers a wrong user, a remote host and a socket. An earlier review statement that it was untested was wrong. What remains is that the check does not look at a `hostaddr` given in the URL or in `PGHOSTADDR`, which the database library uses in preference to the host | For future evaluation. The first deployed environment must change this check in any case |
+| O4, O5 | The outage test's session query, and the one test request that did not bypass proxy settings | Resolved before the commit |
+| O6 | A panic produces a clean 500 and leaves no diagnostic, because the plan's log fields have no event for a failure | The owner decides before M1-03 |
+| O7 | The checks workflow downloads dbmate without a checksum, pins one exact package revision of the PostgreSQL client, and compiles `sqlx-cli` on every run | Reviewed before GitHub Actions is enabled |
+| `Allow` header | A method that `/health` does not take is answered with the approved 404, and the response also carries `allow: GET,HEAD`, which the web framework adds. It is incorrect on a 404 and it names HEAD, which is also answered 404 | To be addressed before M1-03 |
+| Error shaping | The error shape is produced for the three statuses this task can return, 404, 500 and 503. Any other 4xx or 5xx would be labelled `internal` | The first task that returns another error code restructures it |
+
+**The health limit, as observed.** The health operation runs under one configured limit, `HEALTH_TIMEOUT_MS`, 2,000 ms by default, which covers waiting for a connection, checking it and reading dbmate's table. With PostgreSQL stopped, the running application answered 503 in 2,002 ms by its own log on 2026-12-21, and 2,001 ms in Codex's earlier run: the limit, and then the time to write the answer. The owner accepted this observation for M1-01 on 2026-12-21. A strict end-to-end ceiling of 2,000 ms was not proven and is not claimed. The acceptance criterion above and the tests are unchanged.

@@ -4,7 +4,7 @@ A multi-tenant restaurant management and business automation platform for indepe
 
 ## Status
 
-**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan and the first task, M1-01, on 2026-12-21, and the other sixteen task specifications are drafts. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. The first implementation task, M1-01 (backend foundation and local development), is in `backend/` and `dev/`: a Rust service that starts locally and reports its own health. There is no business feature yet. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
+**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan on 2026-12-21. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. **M1 implementation has started.** The first task, M1-01 (backend foundation and local development), is completed and was accepted by the owner on 2026-12-21: a Rust service in `backend/` that starts locally and reports its own health, with its local database setup in `dev/`. There is no business feature yet. The other sixteen task specifications are drafts, and the next, M1-02, awaits the owner's approval. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
 
 ## Technology direction
 
@@ -70,7 +70,7 @@ A healthy backend answers 200 with `{"status":"ok"}`. Any other path, such as `/
 | `backend/` | The Rust backend: one package, with its tests |
 | `dev/` | Local development: the database container, the roles and the script behind the `make` commands |
 | `Makefile` | The local commands: `db-up`, `db-down`, `migrate`, `run`, `check` |
-| `tasks/` | Task specifications for Codex, one file each. M1-01 is approved. The rest are drafts awaiting approval |
+| `tasks/` | Task specifications for Codex, one file each. M1-01 is completed. The rest are drafts awaiting approval |
 | `reviews/` | Requirements review records |
 | `.claude/agents/` | Claude Code subagents |
 | `.claude/skills/` | Claude Code skills |

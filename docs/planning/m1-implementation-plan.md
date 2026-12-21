@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Approved. M1-02 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01 only, and P-9 is deferred. No code exists, and nothing here has been built or run.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01 only, and P-9 is deferred. The owner revised P-14 on 2026-12-21. Only M1-01 has been built and run.
 
 ## How to read this document
 
@@ -352,7 +352,7 @@ Seventeen tasks. The order gets a working web order as early as the dependencies
 | M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
 | M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
 
-**Status.** M1-01 is Approved, on 2026-12-21. M1-02 to M1-17 are Draft.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 to M1-17 are Draft.
 
 **Critical path:** every task from 01 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
@@ -471,7 +471,7 @@ Each deferred check, with the task that performs it or the reason it stays defer
 | Voice: operation times, what the provider passes to the model, the per-call value's transport, privacy settings, interruption and replay | Deferred, needs authorized provider testing |
 | The exit criteria's interruptions and ambiguous requests, which only a real conversation can show | Deferred, needs authorized provider testing |
 | The ten-second write interval against the sixty-second rule, on a real device | The rule is tested in M1-11. On a real tablet: deferred, hardware |
-| The checks workflow running on GitHub | Deferred. No pushes (P-14). `make check` on the founder's computer is the gate. The workflow file is written, left uncommitted, and unproven until its first run |
+| The checks workflow running on GitHub | Deferred. GitHub Actions is not run until the owner separately authorizes it (P-14, as revised on 2026-12-21). `make check` on the founder's computer is the gate. The workflow file is written, left uncommitted, and unproven until its first run |
 | The real size of a request log entry; the scheduled call's signed token; decision D-7's condition on Cloud SQL | Deferred, needs a cloud environment |
 
 ## 9. Testing strategy
@@ -588,11 +588,11 @@ The workflow is the one in `AGENTS.md`. Nothing is added to it.
 
 1. **Approve.** The owner reads the task file and moves it from Draft to Approved. Nothing starts before that.
 2. **Feasibility.** Codex reads the task and the documents it cites, and says whether anything blocks it, including each dependency it would add. It may try the tools in disposable temporary projects and isolated databases outside the repository, and removes them afterwards. A concrete problem with the design stops the task and comes back to Claude Code and the owner.
-3. **Implement.** Codex creates one local branch for the task, implements it, and writes the tests the task names. Nothing is pushed (P-14).
+3. **Implement.** Codex creates one local branch for the task, implements it, and writes the tests the task names. Codex does not push. A task branch is pushed only with the owner's authorization (P-14).
 4. **Verify.** Codex runs `make check` and the task's own verification commands, and reports the exact commands and their real output, with any password, connection string, token or other secret replaced by `[redacted]`. The task moves to Under Review.
 5. **Review.** Claude Code reads the actual diff and the test evidence, runs the checks itself, and reports findings with a severity, or says there are none.
 6. **Correct.** Codex fixes confirmed findings, or disagrees with evidence. Claude Code verifies each fix against its finding.
-7. **Accept and commit.** The owner does the manual check where the task has one, authorizes the local commit, and the task moves to Completed. A push needs its own authorization.
+7. **Accept and commit.** The owner does the manual check where the task has one, authorizes the local commit, and the task moves to Completed. A push needs the owner's authorization, and so does merging a completed and accepted task into `main` (P-14).
 8. **Hand off.** `HANDOFF.md` is updated at a checkpoint (A to F), not after every task. The owner runs `/handoff update` there. `README.md` and `HANDOFF.md` are written by Claude Code. Where a task needs words in them, Codex gives the commands and facts in its report, and Claude Code adds them during review.
 9. **Next.** The owner approves the next task. Tasks are approved one at a time, or a few at a time where they do not depend on each other's review.
 
@@ -628,7 +628,7 @@ Decided by the owner on 2026-12-21, except where the status says otherwise.
 | P-11 | Verification codes in M1: no verification step at all | **Approved, for the isolated, simulated M1 demonstration only.** The production requirement is unchanged: an unpaid web order needs a verified number (E6, ER2). It is built in M2, before any real order |
 | P-12 | Alternatives for a sold-out item: up to three available items from the same category, in the menu's order | **Approved provisionally** |
 | P-13 | An item that sells out, or a price that changes, between pricing and confirmation: the quote is priced again, a new revision is issued that shows the problem or the new price, and the outcome is `reconfirm`. Nothing is accepted | **Approved** |
-| P-14 | Whether task branches may be pushed, so that the checks workflow runs on GitHub | **Decided: no pushes.** `make check` on the founder's computer is the acceptance gate. The checks workflow is written by Codex and left uncommitted. It is not run or pushed |
+| P-14 | Whether task branches may be pushed, so that the checks workflow runs on GitHub | **Revised by the owner on 2026-12-21, when M1-01 was closed.** The existing GitHub repository may remain public. Approved project documentation and application code may be published. Task branches may be pushed with the owner's authorization. Completed and accepted tasks may be merged into `main` with the owner's authorization. Local `make check` remains the mandatory acceptance gate. GitHub Actions execution remains deferred until the owner separately authorizes it. The existing workflow file remains uncommitted. No automatic deployment is authorized. Secrets, credentials, private prospect information and sensitive personal data must never be published. **As first decided, earlier on 2026-12-21:** no pushes; `make check` on the founder's computer is the acceptance gate; the checks workflow is written by Codex and left uncommitted, and is not run or pushed. M1-01 was implemented and reviewed under that first decision |
 
 ## 13. Independent review
 
@@ -694,3 +694,9 @@ The poll's own `flags` list, which the interface design already has, now carries
 The owner approved the plan, P-7, and P-8 for M1-01, and approved M1-01, with five clarifications. All are applied to M1-01 and to this plan: the outage test accounts for pooled connections, and one limit covers the whole health operation; the application's role cannot create a temporary table, and the database-level privileges reach every copied test database, with the refusal's cause asserted; the query check's success with no checked query does not depend on a warning; the workflow file is left uncommitted and generates its credentials while it runs; and Codex may verify tool behaviour in disposable projects outside the repository.
 
 A consistency check against the architecture, the security design and the interface design found one conflict, and the owner resolved it: `/healthz` became `/health`, because Google's documentation reserves some paths ending in z on Cloud Run, where the security design's uptime check and release check read the health path. These last changes were checked by Claude Code and have not been independently reviewed.
+
+### M1-01 closed, and P-14 revised, on 2026-12-21
+
+The owner did checkpoint A and accepted M1-01 as completed on 2026-12-21. Its implementation commit, the verification behind it and the observations carried forward are recorded under "Completion" in [M1-01](../../tasks/M1-01-backend-foundation.md).
+
+On the same day the owner revised P-14, as section 12 records. The first decision, no pushes, held while M1-01 was implemented and reviewed. The owner then authorized pushing the task branch, and afterwards merging it into `main`. What did not change: `make check` on the founder's computer is the acceptance gate, the checks workflow file stays uncommitted, and GitHub Actions is not run until the owner authorizes it. Sections 8 and 11 were reworded where they still described a blanket prohibition on pushes. No other decision was changed.
