@@ -4,7 +4,7 @@ Last updated: 2026-12-20
 
 ## Current phase
 
-Phase 2 — Technical Architecture, authorized by the owner on 2026-12-20, beginning with Phase 2A only. **Phase 2A is closed**, on 2026-12-20, under the owner's authorization. The owner approved its architecture decisions, except sign-in for owners and administrators (A-9), which stays open until Phase 2D. **Phase 2B has not started and needs the owner's authorization.**
+Phase 2 — Technical Architecture, authorized by the owner on 2026-12-20, beginning with Phase 2A only. **Phase 2A is closed**, on 2026-12-20, under the owner's authorization. The owner approved its architecture decisions, except sign-in for owners and administrators (A-9), which stays open until Phase 2D. **Phase 2B, domain and data design, is closed**, on 2026-12-20, under the owner's authorization. All 28 of its decisions are approved, some conditionally or provisionally. **Phase 2C, interfaces, is the next phase. It has not started and needs the owner's authorization.**
 
 Phase 1 — Product Discovery and Business Requirements, authorized by the owner on 2026-12-19, is complete. Phase 0 is complete and was accepted by the owner on 2026-12-18.
 
@@ -30,6 +30,15 @@ On 2026-12-19 the owner changed direction: application design, functional requir
   - The owner approved the five-part structure of Phase 2: 2A system architecture, 2B domain and data design, 2C interfaces, 2D security and operations, 2E the M1 implementation plan.
   - Reviews before closure: the `architecture-reviewer` on the first proposal, ten findings, all corrected; the owner's ten corrections, all applied; a focused consistency review by the `architecture-reviewer`, no material blocker and nine smaller findings, all corrected; and an independent review by Codex, supplied by the owner, whose seven findings were each compared with the documents and whose remaining corrections were applied. That review is not stored in the repository, by the owner's instruction.
   - Nothing has been built, tested or provisioned. Every provider, device and implementation check is pending.
+- 2B (domain and data design): closed on 2026-12-20.
+  - `docs/database/domain-and-data-design.md` holds all thirteen sections: the domain model and ownership; conventions; multi-tenant isolation; menu, pricing and availability; quotes, checkout and acceptance; background jobs and reliability; consent and messaging; callbacks and catering; calls; payments and returns; usage; reporting; and administration and audit. It lists 39 tables, approved by the owner with their milestones: 23 first needed in M1, 11 in M2 and 5 in M3.
+  - **All 28 decisions are approved.** The register under "Decisions" in the document is the authority.
+    - As proposed: D-1 to D-6, D-9, D-10, D-13, D-15 to D-19, D-21, D-22, D-24, D-26 and D-27.
+    - With conditions or clarifications: D-7 (subject to the runtime tests and permission checks, all pending implementation); D-8 (a second location cannot be activated until database-level location isolation and its tests exist); D-11 (photographs and the cover image stay in the commercial MVP, deferred to M3, with no object storage in M1 or M2); D-12 (no generic cart expiry, subject to the quote-validity rules); D-20 (message bodies not stored; immutable template versions, scoped consent evidence, provider identifiers and delivery outcomes preserved); D-23 (payments and returns, subject to the final consistency checks, which are applied); D-25 (calendar-month billing in the location's time zone, subject to the billing rules).
+    - Provisionally: D-14 (a two-minute maximum telephone grace period); D-18 (device contact written at most every ten seconds); D-28 (a confirmation of an order that needs no online payment first lasts at most 120 seconds, recorded as a clarification of the dropped-call rule in C1).
+  - The `architecture-reviewer` reviewed the design four times on 2026-12-20. Every verdict: not overengineered. The last, a focused consistency check, found no Critical or High finding and no unresolved material blocker. Every finding of all four reviews is applied.
+  - **Nothing has been built or run.** "Outstanding verification" in the document lists every proposed test and open provider question with the milestone that settles it. The isolation design rests on PostgreSQL behaviour that its maintainers do not document, so its tests run on every change and every PostgreSQL upgrade.
+  - It contains no SQL, migrations or code.
 
 ## Completed work
 
@@ -45,7 +54,8 @@ On 2026-12-19 the owner changed direction: application design, functional requir
 
 - Phase 1 is committed and pushed. On 2026-12-20 the owner approved keeping the GitHub repository public, with the product requirements, commercial model, pricing assumptions and delivery roadmap publicly accessible, and authorized the push. `main` and the annotated tag `v0.1.0-planning`, on the Phase 1F commit `d82939f`, are on `origin`. The owner set up the remote.
 - Do not modify the tag or Git history. Do not force-push, change the repository's visibility or change branch tracking.
-- Phase 2A is committed locally as "docs: complete Phase 2A system architecture and architecture decisions". It covers `docs/architecture/system-architecture.md`, the five files under `docs/adr/`, two sections of `AGENTS.md` ("Technology direction" and one line of "Architecture boundaries", both authorized by the owner), `HANDOFF.md` and `README.md`. It is not pushed and has no tag. Pushing and tagging need the owner's authorization.
+- Phase 2A is committed locally as `f66044d`, "docs: complete Phase 2A system architecture and architecture decisions".
+- Phase 2B is committed locally as "docs: complete Phase 2B domain and data design". It covers `docs/database/domain-and-data-design.md`; `docs/architecture/system-architecture.md` (the safety pause rule, the payment periods, the confirmation limit, and four open items marked as settled); one clarification under C1 in `docs/product/capabilities-and-requirements.md`; `HANDOFF.md` and `README.md`. Like the Phase 2A commit before it, it is not pushed and has no tag. Pushing and tagging need the owner's authorization.
 - `docs/product/target-restaurants.md` is kept outside Git by the owner's decision. Its path is in the local `.git/info/exclude`. It is not to be committed, deleted or uploaded. Research stopped part-way, and no research agents are to be started until the owner resumes research.
 
 ## Confirmed decisions
@@ -136,7 +146,7 @@ None.
 
 ## Next authorized activity
 
-None. Phase 2A is closed. Do not begin Phase 2B, domain and data design, until the owner authorizes it. No application code, project scaffolding, database schemas, SQL migrations, Terraform configuration, infrastructure provisioning, implementation backlog or task files. No cloud provisioning or external expenditure is authorized. No staging, committing or pushing without the owner's authorization. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
+None. Phase 2B is closed. Do not begin Phase 2C, interfaces, until the owner authorizes it. Its proposed scope is the outline of the HTTP interface for the three web surfaces, the ordering operations offered to the voice AI, and the provider notifications, all built on the approved data design. No application code, SQL, migrations, Terraform, API implementations, scaffolding or task files. No cloud provisioning or external expenditure is authorized. No staging, committing, pushing or tagging without the owner's authorization. Public documentation research is authorized where needed. Do not contact providers or restaurants, make paid API calls or live telephone tests, create accounts, register for messaging, buy hardware, provision cloud resources or engage a lawyer: each needs separate authorization. Do not change the prospect list.
 
 ## References
 
@@ -151,5 +161,6 @@ None. Phase 2A is closed. Do not begin Phase 2B, domain and data design, until t
 - `docs/product/commercial-model-and-unit-economics.md` — the Phase 1E commercial model: verified provider prices, assumptions, formulas, calculated costs, the provisional prices and pilot offer, provider questions and implications for Phase 1F.
 - `docs/product/mvp-scope-and-delivery-plan.md` — the Phase 1F release boundaries, scope decisions, release matrix, preliminary estimates, development order, exit criteria, launch preconditions, external dependencies and exclusions.
 - `docs/architecture/system-architecture.md` — the system architecture: decisions and their status, components, ordering correctness, background work, isolation, voice and privacy, recovery, cost, and the open verification items.
+- `docs/database/domain-and-data-design.md` — the Phase 2B domain and logical data design: thirteen sections, 39 approved tables, the decision register D-1 to D-28, all approved, and the outstanding verification list by milestone.
 - `docs/adr/` — ADR-0001 one application and one database; ADR-0002 restaurant isolation; ADR-0003 background jobs and polling; ADR-0004 hosting; ADR-0005 the voice boundary.
 - `reviews/2026-12-19-requirements-groups-a-b-c.md` — all seven review rounds, including the Phase 1D journey review and the Phase 1F final review, and their resolution status.

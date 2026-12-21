@@ -1,6 +1,6 @@
 # System architecture
 
-Status: Phase 2A closed on 2026-12-20 under the owner's authorization. The owner approved the architecture decisions that day, except sign-in for owners and administrators, which stays open until Phase 2D. Phase 2B has not started and needs the owner's authorization.
+Status: Phase 2A closed on 2026-12-20 under the owner's authorization. Phase 2B, the [domain and data design](../database/domain-and-data-design.md), closed the same day, and settled four of the open items listed below. The owner approved the architecture decisions that day, except sign-in for owners and administrators, which stays open until Phase 2D. Phase 2B has not started and needs the owner's authorization.
 
 The architecture was reviewed three times before closure: twice by the `architecture-reviewer`, and once independently by Codex for the owner. No material blocker remained. Nothing described here has been built, tested or provisioned, and every provider, device and implementation check is listed as pending under "Open verification items".
 
@@ -224,7 +224,7 @@ A "yes" or an uncertain allergy answer, or free-text special instructions on the
 
 A transaction by itself does not settle these outcomes. **Verified:** under PostgreSQL's default isolation level, Read Committed, "two successive SELECT commands can see different data". The rules above are the required outcomes. The locks or isolation level that enforce them are designed in 2B and 2C.
 
-**The stops stay distinct** (A4, C1). The backend records when it received the customer's confirmation, before it begins acceptance.
+**The stops stay distinct** (A4, C1). The backend records when it received the customer's confirmation, before it begins acceptance. A confirmation of an order that needs no online payment first lasts at most 120 seconds from that moment, and the telephone grace period over a routine pause or cutoff is two minutes at most (data design, D-14 and D-28).
 
 | Stop | Effect at acceptance |
 |---|---|
@@ -264,7 +264,7 @@ Delayed and repeated work sits in a job table in PostgreSQL. A job is written in
 
 **Safety never waits for a job.** The rules that protect customers are enforced where they are needed, from durable timestamps and the current state of the orders:
 
-- **The safety pause.** A location is safety-paused if any order accepted since the last explicit resumption went two minutes without acknowledgement, even if it has been acknowledged since. This is worked out from the orders themselves, and the pause is recorded at whichever comes first: an acceptance attempt, a poll from the order screen, the start of a call, the acknowledgement itself, or the job. It then stays until an authorized person clears it (A4, C7). An order accepted at 6:00 and still unacknowledged at 6:02 stops a checkout at 6:02:01, whether or not any job has run.
+- **The safety pause.** A location is safety-paused if any order reached its two-minute mark without being acknowledged or cancelled, and that mark falls after the last safety pause was cleared, even if the order has been acknowledged since. The precise rule is in the [data design](../database/domain-and-data-design.md), section 6. This is worked out from the orders themselves, and the pause is recorded at whichever comes first: an acceptance attempt, a poll from the order screen, the start of a call, the acknowledgement itself, or the job. It then stays until an authorized person clears it (A4, C7). An order accepted at 6:00 and still unacknowledged at 6:02 stops a checkout at 6:02:01, whether or not any job has run.
 - **Readiness.** The 60-second rule is worked out from the primary device's last confirmed refresh at the moment of acceptance (ER3).
 - **Checkout expiry.** An expired checkout cannot be accepted, whether or not a job has marked it expired.
 
@@ -418,9 +418,9 @@ sequenceDiagram
 
 | Period | Length | Meaning |
 |---|---|---|
-| The application's checkout | The payment form is removed at ten minutes (F5) | After it, this checkout can never become an order |
+| The application's checkout | The payment form is removed at ten minutes. The checkout's own deadline is at most five minutes after that (F5) | After its deadline, this checkout can never become an order |
 | Helcim's checkout token | **Verified:** it "expires after 60 minutes, or once the transaction is processed" | A payment could still complete at Helcim until then. Whether one can complete after our page stops showing the form is **not stated**, so it is assumed possible |
-| Resolving an unknown outcome | Longer than Helcim's 60 minutes | The backend keeps asking Helcim. Nothing is assumed, and nothing is charged again |
+| Resolving an unknown outcome | No limit | A job keeps asking Helcim for as long as Helcim's token can be used. After that the daily comparison and a person remain. Nothing is assumed, and nothing is charged again |
 
 - **A purchase that succeeds after the application's checkout has expired** enters the corrective payment workflow and is returned (F5). It never produces a kitchen order.
 - **An unresolved outcome stays visible** under reconciliation until it is resolved (J8).
@@ -639,10 +639,10 @@ All of these are pending. None has been performed. Each is assigned to the phase
 
 | Item | Settled in |
 |---|---|
-| The locks or isolation level that enforce the race rules for acceptance | 2B and 2C |
-| Where a payment account belongs: restaurant or location | 2B |
-| The representation of money | 2B |
-| The tables and paths exempt from row-level security, with least access | 2B |
+| The locks or isolation level that enforce the race rules for acceptance | Settled in 2B: section 5 of the [data design](../database/domain-and-data-design.md). The interface side follows in 2C |
+| Where a payment account belongs: restaurant or location | Settled in 2B: the location (D-24) |
+| The representation of money | Settled in 2B: whole cents (D-5) |
+| The tables and paths exempt from row-level security, with least access | Settled in 2B: five read-only functions (D-7). Runtime tests are pending |
 | Telnyx: the documented time limit on a synchronous tool, re-read word for word | 2C, because the confirm operation is sized against it |
 | Texts: that the outcome of a send can be looked up by our own reference | 2C, from documentation |
 | Sign-in for owners and administrators (A-9), including the charge for an authenticator-app second factor and suitable Rust libraries | 2D |
