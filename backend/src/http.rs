@@ -14,25 +14,28 @@ use tracing_subscriber::fmt::{
     format::Writer,
     time::{FormatTime, SystemTime},
 };
-use tracing_subscriber::{Layer, fmt::MakeWriter, layer::SubscriberExt};
+use tracing_subscriber::{filter::filter_fn, fmt::MakeWriter, layer::SubscriberExt};
 use uuid::Uuid;
 
 pub fn log_subscriber(
     writer: impl for<'a> MakeWriter<'a> + Send + Sync + 'static,
     level: tracing::Level,
 ) -> impl tracing::Subscriber + Send + Sync {
-    tracing_subscriber::registry().with(
-        tracing_subscriber::fmt::layer()
-            .with_writer(writer)
-            .json()
-            .flatten_event(true)
-            .without_time()
-            .with_level(false)
-            .with_target(false)
-            .with_filter(tracing_subscriber::filter::filter_fn(move |m| {
-                m.target() == "logicshades" && *m.level() <= level
-            })),
-    )
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(writer)
+                .json()
+                .flatten_event(true)
+                .without_time()
+                .with_level(false)
+                .with_target(false),
+        )
+        // Reject SQLx's enabled-only probes globally so a per-layer rejection
+        // cannot carry over to the next application event on this thread.
+        .with(filter_fn(move |m| {
+            m.target() == "logicshades" && *m.level() <= level
+        }))
 }
 
 pub async fn listen(cfg: &crate::config::Config) -> std::io::Result<tokio::net::TcpListener> {

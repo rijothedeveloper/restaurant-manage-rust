@@ -354,3 +354,162 @@ async fn blocked_migration_read_and_pool_wait_share_one_limit() {
     lock.rollback().await.unwrap();
     server.health(200).await;
 }
+
+struct Backend(std::process::Child);
+
+impl Drop for Backend {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn start_backend(url: &str) -> (Backend, u16, std::thread::JoinHandle<String>) {
+    use std::io::{BufRead, BufReader, Read};
+    use std::process::Stdio;
+
+    // Wait for this child's startup event before sending any requests. Retry
+    // if another process took the chosen port before the binary could bind.
+    (0..5)
+        .find_map(|_| {
+            let port = std::net::TcpListener::bind("127.0.0.1:0")
+                .unwrap()
+                .local_addr()
+                .unwrap()
+                .port();
+            let mut child = Backend(
+                binary()
+                    .env("APP_ENV", "local")
+                    .env("DATABASE_URL", url)
+                    .env("PORT", port.to_string())
+                    .env("TOKIO_WORKER_THREADS", "1")
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped())
+                    .spawn()
+                    .unwrap(),
+            );
+            let stdout = child.0.stdout.take().unwrap();
+            let (send, ready) = std::sync::mpsc::channel();
+            let reader = std::thread::spawn(move || {
+                let mut lines = BufReader::new(stdout);
+                let mut text = String::new();
+                lines.read_line(&mut text).unwrap();
+                send.send(!text.is_empty()).unwrap();
+                lines.read_to_string(&mut text).unwrap();
+                text
+            });
+            if ready.recv_timeout(Duration::from_secs(5)).unwrap() {
+                return Some((child, port, reader));
+            }
+            let error = std::io::read_to_string(child.0.stderr.take().unwrap()).unwrap();
+            assert!(
+                error.trim() == "Cannot listen on PORT",
+                "backend startup failed"
+            );
+            None
+        })
+        .expect("no available loopback port")
+}
+
+#[tokio::test]
+async fn binary_logs_each_migrated_health_request() {
+    use serde_json::{Value, json};
+
+    let db = CopyDb::new();
+    let url = db.url("DATABASE_URL");
+    let marker = uuid::Uuid::now_v7().simple().to_string();
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+
+    let (mut child, port, reader) = start_backend(&url);
+    let mut expected = vec![json!({"event":"started","level":"info","port":port})];
+    let mut ids = std::collections::HashSet::new();
+    for (path, status, count) in [
+        ("/health", 200, 4),
+        ("/healthz", 404, 2),
+        ("/health", 503, 3),
+    ] {
+        if status == 503 {
+            db.fixture("DELETE FROM schema_migrations WHERE version=(SELECT max(version) FROM schema_migrations)").await;
+        }
+        for _ in 0..count {
+            let response = client
+                .get(format!("http://127.0.0.1:{port}{path}?{marker}"))
+                .header("X-Request-Id", &marker)
+                .send()
+                .await
+                .map_err(|_| ())
+                .expect("binary request failed");
+            assert_eq!(response.status(), status);
+            let id = response.headers()["x-request-id"]
+                .to_str()
+                .unwrap()
+                .to_owned();
+            assert!(ids.insert(uuid::Uuid::parse_str(&id).unwrap()));
+            let body = response.json::<Value>().await.unwrap();
+            if status == 503 {
+                assert!(body["error"]["request_id"] == id);
+                expected.push(json!({
+                    "level": "warn", "event": "health_failed",
+                    "request_id": id, "reason": "migration_missing"
+                }));
+            }
+            let route = if status == 404 {
+                "unmatched"
+            } else {
+                "/health"
+            };
+            expected.push(json!({
+                "level": "info", "event": "request", "request_id": id,
+                "method": "GET", "route": route, "status": status
+            }));
+        }
+    }
+
+    // Middleware logs before returning each response. Drain to EOF to catch duplicates.
+    let stderr = child.0.stderr.take().unwrap();
+    drop(child);
+    assert!(std::io::read_to_string(stderr).unwrap().is_empty());
+    let text = reader.join().unwrap();
+    let parsed = reqwest::Url::parse(&url).unwrap();
+    for forbidden in [
+        marker.as_str(),
+        parsed.password().unwrap(),
+        "postgres://",
+        "postgresql://",
+        "schema_migrations",
+        "sqlx::",
+        "SELECT ",
+    ] {
+        assert!(!text.contains(forbidden), "unexpected data in backend logs");
+    }
+    let mut actual = Vec::new();
+    for line in text.lines() {
+        let mut event: Value = serde_json::from_str(line).unwrap();
+        let fields = event.as_object_mut().unwrap();
+        let time = fields.remove("time").unwrap();
+        assert!(time.as_str().unwrap().ends_with('Z'));
+        if fields["event"] == "request" {
+            assert!(fields.remove("duration_ms").unwrap().is_u64());
+        }
+        actual.push(event);
+    }
+    // Report counts only, never raw subprocess output.
+    for status in [200, 404, 503] {
+        let requests = actual.iter().filter(|e| e["status"] == status).count();
+        println!("HTTP {status} request events: {requests}");
+    }
+    let failures = actual
+        .iter()
+        .filter(|e| e["event"] == "health_failed")
+        .count();
+    println!("health_failed events: {failures}");
+    assert_eq!(actual.len(), expected.len());
+    assert!(
+        actual == expected,
+        "incorrect or miscorrelated backend log events"
+    );
+}
