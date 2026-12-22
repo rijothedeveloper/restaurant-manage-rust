@@ -10,3 +10,6 @@
 
 !.env.example
 /backend/target/
+
+# IDE settings
+.idea/
