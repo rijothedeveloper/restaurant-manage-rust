@@ -1,6 +1,6 @@
 # M1-02: Restaurant isolation
 
-Status: Approved by the owner on 2026-12-21. Authorized for implementation by Codex, within this scope.
+Status: Completed. Accepted by the owner on 2026-12-22. It was approved by the owner on 2026-12-21 and implemented by Codex within this scope. "Completion", at the end, records the outcome.
 
 | | |
 |---|---|
@@ -104,6 +104,7 @@ Make it impossible for one restaurant's data to be read or changed in another re
 - `dev/local.sh` and `Makefile`: the `seed` and `prepare` commands, and the snapshot comparison in `make check`. `make migrate` and `make check` share one function in `dev/local.sh` that applies migrations. Nothing that writes the snapshot or the query metadata is added to it on `make check`'s path.
 - `backend/tests/foundation.rs` and `backend/tests/support/`: the health tests are adapted, as "The existing health tests" below requires.
 - `backend/Cargo.toml`: `chrono`, if a field of these tables needs it. It is the dependency the plan assigns to this task.
+- `backend/src/http.rs`: how the logger's filter is applied, and nothing else. Added to this list by the owner on 2026-12-22, when the task was closed. "Completion" explains why.
 
 ## Out of scope
 
@@ -284,3 +285,63 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 - **The alternating test fails** when the function that reads the restaurant is declared immutable in the test's database.
 - **`make check` fails, and leaves the files as they were,** in each of three cases: a query metadata file is removed; a checked query is changed without running `make prepare`; and `db/schema.sql` is changed by hand. After each, `git status` shows that `make check` wrote nothing.
 - The report gives what each of the eight feasibility checks found.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-22.** This section records the outcome. When the task was closed, nothing above it was changed except the status line and the one line added to the list of M1-01's files.
+
+- **Implementation commit:** `e0a02b35349ce0f50f94142c30b5950ba49cd591`, "feat(backend): add restaurant isolation with row-level security (M1-02)", on the branch `task/M1-02-restaurant-isolation`. Twenty-five files.
+- **Correction commit:** `2db97d8a65aa25a0dab56f615a6a9cdf917e612a`, "fix(backend): keep request and health logs once queries run (M1-02)". Two files. "The logging fault", below, explains it.
+- **Independent review:** Claude Code's static reviews and rechecks, made on 2026-12-22 with the `architecture-reviewer`. One required finding was corrected: no test pinned what the two lookup functions return. Three optional findings were corrected at the owner's choice: the snapshot comparison included two version lines, several constraints had no test, and a failed copy of a test database ended the whole test program. The committed files are byte for byte the ones reviewed. The review report is not kept in the repository.
+- **Runtime verification by Codex, 2026-12-22:** `make db-up`, `make migrate`, `make prepare`, `make seed` and `make check` passed, with 34 tests and none failed or ignored: 9 in the library, 12 in the foundation tests and 13 in the isolation tests. A second `make migrate`, `make prepare` and `make seed` left every file as it was, and the second seed said so.
+- **Clean checkout, 2026-12-22:** the same commands passed in a fresh clone of the correction commit, with its own database, volume and ports and a build from nothing. With the built program running there, twelve requests each produced one `request` line with the response's own request identifier. Three failures with a migration record removed and one with the database stopped each logged `health_failed` once, with the right reason. The program answered 200 again after each, without a restart. No connection text, statement text or password appeared in the log.
+- **No checkpoint** is assigned to this task.
+
+### What the eight feasibility checks found
+
+| # | Found |
+|---|---|
+| 1 | Inside a lookup function the resolver's policies apply. Called by the application's role with restaurant A set, the lookup by public code returned restaurant B's location, while a direct read still showed only A's rows |
+| 2 | The ownership mechanism works as PostgreSQL documents it, on an empty database and on one that M1-01 made. The resolver is left owning both functions and unable to create in the schema |
+| 3 | After a dropped transaction and after a cancelled request the pool kept the same connection, and it came back with no restaurant set. A replaced connection would also have been acceptable and was not seen |
+| 4 | The query check and `make prepare` work as the application's role. No other role is needed |
+| 5 | dbmate creates its own table before the first migration, so the first migration can grant on it |
+| 6 | `db/schema.sql` is identical between runs, between the working database and the template, and on a separate empty cluster, with the installed `pg_dump` |
+| 7 | With an invalid restaurant value, a read, an insert, an update and a delete on a table that holds rows are each an error with PostgreSQL's code `22P02`. A statement that examines no row is outside this guarantee, as the criterion allows |
+| 8 | With PostgreSQL stopped, the application and the seed tool still build from the committed query metadata |
+
+### The definition-of-done demonstrations
+
+Each was shown once in a disposable copy and was not committed.
+
+- **The catalogue test failed** for a table with no policy, for a policy that admits every row, for truncation granted to the application's role, and for a table owned by the application's role.
+- **The write test failed** when a policy's writing condition was replaced by one that admits every row. Leaving the writing condition out would not have shown this, because PostgreSQL then uses the reading condition.
+- **The alternating test failed** when the function that reads the restaurant was declared immutable: restaurant A's row was returned on restaurant B's turn.
+- **`make check` failed, and wrote nothing,** when a query metadata file was removed, when a stored metadata file was made stale, when a checked query was changed without `make prepare`, and when a column was changed by hand in `db/schema.sql`.
+- **The test of the built program's log failed** when the logger of the first commit was put back: it found 6 log lines where 13 were expected.
+
+### The logging fault
+
+The first commit was accepted on 2026-12-22 on a review that was wrong on one point, and the closure's clean-checkout verification then found the fault.
+
+- **What happened.** From this task on, a build knows real migrations, so every health check runs a query. After each query the database library asks the logger whether a statement event is enabled, and emits none. With M1-01's filter, attached to the one output layer, that question left state behind and the next application log line on the same thread was dropped. A 200 on `/health` logged no `request` line, and a `migration_missing` failure logged no reason.
+- **Why the tests passed.** They read the log through a logger installed for one test thread, where the fault does not occur. Only the logger that the built program installs showed it.
+- **The correction.** The filter is applied globally, in `backend/src/http.rs`. A new test, `binary_logs_each_migrated_health_request`, starts the built program against a migrated copy and compares its standard output line by line.
+- **Scope.** `backend/src/http.rs` was not among the M1-01 files this task could change. The owner approved the change on 2026-12-22, as the smallest correction of the fault.
+
+### Observations carried forward
+
+None of these changes this task's scope or its acceptance. The identifiers are those of the last review.
+
+| Item | Observation | What happens with it |
+|---|---|---|
+| O2 | While the application reads dbmate's table, any error that PostgreSQL itself reports is logged as `migration_missing`. If the server ends the session during that read, the reason is wrong and the 503 is right | Deferred by the owner on 2026-12-22, until before the first deployed environment |
+| O3 | The catalogue test looks at tables only. A view owned by the migration role would read past the policies, and the test would not notice. No view exists | Deferred by the owner on 2026-12-22, until the first task that introduces a view or a materialized view |
+| Logging tests | A test that reads the log through a per-test logger cannot show a fault in the logger the built program installs | Recommended, and not yet decided by the owner: a later criterion about what the running program logs is tested on the built program |
+| The test's own grant | The write test grants reading as well as inserting, updating and deleting, in its own copied database. It needs reading on `owner_account` | Accepted by the owner on 2026-12-22 |
+| The snapshot comparison | `make check` compares `db/schema.sql` with the template's schema, leaving out the two header lines that record the PostgreSQL server and client versions | The plan's section 5 says so |
+| `make prepare` | A build that starts while `make prepare` is rewriting the query metadata fails for lack of it. Seen once, in a disposable copy | `README.md` says not to run it beside another command |
+| No account is seeded | The seed holds three restaurants and four locations. The application's role has no access to either account table yet | The first task that reads or writes an account adds its seed data |
+| Cancellation | The cancelled-request test proves that the connection is clean before it is reused. It does not prove that PostgreSQL stops the statement at once | Nothing planned |
+| Verified locally only | Everything here ran on the founder's computer. The resolver role, the ownership mechanism and the policies are still to be repeated on Cloud SQL, which may limit what roles can do | When a cloud database exists |
+| A changed public code in a seed file | If a seed file's public code were changed, the database's rule would refuse it and the whole seed would stop | Nothing planned. A public code never changes |

@@ -4,7 +4,7 @@ A multi-tenant restaurant management and business automation platform for indepe
 
 ## Status
 
-**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan on 2026-12-21. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. **M1 implementation has started.** The first task, M1-01 (backend foundation and local development), is completed and was accepted by the owner on 2026-12-21: a Rust service in `backend/` that starts locally and reports its own health, with its local database setup in `dev/`. There is no business feature yet. The next task, M1-02 (restaurant isolation), was approved by the owner on 2026-12-21 and is not yet implemented. The other fifteen task specifications are drafts. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
+**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan on 2026-12-21. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. **M1 implementation has started.** The first task, M1-01 (backend foundation and local development), is completed and was accepted by the owner on 2026-12-21: a Rust service in `backend/` that starts locally and reports its own health, with its local database setup in `dev/`. The second task, M1-02 (restaurant isolation), is completed and was accepted by the owner on 2026-12-22: the first four tables, with row-level security that keeps one restaurant's data out of another's, and the tests that prove it. There is no business feature yet. The other fifteen task specifications are drafts. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
 
 ## Technology direction
 
@@ -24,10 +24,14 @@ From the repository root:
 
 ```sh
 make db-up      # start PostgreSQL 18 in Docker and create the local roles and database
-make migrate    # apply migrations; there are none yet, and it says so
-make check      # formatting, Clippy, the query check and every test
+make migrate    # apply migrations and rewrite db/schema.sql
+make prepare    # rewrite the stored query metadata in backend/.sqlx
+make seed       # load the three demonstration restaurants
+make check      # formatting, Clippy, the query check, every test and the schema comparison
 make run        # start the backend on 127.0.0.1:8080
 ```
+
+`make prepare` is needed only after a checked query or the schema changes, and `make seed` only once: a second run changes nothing and says so. `make check` verifies and never rewrites a file.
 
 In a second terminal, or in a browser:
 
@@ -41,9 +45,13 @@ A healthy backend answers 200 with `{"status":"ok"}`. Any other path, such as `/
 |---|---|
 | `make db-up` | Starts the local database. The first run also writes `.env` with generated local passwords |
 | `make db-down` | Stops the local database and keeps its data |
-| `make migrate` | Applies migrations to the local database |
-| `make check` | Runs every check. It is the gate a task must pass |
+| `make migrate` | Applies migrations to the local database, and regenerates the schema snapshot `db/schema.sql` |
+| `make prepare` | Regenerates the query metadata in `backend/.sqlx/` from the migrated local database. It is the only command that writes it. Commit the result with the change that needed it |
+| `make seed` | Loads three demonstration restaurants and their four locations, as the migration role. It can be repeated |
+| `make check` | Runs every check, on a freshly migrated template database. It is the gate a task must pass. It never writes the snapshot or the metadata, and fails when either is out of date |
 | `make run` | Runs the backend |
+
+**Run one `make` command at a time in a folder.** A build that starts while `make prepare` is rewriting the query metadata fails for lack of it.
 
 **Keep `.env` with its database.** `.env` is private, is never committed, and holds the passwords of the local database that `make db-up` created. If `.env` is deleted while that database's Docker volume still exists, a new `.env` gets new passwords that the old database does not accept, and `make db-up` stops with "Role setup failed".
 
@@ -68,9 +76,10 @@ A healthy backend answers 200 with `{"status":"ok"}`. Any other path, such as `/
 | `docs/security/` | Security and operations: [security-and-operations.md](docs/security/security-and-operations.md) |
 | `docs/planning/` | The M1 implementation plan: [m1-implementation-plan.md](docs/planning/m1-implementation-plan.md) |
 | `backend/` | The Rust backend: one package, with its tests |
-| `dev/` | Local development: the database container, the roles and the script behind the `make` commands |
-| `Makefile` | The local commands: `db-up`, `db-down`, `migrate`, `run`, `check` |
-| `tasks/` | Task specifications for Codex, one file each. M1-01 is completed and M1-02 is approved. The rest are drafts awaiting approval |
+| `db/` | The dbmate migrations, and the generated schema snapshot |
+| `dev/` | Local development: the database container, the roles, the seed data and the script behind the `make` commands |
+| `Makefile` | The local commands: `db-up`, `db-down`, `migrate`, `prepare`, `seed`, `run`, `check` |
+| `tasks/` | Task specifications for Codex, one file each. M1-01 and M1-02 are completed. The rest are drafts awaiting approval |
 | `reviews/` | Requirements review records |
 | `.claude/agents/` | Claude Code subagents |
 | `.claude/skills/` | Claude Code skills |

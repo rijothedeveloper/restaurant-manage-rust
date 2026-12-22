@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Approved,** on 2026-12-21. **M1-03 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01 only, and P-9 is deferred. The owner revised P-14 on 2026-12-21. Only M1-01 has been built and run.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-03 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01 only, and P-9 is deferred. The owner revised P-14 on 2026-12-21. M1-01 and M1-02 have been built and run.
 
 ## How to read this document
 
@@ -232,7 +232,7 @@ Rules, from the architecture: a business module contains no HTTP and no provider
 2. Formatting, then linting with warnings as errors.
 3. The query check, against the template. **Before the first checked query exists,** which is the state M1-01 leaves, it has nothing to compare and must succeed, with or without a warning from the tool, and there is no `backend/.sqlx/` directory. **From the first checked query,** in M1-02, the metadata is committed, and the step fails when any is missing or differs from the schema.
 4. The tests. Each integration test copies the template into its own database, applies the database-level privileges to the copy, and removes it afterwards.
-5. From M1-02, a comparison of the committed `db/schema.sql` with the template's schema. From M1-04, the frontend's linting, type check and tests.
+5. From M1-02, a comparison of the committed `db/schema.sql` with the template's schema. It leaves out the two lines of the snapshot's header that record the PostgreSQL server and client versions, so that a minor upgrade of either does not fail the gate, and compares every other line. From M1-04, the frontend's linting, type check and tests.
 
 Linting and the test build compile from the committed metadata, without asking a database, once metadata exists. That proves the committed files are enough for a build that has no database, which is how the release image will be built.
 
@@ -355,7 +355,7 @@ Seventeen tasks. The order gets a working web order as early as the dependencies
 | M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
 | M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Approved, on 2026-12-21. M1-03 to M1-17 are Draft.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-03 to M1-17 are Draft.
 
 **Critical path:** every task from 01 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
@@ -394,7 +394,7 @@ All 23 M1 tables, each with the task that introduces it.
 | `provider_event` | 15 | | |
 
 - M1 creates only the fields M1 uses. A field that the data design marks as arriving in M2 or M3 is added by a migration in that milestone.
-- `owner_account` and `admin_account` have no M1 request. They are created in M1-02 because the data design allocates them to M1 and the seed data needs an owner. The application's role is given no access to either until an approved task needs it, and the resolver's policy on `owner_account` waits for M2, with its lookup function. Both were decided by the owner on 2026-12-21.
+- `owner_account` and `admin_account` have no M1 request. They are created in M1-02 because the data design allocates them to M1. No account is seeded in M1-02: its seed holds the three restaurants and their locations, and the first task that reads or writes an account adds its seed data. The application's role is given no access to either until an approved task needs it, and the resolver's policy on `owner_account` waits for M2, with its lookup function. Both were decided by the owner on 2026-12-21.
 - The migration that creates `location_ordering_state` also creates its row for every existing location.
 - **Eighteen of the 23 exist when a web order can first be placed,** at checkpoint C: four from M1-02, six from M1-03, three from M1-06, one from M1-07 and four from M1-08. The other five arrive with the order screen, the simulated texts and calls.
 
@@ -462,9 +462,9 @@ Each deferred check, with the task that performs it or the reason it stays defer
 
 | Check | Where |
 |---|---|
-| Row-level security: a fresh connection, reuse after commit and rollback, two restaurants alternating, an invalid value, reads and writes across restaurants, references across restaurants and locations | M1-02 |
-| The resolver role: reading only, the listed columns only, its policies applying inside the functions | M1-02, locally. Repeated on Cloud SQL when a cloud database exists |
-| A table without a policy, or owned by the application's role, fails the build | M1-02, as a test that covers every later table |
+| Row-level security: a fresh connection, reuse after commit and rollback, two restaurants alternating, an invalid value, reads and writes across restaurants, references across restaurants and locations | M1-02. Done locally on 2026-12-22, except references between locations, which M1-03 tests on its own tables |
+| The resolver role: reading only, the listed columns only, its policies applying inside the functions | M1-02, locally. Done on 2026-12-22. Repeated on Cloud SQL when a cloud database exists |
+| A table without a policy, or owned by the application's role, fails the build | M1-02, as a test that covers every later table. Done on 2026-12-22 |
 | Job claiming: two workers, an expired claim, a lost claim, a claim under the wrong restaurant | M1-07 |
 | Acceptance: concurrent confirmations, a superseded quote, a change racing acceptance, the lock order, deadlines read after the locks | M1-08 |
 | The 120-second limit, with a simulated callback | M1-09 |
@@ -734,3 +734,17 @@ The owner then accepted the corrections and settled seven final points, also on 
 | 7 | The catalogue test requires exactly the standard policy on each protected table, and the resolver's policies only where they are listed. Any other policy fails it. The resolver may use the schema and may not create in it |
 
 **The owner approved M1-02 on 2026-12-21,** once these were applied. The corrections and clarifications were checked by Claude Code against the architecture, the data design, the M1-01 implementation and this plan, and have not been independently reviewed.
+
+### M1-02 closed on 2026-12-22
+
+The owner accepted M1-02 as completed on 2026-12-22. Its two commits, the verification behind them, what the eight feasibility checks found and the observations carried forward are recorded under "Completion" in [M1-02](../../tasks/M1-02-restaurant-isolation.md).
+
+What the closure changed in this plan, and what it fixes for later tasks:
+
+- **The snapshot comparison** in `make check` leaves out the two header lines that record the PostgreSQL versions. Section 5 says so.
+- **No account is seeded** in M1-02. Section 8 says so.
+- **A fault was found by the clean-checkout verification, after the first acceptance.** With migrations present, the built program dropped log lines that every test showed as written, because the tests read a logger installed for one test thread. It was corrected in a second commit, with a test that starts the built program. The owner approved the change to `backend/src/http.rs`, which the task had not listed.
+- **Recommended for later tasks, and not yet decided by the owner:** a criterion about what the running program logs is tested on the built program; and a task's verification includes the gate and the task's observable results from a clean checkout of its commit, before it is published.
+- **Deferred by the owner:** the mislabelled reason when PostgreSQL ends a session during the health read, until before the first deployed environment; and a guard against views in the catalogue test, until the first task that introduces a view or a materialized view.
+
+The estimate for M1-02 was not revised, and the hours actually spent were not measured.

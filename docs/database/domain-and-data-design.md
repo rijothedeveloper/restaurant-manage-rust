@@ -228,7 +228,7 @@ Different kinds of record are kept for different reasons. Exact periods, and the
   | A valid identifier | Only that restaurant's rows |
 
 - **A risk, stated plainly.** Using a custom setting for the tenant is the common way to do this with PostgreSQL, and it rests on behaviour the project's maintainers do not document. The tests below run on every change and on every PostgreSQL upgrade. If the behaviour ever changed, they would fail before deployment.
-- None of this has been run. It is verified at runtime in the first development step.
+- **Verified locally in M1-02, on 2026-12-22,** on PostgreSQL 18 with SQLx. A fresh connection reads nothing. A reused connection reads nothing after a commit, a rollback, a statement error, a dropped transaction and a cancelled request. An invalid value is an error on a read, an insert, an update and a delete. The tests run in `make check` on every change.
 
 ### The tenant context with SQLx
 
@@ -285,7 +285,7 @@ Rules for all five:
   - The restaurant policy on every table is written for the application's role.
   - Four tables carry a second policy, written for the resolver role and for reading only: `location`, `restaurant`, `owner_account` and `job`. Each is created, with its column grants, by the migration that adds the first function needing it: `location` and `restaurant` in M1-02, `job` in M1-07, and `owner_account` in M2 with the sign-in lookup (owner, 2026-12-21). **Verified:** a policy can be limited to named roles and to one kind of command, and policies that apply to a query are "combined together using the Boolean OR operator".
   - The resolver role is granted reading on the named columns only. **Verified:** PostgreSQL grants reading and updating column by column.
-  - Each function runs "with the privileges of the user that owns it" (**Verified**), which is the resolver role. So inside a function the resolver's read-only policy applies, and outside it the application's role sees only its own restaurant. That the policies of the owning role, not the caller, apply inside such a function is not stated outright in the documentation. It is **pending** a runtime test.
+  - Each function runs "with the privileges of the user that owns it" (**Verified**), which is the resolver role. So inside a function the resolver's read-only policy applies, and outside it the application's role sees only its own restaurant. That the policies of the owning role, not the caller, apply inside such a function is not stated outright in the documentation. It was **verified locally in M1-02,** on 2026-12-22: called by the application's role with restaurant A set, a lookup returned restaurant B's location, while a direct read still showed only A's rows.
 
   | Function | Table and columns read | Writes |
   |---|---|---|
@@ -295,7 +295,7 @@ Rules for all five:
   | Find due jobs | `job`: identifier, restaurant, kind, due time, status, claim expiry | None |
   | List active locations | `location` and `restaurant`: identifiers and status | None |
 
-- **How a function comes to be owned by the resolver** (owner, 2026-12-21, task M1-02). **Verified:** to change a function's owner, "you must be able to `SET ROLE` to the new owning role, and that role must have `CREATE` privilege on the function's schema". The migration role's membership of the resolver role gives the first. For the second, the migration that creates a function gives the resolver the right to create in the schema, changes the owner, and takes the right away again, inside its one transaction. Afterwards the resolver may use the schema, as every role may, and may not create in it. Whether this works as documented is **pending** a runtime test in M1-02.
+- **How a function comes to be owned by the resolver** (owner, 2026-12-21, task M1-02). **Verified:** to change a function's owner, "you must be able to `SET ROLE` to the new owning role, and that role must have `CREATE` privilege on the function's schema". The migration role's membership of the resolver role gives the first. For the second, the migration that creates a function gives the resolver the right to create in the schema, changes the owner, and takes the right away again, inside its one transaction. Afterwards the resolver may use the schema, as every role may, and may not create in it. **Verified locally in M1-02,** on 2026-12-22, on an empty database and on one that M1-01 had made.
 - **The resolver never writes.** The first version had its job function mark jobs as claimed, which needed permission to update across restaurants. That is removed. The function only finds candidates, and claiming is an ordinary update made by the application under one restaurant's policy.
 - **What this does and does not allow.** It allows the application to learn which restaurant a request belongs to, which jobs are due, and which locations exist. It does not allow any read of an order, a customer, a payment, a message or a menu across restaurants, and no write at all.
 - **Pending:** all of this is tried on Cloud SQL itself, not only locally, because a managed database may limit what roles can do.
@@ -311,7 +311,7 @@ Other points:
 
 ### Required isolation tests
 
-Automated, in the pipeline, as the application's real role, with populated data for two restaurants, one of which has two locations. **Pending implementation:** none of these tests exists or has been run.
+Automated, in the pipeline, as the application's real role, with populated data for two restaurants, one of which has two locations. **Implemented in M1-02,** on 2026-12-22, for every row that can exist before jobs and devices, and run by `make check`. Still to come: the device session and the credential with another location's code (M1-11); the background job and the two job claims (M1-07); the lookup by number called (M1-15); and the resolver's function, grants and policy on `owner_account` (M2). In M1-02 the functions are two and the resolver's policy is on two tables.
 
 | Test | Expected |
 |---|---|
@@ -341,7 +341,7 @@ Automated, in the pipeline, as the application's real role, with populated data 
 | A code path forgets to set the restaurant | It reads nothing and its writes fail. The fault is loud and harmless |
 | A new table is added without a policy | The pipeline fails before deployment |
 
-**Applicability.** M1. All of it is tried with SQLx and the pool in the first development step, before D-7 is relied on.
+**Applicability.** M1. All of it is tried with SQLx and the pool in the first development step, before D-7 is relied on. That step is M1-02, completed on 2026-12-22 on the founder's computer. The repeat on Cloud SQL is still to come.
 
 **Simplest alternative.** Leave the lookup tables outside row-level security and let the application read them directly. Rejected: they would be readable in full by any faulty query. Five small functions give the least access for little effort.
 
@@ -1259,10 +1259,10 @@ None of these has been performed. Each is a proposed test or an open question, a
 
 | Item | Kind | Settled in |
 |---|---|---|
-| Row-level security: no restaurant on a fresh connection; reuse after a commit and after a rollback; two restaurants alternating on one connection; a missing and an invalid restaurant; reads, inserts, updates and deletes across restaurants; references across restaurants and locations; background jobs | Runtime test | M1, first development step |
+| Row-level security: no restaurant on a fresh connection; reuse after a commit and after a rollback; two restaurants alternating on one connection; a missing and an invalid restaurant; reads, inserts, updates and deletes across restaurants; references across restaurants and locations; background jobs | Runtime test | Done locally in M1-02, on 2026-12-22, except references between locations (M1-03) and background jobs (M1-07) |
 | The two policies on `console_session`: an administrator's session unreadable in any restaurant's context; an owner's session unreadable in a platform transaction and in another restaurant's context; nothing readable with neither set, with an empty or wrong marker, or with a marker and a restaurant both set; a connection reused after a platform transaction; a row with both principals or with neither refused | Runtime test | M2, before sign-in is built |
-| The connection pool with SQLx: that a transaction-local setting never survives into the next use of a connection | Runtime test | M1, first development step |
-| The resolver role: read-only, the listed columns only, a policy on four tables only, and that its policies apply inside the five functions | Runtime test, on Cloud SQL itself | M1, first development step, repeated when the development database is provisioned |
+| The connection pool with SQLx: that a transaction-local setting never survives into the next use of a connection | Runtime test | Done locally in M1-02, on 2026-12-22 |
+| The resolver role: read-only, the listed columns only, a policy on four tables only, and that its policies apply inside the five functions | Runtime test, on Cloud SQL itself | Done locally in M1-02, on 2026-12-22, for the two functions and the two tables that exist. Repeated on Cloud SQL when the development database is provisioned |
 | Job claiming: two workers, an expired claim, and a worker that lost its claim | Runtime test | M1 |
 | Acceptance: concurrent confirmations, a superseded quote, a change racing acceptance, the lock order, and deadlines judged after the locks | Runtime test | M1 |
 | The 120-second confirmation limit and the telephone grace period | Runtime test | M1 for the limit, with the resulting staff callback simulated. M2 for the grace period and the real callback request |
