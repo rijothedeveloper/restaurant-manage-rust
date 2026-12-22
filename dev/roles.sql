@@ -10,3 +10,4 @@ SELECT 'CREATE ROLE ls_resolver NOLOGIN'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='ls_resolver') \gexec
 SELECT 'CREATE DATABASE logicshades_dev OWNER ls_migrate'
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname='logicshades_dev') \gexec
+GRANT ls_resolver TO ls_migrate WITH INHERIT FALSE, SET TRUE, ADMIN FALSE;

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT location_id AS \"location_id!\", restaurant_id AS \"restaurant_id!\" FROM public.active_locations()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "location_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "restaurant_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "6d456be5847fe8af277096c6979bacb482a01329e45f0529bb33bfa0ad9a37d8"
+}

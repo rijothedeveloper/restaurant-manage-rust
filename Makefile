@@ -1,4 +1,4 @@
-.PHONY: db-up db-down migrate run check
+.PHONY: db-up db-down migrate prepare seed run check
 
-db-up db-down migrate run check:
+db-up db-down migrate prepare seed run check:
 	@sh dev/local.sh $@

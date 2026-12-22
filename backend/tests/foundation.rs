@@ -6,10 +6,18 @@ use support::{CopyDb, Logs, Server};
 use tokio::net::TcpListener;
 
 #[tokio::test]
-async fn reachable_without_metadata_and_loopback_only() {
+async fn real_migrations_and_loopback_only() {
     let db = CopyDb::new();
     let server = Server::start(db.config(), logicshades::db::MIGRATIONS, Router::new()).await;
     assert_ne!(server.health(200).await, server.health(200).await);
+    db.fixture(
+        "DELETE FROM schema_migrations WHERE version=(SELECT max(version) FROM schema_migrations)",
+    )
+    .await;
+    server.health(503).await;
+    db.fixture("DROP TABLE schema_migrations").await;
+    let empty = Server::start(db.config(), &[], Router::new()).await;
+    empty.health(200).await;
 }
 
 #[tokio::test]
@@ -52,13 +60,21 @@ async fn absent_unreadable_missing_and_newer_migrations() {
     let logs = Logs::default();
     let _guard = logs.capture();
     let db = CopyDb::new();
-    let server = Server::start(db.config(), &["1", "2"], Router::new()).await;
+    let server = Server::start(db.config(), logicshades::db::MIGRATIONS, Router::new()).await;
+    db.fixture("ALTER TABLE schema_migrations RENAME TO saved_migrations")
+        .await;
     logs.assert_reason(server.health(503).await, "migration_missing");
-    db.fixture("CREATE TABLE schema_migrations(version varchar PRIMARY KEY); INSERT INTO schema_migrations VALUES ('1'),('2'),('3')").await;
+    db.fixture("ALTER TABLE saved_migrations RENAME TO schema_migrations; REVOKE SELECT ON schema_migrations FROM ls_app").await;
     logs.assert_reason(server.health(503).await, "migration_missing");
-    db.fixture("GRANT SELECT ON schema_migrations TO ls_app; DELETE FROM schema_migrations WHERE version='2'").await;
+    db.fixture(
+        "GRANT SELECT ON schema_migrations TO ls_app;
+        CREATE TABLE latest AS SELECT max(version) AS version FROM schema_migrations;
+        DELETE FROM schema_migrations WHERE version=(SELECT version FROM latest);
+        INSERT INTO schema_migrations VALUES ('99999999999999')",
+    )
+    .await;
     logs.assert_reason(server.health(503).await, "migration_missing");
-    db.fixture("INSERT INTO schema_migrations VALUES ('2')")
+    db.fixture("INSERT INTO schema_migrations SELECT version FROM latest")
         .await;
     server.health(200).await;
 }
@@ -291,17 +307,11 @@ async fn log_allowlist_and_marker_password() {
 async fn blocked_migration_read_and_pool_wait_share_one_limit() {
     use sqlx::{Connection, PgConnection};
     let db = CopyDb::new();
-    db.fixture(
-        "CREATE TABLE schema_migrations(version varchar PRIMARY KEY);
-        INSERT INTO schema_migrations VALUES ('1');
-        GRANT SELECT ON schema_migrations TO ls_app",
-    )
-    .await;
     let mut cfg = db.config();
     cfg.pool_max = 1;
     let limit = Duration::from_millis(1500);
     cfg.health_timeout = limit;
-    let server = Server::start(cfg, &["1"], Router::new()).await;
+    let server = Server::start(cfg, logicshades::db::MIGRATIONS, Router::new()).await;
     server.health(200).await;
     let mut owner = PgConnection::connect(&db.url("MIGRATION_DATABASE_URL"))
         .await

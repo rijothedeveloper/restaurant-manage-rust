@@ -57,10 +57,20 @@ db-up)
     ;;
 db-down) compose stop ;;
 migrate) migrate "" ;;
+prepare)
+    unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL
+    cd backend
+    exec cargo sqlx prepare -- --all-targets --locked
+    ;;
+seed)
+    unset SETUP_DATABASE_URL DATABASE_URL
+    cd backend
+    SQLX_OFFLINE=true exec cargo run --locked --example seed
+    ;;
 run)
     unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL
     cd backend
-    exec cargo run --locked
+    SQLX_OFFLINE=true exec cargo run --locked
     ;;
 check)
     admin -c 'SELECT 1' >/dev/null 2>&1 || offline
@@ -80,6 +90,20 @@ SQL
     SQLX_OFFLINE=true cargo clippy --locked --all-targets -- -D warnings
     cargo sqlx prepare --check -- --all-targets --locked
     SQLX_OFFLINE=true cargo test --locked
+    cd ..
+    snapshots=$(mktemp -d)
+    trap 'rm -f "$snapshots/dump" "$snapshots/expected" "$snapshots/actual"; rmdir "$snapshots"' EXIT
+    dbmate -e MIGRATION_DATABASE_URL -s "$snapshots/dump" dump
+    # Ignore only the server and client build strings in the dump header.
+    schema_body() {
+        sed '1,/^SET /{
+            /^-- Dumped from database version /d
+            /^-- Dumped by pg_dump version /d
+        }' "$1"
+    }
+    schema_body db/schema.sql > "$snapshots/expected"
+    schema_body "$snapshots/dump" > "$snapshots/actual"
+    cmp "$snapshots/expected" "$snapshots/actual"
     ;;
 copy|drop|disable|enable)
     db=$2
