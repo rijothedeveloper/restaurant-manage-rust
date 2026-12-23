@@ -1,82 +1,356 @@
 # M1-03: Menu, hours and the public menu
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. Rewritten on 2026-12-22: the owner split the HTTP groundwork out into M1-18, and both rounds of review corrections are applied. The owner approved the C1 and C2 contract on 2026-12-22, with three clarifications that are applied here. Four sentences were aligned on 2026-12-23 with the owner's decisions for M1-18 about methods and the limiter.
 
 | | |
 |---|---|
-| Depends on | M1-02 |
-| Owner's decisions | P-8 pending for this task. It is approved for M1-01 only. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
+| Runs | After M1-18 and before M1-04 |
+| Depends on | M1-18, completed and merged into `main`. Through it, M1-02 |
+| Branch | `task/M1-03-menu-hours-public-menu` |
+| Owner's decisions | The size mark, pricing, an item whose sizes are all archived, what C1 and C2 hold, the reasons and notices in C1, the limit on C1 and C2, the answers for each failure, and daylight saving. Decided on 2026-12-22 and listed below |
 | Checkpoint | None |
-| Estimate | Founder 8 hours. Codex about 3 hours of working time. Review about 1 hour, more for a correction round. The founder's hours already include approving the task and reading the review. Codex's and the review's time are not founder hours and are not added |
+| Estimate | Founder 16 hours. Codex about 6 hours of working time. Review about 2 hours, more for a correction round. Accepted by the owner on 2026-12-22 as a planning figure, not a limit. Codex's and the review's time are not founder hours and are not added |
 
 ## Objective
 
 Hold a real restaurant's menu, with sizes and modifiers, and its weekly hours, and serve them to anyone who has the restaurant's public address. This is the first thing a customer sees and the data every price is calculated from.
 
+These are the first business routes. They use the HTTP foundation that M1-18 built, and this task shows that they do.
+
 ## References
 
-- [data design](../docs/database/domain-and-data-design.md): section 4, and section 2 "Time" for the business day
-- [interface design](../docs/api/interface-design.md): section 1 conventions; section 2, C1 and C2
-- [M1 implementation plan](../docs/planning/m1-implementation-plan.md): section 2 for hours; section 9 for rules about the time of day
-- [security design](../docs/security/security-and-operations.md): section E, public ordering pages
-- [delivery plan](../docs/product/mvp-scope-and-delivery-plan.md): release matrix B1, B4, B5
+- [interface design](../docs/api/interface-design.md): section 2, "C1 and C2 in detail", which is the contract; section 1, "Errors"
+- [data design](../docs/database/domain-and-data-design.md): section 4, including "How the prices combine", "Hours, exactly" and "The business day, exactly"; section 2 "Keys and references", "Time" and "Naming"; section 3 "Location scope"
+- [M1 implementation plan](../docs/planning/m1-implementation-plan.md): section 2; section 9 "Test support" and "Time in tests"; section 11
+- [M1-18](M1-18-http-foundation-and-reliability.md): the error table, the failure event, the limiter, the shared reading of a path value
+- [M1-02](M1-02-restaurant-isolation.md), "Completion"
+- `AGENTS.md`: "Security and tenant isolation", "Financial correctness", "Database migrations", "Testing"
+
+## The owner's decisions of 2026-12-22
+
+| # | Decision |
+|---|---|
+| 1 | A size group is marked by `is_size` on `modifier_group`. The database keeps the mark on a group and on its link to an item the same, and allows an item one size group |
+| 2 | A size is shown as the full price the customer pays. The base price is never counted twice |
+| 3 | An item is left out of C2 when any required group has fewer options to show than its least, for a size group and for any other. An optional group with no option to show is left out and its item stays. The rest of the menu still loads. What M1-05 needs to check an order independently is kept |
+| 4 | What C1 and C2 hold, as the interface design lists. Dietary labels are the restaurant's own statements and never a guarantee about an allergy |
+| 5 | C1's reasons are `outside_hours` and `no_hours`. Its `notices` is an empty list in M1 |
+| 6 | C1 and C2 share one counter of the request limit |
+| 7 | 404 for an unknown, invalid or undecodable code and for a restaurant that is suspended or offboarded. 503 for confirmed temporary database unavailability. 500 for an unexpected failure |
+| 8 | Daylight saving is settled now. Whenever `next_opening_at` is present, it is later than `as_of` |
+| 9 | The C1 and C2 field names, naming conventions and structure are approved. Hours are written as minutes and evaluated as actual instants in the restaurant's time zone |
+| 10 | The pricing contract: a size's price is a full price, any other option's is an addition, an item's starting price is never added to a size's, and the server is the authority for every final price |
+| 11 | `outside_hours` and `no_hours` mean the same in C1 and on a refused confirmation in M1-08. This task builds only C1 |
 
 ## Scope
 
-- Migrations for `menu_category`, `menu_item`, `modifier_group`, `modifier_option`, `item_modifier_group` and `service_period`, each with its policy and constraints.
-- Module `menu`: reading a location's menu; whether the location can take an order at a given moment and why not; the business day for a given moment; an item's sold-out state at a given moment.
-- Rules about the time of day are functions that take the moment as a value. The location's time zone is applied by PostgreSQL. A request passes the database's current time.
-- C1 `GET /api/v1/o/{code}` and C2 `GET /api/v1/o/{code}/menu`, as the interface design defines them. The only payment option is pay at pickup.
-- A limit on requests for an address, counted in memory, at the plan's default. Past it the answer is 429.
-- Seed data for the three demonstration restaurants of the plan's section 9. The first two have a real menu with Indian dish names, other spoken names, sizes as a choose-exactly-one group, optional modifier groups, an item that needs staff and an item that is not taxable. The first is always open, the second has ordinary hours with a day closing after midnight, and the third has a menu and no hours.
+**Migrations.** Two files: the five menu tables, and `service_period`. Each enables row-level security, creates the standard policy and makes its grants in the same file as its tables, as M1-02 requires.
+
+**Module `menu`.** It owns the six tables and may call `db`.
+
+- **Reading a location's whole menu,** for the backend's own use, in the menu's order. It returns everything, flagged, and filters nothing:
+  - each category, with its archived mark;
+  - each item, with its base price, taxable and staff-needed marks, other spoken names, dietary labels, description, sold-out state and date, and archived mark;
+  - each of an item's groups, with its least and most, its size mark and its place in the item's order;
+  - each option, with its stored addition, its archived mark and, in a size group, the full price of the item at that size.
+- **Reading a location's hours,** as occurrences (below).
+- **Rules about time,** as functions over values. They read no clock and no database.
+
+**Hours, as occurrences.** The exact rules are in the data design, "Hours, exactly" and "The business day, exactly". In short:
+
+- A period is stored as a weekday and four counts of minutes on the location's wall clock.
+- An **occurrence** is one period on one local date. PostgreSQL turns its four local times into four instants, using the location's named time zone. One statement returns the occurrences for the local dates from the day before a moment to fourteen days after it.
+- The rules then compare instants only: whether the location is open, whether it can take an order, the next ordering start, the business day, and whether an item is sold out. They take the occurrences, the moment and the moment's local date.
+- No time-zone library is added. PostgreSQL does every conversion, in both directions.
+- A request passes the database's current time as the moment. A test passes the moment it wants. M1-08 will pass a pickup time.
+
+**The two requests,** in `http`'s ordering part: C1 `GET /api/v1/o/{code}` and C2 `GET /api/v1/o/{code}/menu`, as "C1 and C2 in detail" defines them. One function builds each answer from a location and a moment, so that a test can ask for the answer at a chosen moment. The route passes the database's current time.
+
+1. The route is behind the public pages' limiter from M1-18. C1 and C2 share its counter.
+2. The code is read with M1-18's shared reading of a path value. A code that cannot be decoded, or is not in the public code's form, is 404.
+3. The location is found with the lookup function. None, or one that is not active: 404.
+4. The restaurant's transaction is opened, with the location. A restaurant whose status is not `active`: 404.
+5. The answer is read and built. Display text for money is made by one function in `http`, which every later response uses.
+6. A database failure is returned to M1-18's handling: 503 when the database is temporarily unavailable, 500 otherwise.
+
+HEAD and every other method on either path is a 404 within the limit and a 429 past it, because M1-18's limiter counts every request to a limited path, whatever its method. A response to HEAD has no body. Both routes are registered with M1-18's shared way of registering a GET route, which refuses HEAD.
+
+**The seed.** Two more SQL files under `dev/`, for the menu and the hours, with fixed identifiers, run after the two that exist.
+
+- **Closed Cafe,** the third restaurant, has exactly the menu of the interface design's C2 example, with the rows that example leaves out: an archived size, an archived item, an item whose sizes are all archived, a category with only archived items, and an archived category. It has no hours.
+  | Row the example leaves out | Identifier ends | Values |
+  |---|---|---|
+  | Option Family, in Masala Dosa's size group | `8005-000000000303` | Addition 700, order 3, archived |
+  | Item Paper Dosa, in Dosa | `8003-000000000303` | Base price 799, order 3, archived, no group |
+  | Item Mini Dosa, in Dosa | `8003-000000000304` | Base price 499, order 4, not archived, with the size group below |
+  | Group Mini size, a size group | `8004-000000000305` | Options Single (`8005-000000000312`, addition 0) and Double (`8005-000000000313`, addition 200), both archived |
+  | Category Specials | `8002-000000000303` | Order 3, not archived, with one item: Chef's Thali (`8003-000000000307`, base price 1499, archived) |
+  | Category Seasonal | `8002-000000000304` | Order 4, archived, with one item: Pumpkin Halwa (`8003-000000000308`, base price 599, not archived) |
+  | Item Rava Dosa, in Dosa | `8003-000000000309` | Base price 949, order 5, not archived, with the group below |
+  | Group Batter, required and not a size | `8004-000000000307` | Least 1, most 1. Options Rava (`8005-000000000316`, addition 0) and Wheat (`8005-000000000317`, addition 0), both archived |
+  | Group Sweetener, optional, on Masala Chai | `8004-000000000308` | Least 0, most 1. One option, Jaggery (`8005-000000000318`, addition 25), archived |
+
+  Every identifier begins `01900000-0000-7000-`. In the example's rows: every item is taxable and needs no staff; Masala Dosa's other spoken name is "masala dosai"; Plain Dosa is sold out until restored.
+- **All Hours,** the first, is open and taking orders at every minute of the week: seven periods from 0 to 1440. Its menu has about three categories and a dozen items with Indian dish names, including an item that needs staff, an item that is not taxable, and other spoken names.
+- **Its second location, the Annex, which is not active,** has a small menu of its own and one period that the first location does not have, so that separation by location is tested for the menu and for the hours.
+- **Night Owl,** the second, has the eight periods of the interface design's C1 example: none on Monday, dinner on Tuesday, lunch and dinner on Wednesday and Thursday, a period that closes after midnight on Friday and Saturday, and lunch on Sunday. Each stops taking orders before it closes. Its menu is like the first restaurant's.
+- The seed stays repeatable. A second `make seed` changes nothing and says so. Seeding again brings a changed row, a sold-out mark included, back to the file's value.
+
+## Files this task may change
+
+Nothing else that M1-01, M1-02 or M1-18 created is changed.
+
+| File | What may change |
+|---|---|
+| `db/migrations/` | Two new files. No existing migration is edited |
+| `db/schema.sql`, `backend/.sqlx/` | Regenerated by `make migrate` and `make prepare` |
+| `backend/src/menu.rs` or `backend/src/menu/` | New |
+| `backend/src/lib.rs` | Declaring `menu` |
+| `backend/src/http.rs` or `backend/src/http/` | The two routes, the two builders and the display text for money. Nothing that M1-18 built is changed, except that the two routes are added to its limited group |
+| The start-up function from M1-18 | Not changed. M1-18 creates the limiter where the router is built, so C1 and C2 join the limited group inside `http` |
+| `backend/src/restaurants.rs` | The location's fields that C1 returns |
+| `backend/Cargo.toml`, `backend/Cargo.lock` | `chrono`, which the plan's list allows. Nothing else |
+| `dev/` | Two new seed files. No existing file is changed |
+| `backend/examples/seed.rs` | The two new files, in order |
+| `backend/tests/support/seed.rs` | **`seeded()` is not changed.** One more helper loads the same two files and then the menu and the hours, with constants for the new fixed identifiers |
+| `backend/tests/isolation/catalogue.rs` | Three written lists only: the tables that must exist; the tables the application's role may read; and the list of composite keys, which becomes pairs of a table and a key's definition so that it can hold the keys below. No exemption is added, and the function list does not change |
+| New files under `backend/tests/` | Tests for this task |
+
+Not changed: `backend/tests/isolation.rs`, `backend/tests/isolation/writes.rs`, `backend/src/db.rs` and `backend/src/db/tests.rs`, `backend/src/config.rs`, `backend/src/main.rs`, the test program from M1-18, `Makefile`, `dev/local.sh`. The write test keeps using `seeded()`, so its successful delete of a restaurant's locations stays a valid control. `README.md` and `HANDOFF.md` are Claude Code's.
 
 ## Out of scope
 
+- Everything M1-18 built. This task uses it and does not build it again.
 - Changing a menu or hours through any request. In M1 they are seed data.
 - Dated hours exceptions and category schedules (M3). Channel modes, pauses and rush levels (M2).
-- Prices and totals for a cart. That is M1-05.
-- Changing sold-out state. That is M1-12. This task only reads it.
+- What a cart costs, quantities and tax (M1-05). Changing sold-out state (M1-12). This task only reads it.
+- A check in the database that a location's periods do not overlap. It arrives when hours can be edited. The rules give a defined answer when they overlap, and that answer is tested.
+- A check that a location's time zone names a real zone. It arrives with onboarding. The seed's are real.
+- Any page. The page is M1-04.
+- Any dependency other than `chrono`, any new infrastructure, any view and any database function.
 
 ## Database changes
 
-- `menu_category`: name, display order, archived.
-- `menu_item`: category, name, other spoken names, description, base price in cents (zero or more), taxable, needs staff, dietary attributes, sold-out state (available, sold out for a named business day, or until restored), archived.
-- `modifier_group`: name, least and most options, with least not above most. `modifier_option`: group, name, price added in cents (zero or more), display order, archived.
-- `item_modifier_group`: item, group, order. A group appears once for an item.
-- `service_period`: weekday, opening and closing time, ordering start and stop. A closing time may be after midnight.
-- All are location-owned, carry `restaurant_id` and `location_id`, and use composite foreign keys.
+Every table follows section 2 of the data design. Each has a version 7 UUID key generated by the database, `created_at` and `updated_at`, `restaurant_id` and `location_id`, and a foreign key on (`restaurant_id`, `location_id`) to `location`. Nothing cascades.
+
+| Table | Fields | Check rules |
+|---|---|---|
+| `menu_category` | `name`, `display_order`, `is_archived` | |
+| `menu_item` | `menu_category_id`, `name`, `other_spoken_names`, `description`, `display_order`, `base_price_cents`, `is_taxable`, `is_staff_needed`, `dietary_labels`, `sold_out_state`, `sold_out_business_date`, `is_archived` | The price is zero or more. The state is `available`, `business_day` or `until_restored`. The date is present exactly when the state is `business_day` |
+| `modifier_group` | `name`, `min_options`, `max_options`, `is_size` | `min_options` is zero or more. `max_options` is one or more and not below `min_options`. A size group has both at one |
+| `modifier_option` | `modifier_group_id`, `name`, `price_added_cents`, `display_order`, `is_archived` | The addition is zero or more |
+| `item_modifier_group` | `menu_item_id`, `modifier_group_id`, `is_size`, `display_order` | |
+| `service_period` | `weekday`, `opens_minute`, `closes_minute`, `ordering_starts_minute`, `ordering_stops_minute` | `weekday` is 1, Monday, to 7. `opens_minute` is 0 to 1439. `closes_minute` is above `opens_minute` and at most 1440 above it. `opens_minute` ≤ `ordering_starts_minute` < `ordering_stops_minute` ≤ `closes_minute` |
+
+- **Types.** Amounts in cents are `bigint`, as `location`'s is. `weekday`, counts, orders and minutes are `integer`. `other_spoken_names` and `dietary_labels` are `text[]`, not null and possibly empty, never JSON. `description` is text, not null and possibly empty.
+
+**Keys and references, table by table.**
+
+| Table | Unique keys | Foreign keys, besides the one to `location` |
+|---|---|---|
+| `menu_category` | (`restaurant_id`, `location_id`, `id`) | |
+| `menu_item` | (`restaurant_id`, `location_id`, `id`) | (`restaurant_id`, `location_id`, `menu_category_id`) to `menu_category` |
+| `modifier_group` | (`restaurant_id`, `location_id`, `id`), and (`restaurant_id`, `location_id`, `id`, `is_size`) | |
+| `modifier_option` | None | (`restaurant_id`, `location_id`, `modifier_group_id`) to `modifier_group` |
+| `item_modifier_group` | (`restaurant_id`, `location_id`, `menu_item_id`, `modifier_group_id`) | (`restaurant_id`, `location_id`, `menu_item_id`) to `menu_item`. (`restaurant_id`, `location_id`, `modifier_group_id`, `is_size`) to `modifier_group`'s four-column key |
+| `service_period` | (`restaurant_id`, `location_id`, `weekday`, `opens_minute`) | |
+
+- **One size group for an item.** A partial unique index on `item_modifier_group` (`restaurant_id`, `location_id`, `menu_item_id`), for the rows where `is_size` is true.
+- **The mark cannot disagree.** The link's `is_size` is part of its reference to the group, so a link cannot carry a mark its group does not have, and a group's mark cannot be changed while an item uses it.
+
+**Ownership, privileges and policies.**
+
+| | |
+|---|---|
+| Owner of all six tables | The migration role |
+| The application's role | Reading on each of the six tables. Nothing else: no insert, update, delete, truncation, references or triggers. M1-12 later adds the one update it needs |
+| The resolver role | Nothing on these tables |
+| Functions | None is added |
+| Row-level security | Enabled on all six, with the standard policy for the application's role and no other policy. None is on a list of exemptions |
+| Location | The database enforces the restaurant and not the location (D-8). The request opens the restaurant's transaction with the location, and **every query that reads one of these tables directly names both `restaurant_id` and `location_id`** |
+| Changing rows | The application cannot change any of them in M1-03. They are written by the seed, as the migration role |
 
 ## Interface
 
-- C1: the location's name, address, hours, an empty `notices` list, the one payment option, and whether it can take an order now. When it cannot, the reason is `outside_hours`, with the next opening time, or `no_hours`.
-- C2: categories in order, items with description and price as cents and as display text, each item's modifier groups with least, most and options. A size is shown as a full price. An archived item or option is absent. A sold-out item is present and marked.
-- An unknown code, or a location that is not active: 404 in the error shape, the same in both cases.
+C1 and C2, as "C1 and C2 in detail" in the interface design. That section is the one place the contract is written: field names, types, what may be `null`, empty lists, the order of every list, identifiers, money, instants, the time zone, the error answers and the examples. The owner approved it on 2026-12-22.
+
+## What later tasks rely on
+
+| Task | What it uses from here |
+|---|---|
+| M1-04 | C1 and C2, exactly as the contract. Every price it shows is display text from the backend |
+| M1-05 | The whole-menu read: base price, each option's stored addition, the least and most of each group, the size mark, taxable and staff-needed marks, sold-out and archived marks, and the menu's order within a category, for its alternatives. It includes every item, group and option that C2 leaves out, so that an order is checked without trusting what the page showed |
+| M1-06 | The whole-menu read, to refuse an unknown item, an unknown option and an option that does not belong to its item |
+| M1-08 | Whether a location can take an order at a moment and is open at a pickup time, the business day of a moment, and which of `outside_hours` and `no_hours` applies, so that a refused confirmation gives the reason C1 gives |
+| M1-11 | C2, read by the order screen with the location's public code |
+| M1-12 | The sold-out state and date, and the business day. It adds the update grant |
+| M1-15, M1-16 | Other spoken names, and each size's full price, for the telephone |
 
 ## Acceptance criteria
 
-- C1 and C2 return the seeded restaurant exactly, and one restaurant's code never returns anything of another's.
-- For a period that closes after midnight, a moment after midnight and before closing is open, and belongs to the previous business day.
-- An item sold out for a named business day is marked sold out during that day and available after it ends.
-- Every constraint above is enforced by the database: a negative price, a group with least above most, and a repeated group on an item are each refused.
-- A menu item that refers to a category of another location, and an item linked to a modifier group of another location, are refused by the keys.
-- The request limit answers 429 past its setting, and does not affect another address.
-- The catalogue test of M1-02 passes with the six new tables.
+Every refusal is stated with its code and is shown beside a value or request that is accepted. Only a relationship the database is meant to refuse is tested as a refusal. A test that only shows failures does not count.
+
+**The tables**
+
+- **Check rules, refused with `23514`** beside an accepted value: a negative price; a negative addition; a sold-out state outside the three; a `business_day` state with no date, and a date with each other state; a negative `min_options`; a `max_options` of zero; `min_options` above `max_options`; a size group that is not one and one; a weekday of 0 and of 8; an `opens_minute` of 1440; a `closes_minute` equal to `opens_minute` and one 1441 above it; an ordering start before opening; an ordering stop after closing; an ordering start equal to its stop.
+- **Unique keys, refused with `23505`** beside an accepted row: a group repeated on an item; a second size group on an item; a second period with the same weekday and opening.
+- **The size mark, refused with `23503`,** both ways: a link marked as a size to a group that is not one, and a link not marked as a size to a group that is one. Changing the mark of a group that an item uses is refused with `23503`. A link with its group's own mark is accepted.
+- **References between the tables, refused with `23503`** against the first restaurant's other location and against another restaurant, and accepted for their own parent: an item to a category; an option to a group; a link to an item; a link to a group.
+- **Each table's reference to its location, refused with `23503`** when the row names another restaurant's location, and accepted for a location of its own restaurant.
+- **The application's role** reads each of the six tables, and can insert into, update and delete from none of them, each refused with `42501`. With restaurant A set, an unfiltered read of each returns A's rows only. With another restaurant set it returns none of A's. With none set it returns nothing.
+- **The catalogue test** passes with its three lists extended, and its generic checks of ownership, row-level security and the one standard policy cover the six tables unchanged.
+
+**Time, with every input a value**
+
+These need no database and no clock. Occurrences and moments are written out in the test.
+
+- **Boundaries.** At an occurrence's opening instant the location is open, and one second before it is not. At its closing instant it is closed, and one second before it is open. The same for ordering.
+- **Open and not taking orders.** After ordering stops and before closing.
+- **Several periods in a day.** Between lunch and dinner the location is closed, the next ordering start is dinner's, and the business day is still that day.
+- **Midnight.** A location open from 0 to 1440 every day is open one second before and at midnight. A location with no period changes business day at local midnight.
+- **Overnight.** Inside an occurrence that began the day before, the location is open and the business day is the day it began. At its closing instant the business day becomes the new day.
+- **The business day after the last period.** After the last occurrence of a day has closed and before midnight, it is the next day.
+- **Overlapping periods.** Where two occurrences overlap, the location is open if either is, and the business day inside both is the earlier one's date.
+- **No hours.** Not open, cannot take an order, no next ordering start.
+- **The same weekday next week.** With one period a week, a moment after that period's ordering start has the following week's as its next.
+- **Later than now.** In every case where there is a next ordering start, it is later than the moment.
+- **Sold out.** An item sold out for a named business day is sold out at lunch and at dinner of that day and in the hours after midnight that belong to it, and is available once the next business day begins. One sold out until restored stays so. A date in the past, and one not yet reached, leaves it available.
+
+**Time, with PostgreSQL making the occurrences**
+
+In `America/Los_Angeles`, where clocks go forward on 2027-03-14 and back on 2027-11-07. Each period is given to the test's own location, and each expected instant is exact.
+
+| Period | Moment | Expected |
+|---|---|---|
+| Every day, 09:00 to 17:00 | 2027-03-13T17:00:00Z, and 2027-03-14T16:00:00Z | Ordering has just started at both, which are 09:00 before and after the change |
+| The same | 2027-03-14T15:59:00Z | Cannot order. Next start 2027-03-14T16:00:00Z |
+| The same | 2027-11-07T01:00:00Z | Cannot order. Next start 2027-11-07T17:00:00Z |
+| Sunday, 02:30 to 04:00, which begins in the skipped hour | 2027-03-14T10:15:00Z | Closed. Next start 2027-03-14T10:30:00Z |
+| The same | 2027-03-14T10:30:00Z | Open |
+| Sunday, 01:30 to 03:00, which begins in the repeated hour | 2027-11-07T08:45:00Z, the first 01:45 | Closed. Next start 2027-11-07T09:30:00Z |
+| The same | 2027-11-07T09:15:00Z, the second 01:15 | Closed. Next start 2027-11-07T09:30:00Z |
+| The same | 2027-11-07T09:45:00Z, the second 01:45 | Open |
+| Saturday, 22:00 to 02:00 | 2027-11-07T09:30:00Z | Open. The business day is 2027-11-06 |
+| The same | 2027-11-07T10:00:00Z | Closed. The business day is 2027-11-07 |
+| The same | 2027-03-14T09:59:00Z, then 2027-03-14T10:00:00Z | Open, then closed |
+| Monday only, 09:00 to 17:00 | 2027-03-16T01:00:00Z, a Monday evening | Next start 2027-03-22T16:00:00Z |
+
+**C1 and C2, at chosen moments**
+
+The builders are given a seeded location and a moment.
+
+- **Each example in the interface design is produced exactly,** every field and every list in its order, from the seed and the example's `as_of`: C1 for `all-hours`; C1 for `night-owl` on the Wednesday afternoon and on the Monday noon; C1 for `closed-cafe`; and C2 for `closed-cafe`, whole.
+- **Prices.** For each sized item in the seed, each size shows its base price plus its addition, and the item shows its cheapest size with `has_sizes` true. An item without sizes shows its base price. An option outside a size group shows its addition with a plus sign.
+- **No double counting.** From the whole-menu read, the base price plus the stored additions of the chosen options is 1524 for one Masala Dosa, Large, Paneer, Hot, with Extra sambar and Ghee; 899 for a Regular, Potato, Mild; 1049 for a Regular, Paneer, Mild, which has a required option that costs more; 549 for a Large Mango Lassi; and 749 for a Plain Dosa. A size's shown price plus the additions of the other chosen options gives the same totals: 1199 + 150 + 100 + 75 is 1524. Adding the item's starting price to a size's shown price, 899 + 1199, gives none of them.
+- **Left out.** An archived category with its items; an archived item; an archived option; a category with no item to show. The rest of that menu is returned. The whole-menu read still returns every one of them, flagged.
+- **A required group that cannot be satisfied,** at the function that makes C2 from the whole-menu read, with menus as values, and in the seed:
+  - left out: an item whose size group has no option to show (Mini Dosa); an item whose other required group has none (Rava Dosa); an item whose group needs two and has one to show;
+  - kept: an item whose required group has exactly its least to show; an item whose optional group has none to show, which loses the group and stays (Masala Chai); an item with no group;
+  - the menu around a left-out item is returned whole, and the whole-menu read still returns the item, its groups and its archived options.
+- **Sold out.** A sold-out item is present and marked.
+- **Separation by location.** C2 for the first restaurant's active location holds none of the Annex's categories, items, groups or options, and its C1 holds exactly seven periods and none of the Annex's. The whole-menu read and the hours read for the Annex hold only the Annex's. These fail when a direct query forgets `location_id`. Rows reached only through a join are held to their location by the composite keys, and those queries are checked by review.
+
+**C1 and C2 over HTTP**
+
+No test here depends on the hour or the day it runs at.
+
+- `all-hours` can take an order. `closed-cafe` answers `no_hours` with an empty `hours`, and its C2 equals the example except `as_of`.
+- A location given one period whose local date is three days after the database's current local date answers `outside_hours`, is not open, and gives that period's ordering start as `next_opening_at`.
+- A location open from 0 to 1440 every day, with a one-minute ordering window twelve hours from the current local time, is open and answers `outside_hours`.
+- In every answer, `as_of` is in the stated form, and a `next_opening_at` that is present is later than it.
+- **404, with one body for all,** each beside a 200 for an active restaurant: an unknown code; a code not in the public code's form; `%FF`; the location that is not active; a restaurant that is suspended; a restaurant that is offboarded. Within the limit, a wrong method and HEAD on both paths are 404 with no `Allow` header, and a response to HEAD has no body.
+
+**The HTTP foundation, on the real routes and the built program**
+
+- **The limit.** With the limit set low, requests to C1 and C2 share one counter, the request past it is 429 with `rate_limited`, and `/health` is still answered. A wrong method and HEAD on either path are counted, and are 429 past the limit.
+- **The route in the log.** Each request to C1 and C2 writes exactly one `request` line, with the route `/api/v1/o/{code}` or `/api/v1/o/{code}/menu`. The code's value is in no output, and no statement text is.
+- **Failures.** Each is produced separately and must give its own result, with one `request_failed` line and then one `request` line:
+
+| Mechanism | Request | Answer | `kind` | `detail` |
+|---|---|---|---|---|
+| The database port has nothing listening | C1 | 503 `unavailable` | `unavailable` | `pool_timeout` |
+| The test's database refuses sessions, after a successful request | C2 | 503 `unavailable` | `unavailable` | `55000` |
+| The database is enabled again | C2 | 200, with no restart | No failure line | |
+| Reading on `menu_item` is taken from the application's role, after a successful C2 on a pool of one connection | C2 | 500 `internal` | `database` | `42501` |
+
+**The seed, the migrations and the metadata**
+
+- A second `make seed` says that nothing changed, with all four files. A sold-out mark changed by hand is brought back by the next seed.
+- The migrations apply from an empty database. The schema snapshot and the query metadata are regenerated in the same change, and `make check` passes without writing either.
+
+**Everything earlier still holds**
+
+- Every test of M1-01, M1-02 and M1-18 is present and passes, with no assertion changed. The comparison of each changed earlier file with the last commit is in the report.
+- `Makefile` and `dev/local.sh` are unchanged.
 
 ## Failure and concurrency scenarios
 
-- A location with no service period: C1 says it cannot take an order, with a reason, and C2 still returns the menu.
-- A category with only archived items is absent from C2.
-- The same code requested for an inactive location: 404, never a partial answer.
+- A location with no period: `no_hours`, and its menu is still returned.
+- A location that is not active, and a restaurant that is not active: 404, never a partial answer.
+- An item with a required group that cannot be satisfied: left out, and the menu loads.
+- The database is temporarily unavailable: 503, one line, and the routes answer again when it returns.
+- A statement fails: 500, one line with the code, and nothing of the statement in the response or the log.
+- Many requests from one address: 429 past the limit, across both routes.
+- Two requests for one location at once: each opens its own transaction and reads the same answer.
+- The night clocks change: the answers follow the table above.
+
+**Codex stops, reports exactly what the tool or PostgreSQL did, and proposes nothing further until Claude Code and the owner have decided, if:**
+
+- a feasibility check below meets its stop condition; or
+- a rule needs a dependency other than `chrono`, a database function, or a change to a file that the table above does not list; or
+- something M1-18 built has to change for this task to pass, other than adding the two routes to its limited group; or
+- the contract in the interface design cannot be produced as written.
+
+## Feasibility checks
+
+Codex verifies each by running it before implementing, in disposable projects and isolated databases outside the repository, removes what it created, and reports what it found. None has been run. The number in brackets is the check's number in the earlier drafts of this task. The plan's section 13 maps every earlier check to its place.
+
+| # | What is verified | Why it matters | Expected | Evidence | Stop if |
+|---|---|---|---|---|---|
+| F1 (1) | An instant, a date, a list of text and the occurrences statement decode with the SQLx features in use and `chrono` | No further crate or feature is allowed | All decode | A small program's output | Any needs another crate or feature |
+| F2 (2) | PostgreSQL's instants for 02:30 on 2027-03-14 and 01:30 on 2027-11-07 in `America/Los_Angeles` | The daylight-saving criteria rest on them | 2027-03-14T10:30:00Z and 2027-11-07T09:30:00Z, as PostgreSQL's documentation states its rule | The two query results | Either differs. The criteria are then wrong and come back |
+| F3 (3) | Minutes of 1440 and 1500 added to a local date | An overnight period must land on the next day | Midnight and 01:00 of the next local date, on an ordinary day and on both change days | The query results | A value wraps, or lands on the same date |
+| F4 (8) | The seed across four files, with list columns | The seed must report truthfully | The first run's count is the sum over the files. The second run says nothing changed | Both runs' output | A second run reports a change |
+| F5 (9) | The standard policy on a new table, read back from the catalogue | The catalogue test compares its text | The same text as on `location` | The catalogue row | The text differs |
+| F6 (12) | The size mark's foreign key, the partial unique index and the seed | The size rule rests on them | A disagreeing link is refused with `23503`, a second size group with `23505`, and the seed runs twice | The statements and their codes | Either is accepted, or the seed fails on its second run |
+
+Verified by reading PostgreSQL 18's documentation on 2026-12-22, and to be confirmed by F2: a local time in a skipped hour is given the offset in force before the change, and a repeated local time is read as standard time, the later instant.
 
 ## Required tests
 
-- Unit: none beyond small helpers.
-- Integration: C1 and C2 content, using the always-open and the always-closed restaurant so that the result does not depend on the hour; the midnight cases and the business day, by passing the moment as a value; the sold-out day ending; each constraint; the cross-location references; inactive and unknown codes; the request limit; isolation between restaurants.
+- Unit, with no database: the rules about time; the display text for money, including zero, one cent and an amount above a thousand dollars; the filtering that makes C2 from the whole-menu read.
+- Integration, in each test's own copied database: the tables, the occurrences made by PostgreSQL, the builders at chosen moments, the seed, and the requests over HTTP.
+- **On the built program,** started against a migrated and seeded copy and read from its standard output: the limit, the route in the log, and each failure mechanism. A logger installed for one test thread does not prove what the built program logs, which M1-02 found.
+- Through `make check`: the migrations from empty, the snapshot comparison, the query metadata check and every test.
 
 ## Verification
 
-`make migrate && make seed && make check`, then `curl localhost:<port>/api/v1/o/<code>` and `/menu`.
+`make db-up && make migrate && make prepare && make seed && make check`, then `make seed` a second time. Then `make run`, and by hand for each seeded code, an unknown code and the location that is not active: `curl -i localhost:<port>/api/v1/o/<code>` and `/menu`, with the program's own log lines for those requests.
+
+**The report must hold all of this. A missing item means the verification is incomplete, not that it passed.**
+
+- The exact commands and their real output, with every secret replaced by `[redacted]`.
+- Every test by name with its result, and the totals.
+- What each of the six feasibility checks found, with its evidence.
+- For each failure mechanism: the response, and the two log lines.
+- The responses and the log lines seen by hand: one `request` line for each request, the route's pattern, and no code value.
+- The demonstrations of "Definition of done".
+- The comparison of every changed earlier file with the last commit.
+- What was left behind: no test database, no running program, and `git status` after `make check` showing that it wrote nothing.
 
 ## Definition of done
 
-The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full. In addition, each of these is shown once, described in the report, and not committed:
+
+- **The location tests fail** when the menu query, and when the hours query, is made to forget `location_id`.
+- **The catalogue test fails** when one of the six tables is given no policy, and when the application's role is granted updating on one.
+- **The size tests fail** when the link's reference to its group leaves out the mark, when a size's shown price is made the stored addition, and when the base price is added twice.
+- **The left-out tests fail** when an item with a required group that cannot be satisfied is shown, and when an item is hidden for an optional group with no option.
+- **A time test fails** for each of: a closing instant treated as open; an overnight occurrence ignored; the business day taken as the calendar day; a fixed offset used in place of the time zone; a search for the next start that stops before the same weekday of the next week.
+- **The built program's tests fail** when C1 and C2 are given separate counters, and when a statement's text is made to appear in the log.
+
+`make check` refusing an out-of-date snapshot or query metadata was demonstrated in M1-02 and is not repeated: this task changes neither `Makefile` nor `dev/local.sh`, and the report shows that.
+
+## How this task moves
+
+As the plan's section 11 sets out, and with the owner's existing review, verification and closing procedures. The owner approves this task by itself, after M1-18 is merged. Codex checks feasibility, implements on the branch above and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.

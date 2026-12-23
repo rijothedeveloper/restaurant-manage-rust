@@ -5,7 +5,7 @@ Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
 | | |
 |---|---|
 | Depends on | M1-08 |
-| Owner's decisions | P-4 approved as modified. P-8 pending for this task. It is approved for M1-01 only. P-10 approved. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
+| Owner's decisions | P-4 approved as modified. P-8 pending for this task. It is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use. P-10 approved. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
 | Checkpoint | None |
 | Estimate | Founder 10 hours. Codex about 3 hours of working time. Review about 1 hour, more for a correction round. The founder's hours already include approving the task and reading the review. Codex's and the review's time are not founder hours and are not added |
 

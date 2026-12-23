@@ -5,7 +5,7 @@ Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
 | | |
 |---|---|
 | Depends on | M1-02 |
-| Owner's decisions | P-1 approved. P-8 pending for this task. It is approved for M1-01 only. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
+| Owner's decisions | P-1 approved. P-8 pending for this task. It is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
 | Checkpoint | None |
 | Estimate | Founder 8 hours. Codex about 3 hours of working time. Review about 1 hour, more for a correction round. The founder's hours already include approving the task and reading the review. Codex's and the review's time are not founder hours and are not added |
 
@@ -34,6 +34,7 @@ Give the application a way to finish work that a request started and could not c
 - The settings, with the plan's defaults: `TICK_SECRET`, `JOB_WAKE_MS`, `JOB_SCHEDULER_WINDOW_SECONDS`, `JOB_CLAIM_SECONDS`, `JOB_MAX_ATTEMPTS`, `JOB_RETRY_SECONDS` and `JOB_STALLED_SECONDS`. A health failure for a stalled loop is logged with the reason `runner_stalled`.
 - The local secret is generated into the untracked settings file. It has no built-in value: with none configured, the path refuses every call. It is compared in constant time and never logged.
 - `/health` also fails when the loop has not woken for five minutes. The loop wakes whether or not it holds a recent scheduled call.
+- **A panic in a job.** This task owns what a panic outside a request does and logs, which M1-18 leaves to the first background work (recorded on 2026-12-23). M1-18's panic handler records a location only for a request and prints nothing, so without a rule here a job's panic would be silent. **Proposed, and to be settled when this task is prepared for approval:** a job whose function panics is a failed attempt like any other, the runner keeps running, and one log line records it under M1-18's rules for a panic, with the location only as a path inside the package and never the message.
 
 ## Out of scope
 

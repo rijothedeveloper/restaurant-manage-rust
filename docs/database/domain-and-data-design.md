@@ -377,11 +377,11 @@ erDiagram
 | Entity | What it holds | Important constraints | First needed |
 |---|---|---|---|
 | `menu_category` | Name, display order, archived | | M1 |
-| `menu_item` | Category, name, other names a customer may say, description, base price, taxable or not, needs staff or not, the restaurant's dietary attributes, sold-out state, archived | Price is zero or more | M1 |
-| `modifier_group` | Name, the least and the most options a customer may choose | Least is not above most | M1 |
+| `menu_item` | Category, name, other names a customer may say, description, display order, base price, taxable or not, needs staff or not, the restaurant's dietary labels, sold-out state and the business day it is for, archived | Price is zero or more. The business day is present exactly when the state is "sold out for a named business day" | M1 |
+| `modifier_group` | Name, the least and the most options a customer may choose, and whether the group is an item's sizes | Least is zero or more. Most is one or more and not below least. A size group has a least and a most of one | M1 |
 | `modifier_option` | Group, name, price added, display order, archived | Price added is zero or more | M1 |
-| `item_modifier_group` | Which groups apply to which item, and in what order | A group appears once for an item | M1 |
-| `service_period` | A weekday, opening and closing time, and the times ordering starts and stops within it | A closing time may fall after midnight | M1 |
+| `item_modifier_group` | Which groups apply to which item, in what order, and a copy of the group's size mark | A group appears once for an item. The copied mark is part of the link's reference to its group, so the two cannot disagree, and it lets a partial unique index allow an item one size group | M1 |
+| `service_period` | The weekday it begins on, and four counts of minutes after that day's local midnight: opening, closing, ordering start and ordering stop | Weekday is 1, Monday, to 7. Opening is from 0 to 1439. Closing is after opening and at most 24 hours after it, so it may pass midnight. Opening is not after ordering start, which is before ordering stop, which is not after closing. One period for a location, weekday and opening | M1 |
 | `hours_exception` | A date that is closed, or has special hours | Takes precedence over the weekly hours | M3 |
 | `category_schedule` | When a category is offered | | M3 |
 | `knowledge_entry` | A question and answer approved by the owner (B6) | Never a source of prices, hours or availability | M2 |
@@ -393,9 +393,59 @@ The tax rate and method, and the preparation time for each rush level, are field
 - **Sizes and portions are a modifier group.** **Approved** by the owner on 2026-12-20 (D-9): a size is a group from which exactly one option must be chosen, and each option adds to the base price. There is then one price calculation for every item, and no separate product variant system. Spice levels and paid add-ons are groups too.
   - **The experience stays natural.** The menu editor lets the owner type each size's full price and stores the difference. The customer, on the web and by telephone, is shown and told the full price of each size, never an addition.
   - **A known limit.** An add-on whose own price depends on the size chosen is not represented. No approved requirement asks for it. If a pilot menu needs it, it is raised then.
+- **A size group is marked** (owner, 2026-12-22, task M1-03). `modifier_group` carries a yes-or-no mark for "this group is an item's sizes". A rule read from the least and the most would not do: a spice level is also a group from which exactly one option must be chosen. A size group has a least and a most of one, and an item has at most one size group. Both are enforced by the database. The link between an item and a group carries a copy of the mark inside its reference to the group, so a link cannot be marked differently from its group, and a group's mark cannot be changed while an item uses it. The keys are listed in task M1-03.
+- **How the prices combine,** with nothing counted twice (owner, 2026-12-22). Every option, a size included, is stored as what it adds to the item's base price. Every amount is whole cents.
+  - **The price of one unit** is the base price, plus what each chosen option adds. That is the only calculation, and M1-05 owns it, with quantities and tax.
+    - A regular item with no group: its base price.
+    - An item with sizes: its base price plus the chosen size's addition.
+    - A required group that is not a size, and each option chosen from an optional group: its addition is added, once each.
+  - **What a customer is shown for a size** is the base price plus that size's addition, as one full price. The backend adds the two. The page shows the result and adds nothing to it.
+  - **What a customer is shown for any other option** is what it adds.
+  - **What an item with sizes shows as its own price** is the full price of its cheapest size that is not archived, marked as "from".
+  - **An item with a required group that cannot be satisfied is not shown to a customer** (owner, 2026-12-22). A group is required when its least is one or more. It cannot be satisfied when it has fewer options that are not archived than its least. This holds for a size group and for any other required group. The rest of the menu is shown. An optional group with no option left is simply not shown, and its item is. The backend still knows every such item, group and option, so that an order is checked independently of what the page showed.
+  - **The server is the authority for every final price.** A shown price is for reading. A size's shown price is a full price and replaces the item's starting price. Every other option's shown price is an addition.
+
+  | Masala Dosa, base price 899 | Stored addition | Shown |
+  |---|---|---|
+  | Size: Regular | 0 | `$8.99` |
+  | Size: Large | 300 | `$11.99` |
+  | Filling: Potato, from a required group | 0 | `+$0.00` |
+  | Filling: Paneer, a required option that costs more | 150 | `+$1.50` |
+  | Spice level: Hot, from a required group | 0 | `+$0.00` |
+  | Extras: Extra sambar, from an optional group | 100 | `+$1.00` |
+  | Extras: Ghee | 75 | `+$0.75` |
+  | The item itself | | `$8.99`, from |
+
+  | One unit | Calculation | Price |
+  |---|---|---|
+  | Masala Dosa, Large, Paneer, Hot, with Extra sambar and Ghee | 899 + 300 + 150 + 0 + 100 + 75 | 1524 |
+  | Masala Dosa, Regular, Potato, Mild | 899 + 0 + 0 + 0 | 899 |
+  | Masala Dosa, Regular, Paneer, Mild | 899 + 0 + 150 + 0 | 1049 |
+  | Mango Lassi, base price 399, Large at an addition of 150 | 399 + 150 | 549 |
+  | Plain Dosa, a regular item | 749 | 749 |
+
+  The first is never 1199 + 300 + 150 + 100 + 75, because the 1199 shown for Large already holds the base price and the size's addition.
 - **Groups are shared.** One "Spice level" group serves every item that uses it.
 - **Structured preferences come first.** Preparation preferences are modifier options wherever practical (B7, E4). Free text is the exception, and on the web it sends the order to human review (section 5).
 - **Sold out** is stored on the item as one of: available; sold out for a named business day; sold out until restored. "For the day" needs no job to reset it: when the business day changes, the stored day no longer matches.
+  - An item is sold out at a moment when its state is "until restored", or when its state is "for a named business day" and that day is the business day of the moment. A day already past, or not yet reached, leaves it available. So an item marked for today is sold out at lunch, at dinner and in the hours after midnight that belong to today, and comes back when the next business day begins.
+- **Hours, exactly** (task M1-03, with the owner's decision of 2026-12-22 on daylight saving).
+  - **Storage.** A service period is a weekday, 1 for Monday to 7 for Sunday, and four whole counts of minutes after local midnight of that weekday, on the location's wall clock: opening, closing, ordering start and ordering stop. A count of 1440 or more is on the next calendar day.
+  - **Business hours** are opening to closing. **Ordering hours** are ordering start to ordering stop, inside them. They are separate answers: a location can be open and not taking orders.
+  - **An occurrence** is one period on one local date whose weekday is the period's. Each of its four local times is the date at midnight plus the count of minutes, as wall-clock arithmetic, and PostgreSQL turns each into an instant with the location's named time zone. Every rule below compares instants.
+  - **A period runs from its start up to, and not including, its end.** The location is open at a moment when the moment is at or after an occurrence's opening instant and before its closing instant. It can take an order when the same holds for the ordering instants. An occurrence whose end is not after its start is never open.
+  - **A period that passes midnight** has a closing count above 1440, and its occurrence runs into the next calendar day. Sunday's runs into Monday.
+  - **A day may have several periods,** such as lunch and dinner, and may have none.
+  - **Periods of one location are not meant to overlap.** The database does not check it in M1, where hours are seed data. It is checked when hours can be edited. Where occurrences overlap, the location is open if any one says so.
+  - **The next ordering start** is the earliest ordering-start instant that is later than the moment, among the occurrences of the local dates from the day before the moment's to fourteen days after it. It is therefore always later than the moment. Fourteen days reach the same weekday of the following week, and the week after if that one is lost to a clock change. A location with no period has none.
+  - **Daylight saving.** Nothing is adjusted in storage. PostgreSQL's conversion decides, and its documented rule is: a local time in an hour that a spring change skips is given the offset in force before the change, so it falls after the gap; a local time that an autumn change repeats is read as standard time, the later of the two instants. So on the night the clocks go back, a period that starts at 1:30 am starts once, at the second 1:30, and a period open across the change is open for one hour longer.
+  - **Precision.** Instants are compared as the database holds them. An instant shown to a customer is in whole seconds, with the part of a second dropped.
+- **The business day, exactly** (task M1-03), following section 2. For a moment whose local date is D:
+  1. If the moment is inside the business hours of an occurrence, the business day is that occurrence's local date. Inside two that overlap, it is the earlier date.
+  2. Otherwise, if D has an occurrence and every occurrence of D has closed by the moment, the business day is D + 1.
+  3. Otherwise it is D.
+
+  So a mark made after tonight's close is for tomorrow, a mark made between lunch and dinner is for today, the hours after midnight of a period that passed midnight belong to the day it began, and a location with no period changes day at local midnight. The business day never moves backwards as time passes.
 - **The rush level** works the same way. It is stored with the service period it was set in, and reads as Normal once that period has ended (C6). No job resets it.
 - **No price history table.** A price change is recorded in `audit_event` with who made it and when (B1). The prices a customer agreed to live on the quote and the order.
 - **Not built:** discounts, fees, tax-inclusive pricing, item-level preparation times, and ingredient or allergen data. None is in the approved scope for M1 to M3.
@@ -1300,7 +1350,7 @@ Recorded on 2026-12-20. "Approved" means approved by the owner as proposed.
 | D-6 | Text with check constraints for fixed sets of values; the six retention classes; the naming and migration conventions; the rule for when a business day begins; a business date stored on every countable record | **Approved** |
 | D-7 | Five exemptions from row-level security, each a read-only function owned by a resolver role with least privilege and no bypass attribute; credentials that carry the location's public code; a policy that fails closed on a missing, empty or invalid restaurant | **Approved conditionally:** subject to the runtime tests and the permission checks in section 3, all pending implementation |
 | D-8 | Restaurant isolation by row-level security and application checks from M1. Location ownership and references enforced from M1. A second location cannot be activated until database-level location isolation and its tests are complete | **Approved conditionally** |
-| D-9 | Sizes as required choose-one modifier groups, with a natural customer and menu editor experience, and no separate product variant system unless an approved requirement needs one | **Approved** |
+| D-9 | Sizes as required choose-one modifier groups, with a natural customer and menu editor experience, and no separate product variant system unless an approved requirement needs one | **Approved.** On 2026-12-22 the owner added that a size group is marked explicitly on `modifier_group`, and that an item has at most one (section 4) |
 | D-10 | Hours as service periods with an ordering window. Dated exceptions follow in M3 | **Approved** |
 | D-11 | Item photographs and the restaurant cover image stay in the commercial MVP and are deferred to M3. No object storage in M1 or M2 for them | **Approved with clarification** |
 | D-12 | The cart is the quote, with no generic expiry; a pending order is a confirmed quote and never a row in the order table; the private link belongs to the session | **Approved,** subject to the quote-validity rules in section 5 |
