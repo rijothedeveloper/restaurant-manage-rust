@@ -1,6 +1,6 @@
 # M1-18: HTTP foundation and reliability
 
-Status: Approved by the owner on 2026-12-23. Authorized for implementation by Codex, within this scope, after the fifteen feasibility checks pass. Created on 2026-12-22, when the owner split M1-03 in two. Independently reviewed three times on 2026-12-23 before approval, with the owner's decisions of each round applied.
+Status: Approved by the owner on 2026-12-23. Authorized for implementation by Codex, within this scope, after the fifteen feasibility checks pass. Created on 2026-12-22, when the owner split M1-03 in two. Independently reviewed three times on 2026-12-23 before approval, with the owner's decisions of each round applied. Amended on 2026-12-23 with decision 22, after runtime verification found RT-R2. The task stays Approved.
 
 | | |
 |---|---|
@@ -58,6 +58,12 @@ Decided on 2026-12-23, after the independent review:
 | 19 | No fourth full pre-implementation review, and no further full review of this specification unless a genuine architectural blocker is found. A focused consistency check of the last corrections, and then Codex's feasibility checks |
 | 20 | How a test is built is Codex's decision, within the approved architecture and scope. The remaining review findings are recorded here as requirements and acceptance criteria for Codex to meet during development, not as test designs fixed in advance |
 | 21 | **Approval, 2026-12-23.** The owner approved this task and accepted the corrections, with decisions 19 and 20. Codex runs all fifteen feasibility checks, and implements only after the required checks pass. Codex may use an equivalent test technique provided that every acceptance criterion stays intact, no existing protection or assertion is weakened, every stop condition is respected, the technique is described in the report, and no unauthorized dependency is introduced. For H13, the overlap of the two panics is shown by observable synchronization evidence, and timing alone is not proof. A feasibility check that reveals a genuine design conflict stops the work and is reported for review |
+
+Decided on 2026-12-23, after runtime verification of the implementation:
+
+| # | Decision |
+|---|---|
+| 22 | **The five operational events are always written,** at their approved levels, whatever `LOG_LEVEL` is: `started`, `stopped`, `request`, `request_failed` and `health_failed`. `LOG_LEVEL` governs only additional diagnostic application events. Every event keeps its fields, its confidentiality protections, the exclusion of SQL and its approved level. This settles runtime finding **RT-R2**, which the runtime verification report `M1-18-final-runtime.md` of 2026-12-23 calls R2, against its rows C07 and C16: with a refused database session both programs answered 503, and at `warn` the `request` line was missing, and at `error` the failure line was missing too. The report is kept outside the repository. The name RT-R2 keeps it apart from the static review's findings |
 
 ## Scope
 
@@ -125,6 +131,7 @@ The line has these six fields and no others.
 
 - **Which line is written** is decided in one place, by the request's own layer, in this order: a recorded panic; a recorded database failure; health's own failure; otherwise `status`. One response never has two failure lines.
 - **A response with a 2xx or 3xx status, a 404 and a 429 has no failure line.**
+- **The log level never removes an operational event** (decision 22). `started`, `stopped`, `request`, `request_failed` and `health_failed` are written at every value `LOG_LEVEL` accepts, each at its own approved level and with its own fields. Until now the level filtered every event, so at `warn` a failure line lost its `request` line, and at `error` an `unavailable` or `health_failed` line was lost as well. `LOG_LEVEL` now decides only whether other, diagnostic events of the application are written, and M1 has none yet. Events that are not the application's own, such as the database driver's, are still never written at any level, so no statement text can reach the log.
 - **A safe location** is a path inside the package: relative, with no `..`. A path that is absolute, as for a dependency or the standard library, holds a machine's directory names and is logged as `none`. A panic for which no location was recorded is `none`.
 - **The event is written for every panic,** by the request's own layer. The process's panic handler only records the location, for the request whose handler panicked and for no other. It is installed by the start-up function, so a real process has it. The tests' own in-process server does not install it, and there a panic's `detail` is `none`. The location is carried with the request's own task. One kept for a thread, or in a list for the whole process, is not acceptable. The pair of test routes cannot detect those two, so the review checks it by reading.
 - **Standard error stays empty of a panic.** The program already replaces Rust's panic output with nothing. That is kept: no part of a panic's message reaches standard output or standard error.
@@ -265,6 +272,16 @@ Each mechanism is produced separately and must give its own result. A mechanism 
 - **A panic outside a request leaves the process serving.** `GET /probe/panic/background` answers 200 with `{"panicked":true}`, which confirms that the separate task panicked. Then `/health` is 200 from the same process, which has not restarted. Standard output holds the ordinary `request` lines for the two requests and no `request_failed` line. Neither stream holds the marker message, and standard error is empty.
 - **Test routes use the application's own pool.** With `DB_POOL_MAX` at 1, after a successful `/health` and a successful probe, the test's database shows exactly one session of the application's role.
 
+**The operational events at every log level** (decision 22, runtime finding RT-R2)
+
+Permanent tests, on the built program and on the test program, each as a real process, with `LOG_LEVEL` at `info`, at `warn` and at `error`:
+
+- The program writes its `started` line, and a served request writes its `request` line.
+- With the database refusing sessions, `/health` on the built program is 503 with one `health_failed` line and then one `request` line, and a probe on the test program is 503 with one `request_failed` line of the kind `unavailable` and then one `request` line. Each pair has the response's identifier.
+- Every line has its approved level, `info` for `started` and `request` and `warn` for the two failure lines, and its approved fields and no others.
+- At each level, neither stream holds statement text, a connection string, an error's message or a value from a path.
+- With `LOG_LEVEL` at `info`, nothing about the default behaviour changes, and every earlier test passes unchanged.
+
 **The failure event, elsewhere**
 
 - **At the classifier, in `db`'s own tests,** each on a copied database:
@@ -373,6 +390,7 @@ Codex verifies each by running it before implementing, in disposable programs an
 - Integration, in each test's own copied database, on the tests' in-process server: the in-process criteria above, with the method table, the server without addresses and the responses with no recorded cause.
 - **On the test program, as a real process,** read from standard output and standard error: mechanisms 1 to 7; the four status routes; `GET /probe/%FF`; the twenty requests at once; the pair of panics with a forced order; the panic outside a request; the one session; the limit from the settings for GET, POST and HEAD; and the route's pattern. A logger installed for one test thread does not prove what a real process logs, which M1-02 found.
 - **On the built program:** the health regression, a failing health request's lines, `POST /health` and `GET /%FF`.
+- **On the built program and on the test program,** at `info`, `warn` and `error`: the operational events of decision 22.
 - Through `make check`: formatting, Clippy with warnings as errors on every target, the query metadata check and every test.
 
 ## Verification
@@ -405,6 +423,7 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 - **The status tests fail** when an unexpected status is let through with its own number, when a bare 500 writes no failure line, and when a response with a recorded cause also writes a `status` line.
 - **The limit's tests fail** when the window is never renewed, when two limited routes are given separate counters, when a method the path does not take is not counted, and when the address is taken from a forwarded header.
 - **The test without connection addresses fails** when the limiter lets the request through.
+- **The log-level tests fail** with the operational events filtered by `LOG_LEVEL`, as they were before decision 22, and pass with the correction. Both runs are in the report.
 
 ## How this task moves
 

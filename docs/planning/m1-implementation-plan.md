@@ -103,7 +103,7 @@ The approved documents leave some M1 details open, or state them in two places w
 | `DB_POOL_MAX` | `10` | Most connections in the pool. None is opened until needed |
 | `DB_ACQUIRE_TIMEOUT_MS` | `3000` | Longest wait for a connection |
 | `HEALTH_TIMEOUT_MS` | `2000` | The limit on the whole health operation, including the wait for a connection. When it passes, the answer is 503 |
-| `LOG_LEVEL` | `info` | |
+| `LOG_LEVEL` | `info` | Governs only additional diagnostic application events, of which M1 has none yet. The five operational events, `started`, `stopped`, `request`, `request_failed` and `health_failed`, are always written at their own levels, whatever this is set to (owner, 2026-12-23, M1-18's decision 22) |
 
 M1-01 has no request limit, no body limit and no repeating interval. Those arrive with the first task that needs each.
 
@@ -129,7 +129,7 @@ The address is the connection's own. No forwarded header is read in M1. How the 
 
 | Log line | Fields |
 |---|---|
-| Every line | `time`, in UTC. `level`. `event` |
+| Every line | `time`, in UTC. `level`. `event`. The five operational events below are written at every `LOG_LEVEL` |
 | A request, `event` is `request` | `request_id`, `method`, `route` (the route's pattern, or `unmatched`), `status`, `duration_ms` |
 | A failed health check, `event` is `health_failed` | `request_id`, and `reason`: `database_unreachable`, or `migration_missing`, which also covers dbmate's table being absent or unreadable when the build knows a migration. From M1-07, `runner_stalled` |
 | A request that failed inside the backend, `event` is `request_failed`. Approved on 2026-12-22, built in M1-18. It is written before the request's own line | `request_id`, `kind` and `detail`. `panic`, at `error`: the source file and line when the path is inside the package, otherwise `none`. `database`, at `error`, for an unexpected database failure: PostgreSQL's five-character code, or `none`. `unavailable`, at `warn`, for a database that is temporarily unavailable: PostgreSQL's code, `pool_timeout` or `io`. `status`, at `error`, when no cause was recorded, which is a status the backend has no code for or a 500 or 503 returned bare: the original three digits. Every answer with a 5xx status has exactly one failure line, and `/health` keeps its own (2026-12-23). **Never logged:** a panic's message, an error's message, statement text, a credential or connection string, a request body, customer information, a public code or any other value from the request, and an absolute or machine-specific path |
@@ -932,3 +932,5 @@ The fifteen feasibility checks, the production design, the scope and the estimat
 - No further pre-implementation review unless a genuine architectural blocker is found.
 
 M1-03 stays Draft. It has not been independently reviewed since the split.
+
+**Amended after runtime verification, on 2026-12-23.** Runtime verification of the implementation found one defect, recorded as **RT-R2** to keep it apart from the static review's findings. The runtime verification report `M1-18-final-runtime.md`, kept outside the repository, calls it R2 and sets it against its rows C07 and C16. With a refused database session both programs answered 503. At `LOG_LEVEL` `warn` the `request` line was missing, and at `error` the failure line was missing as well. The cause was a gap in the specification as much as in the code: this plan gave `LOG_LEVEL` no meaning, M1-01 was accepted with the level filtering every event, and M1-18's decisions 7 and 11 could not both hold at `error`. The owner decided it, as decision 22 of the task: the five operational events, `started`, `stopped`, `request`, `request_failed` and `health_failed`, are always written at their approved levels, and `LOG_LEVEL` governs only additional diagnostic application events. Fields, confidentiality protections, the exclusion of SQL and the levels are unchanged. This changes what M1-01 was accepted with, by the owner's decision. M1-18 stays Approved, no settled decision is reopened, and there is no further pre-implementation review. Section 2 carries the rule.
