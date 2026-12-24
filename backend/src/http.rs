@@ -1,11 +1,13 @@
 use crate::db::Database;
 use axum::{
     Json, Router,
+    extract::{FromRequestParts, Path},
     extract::{MatchedPath, Request, State},
+    handler::Handler,
     http::StatusCode,
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::MethodRouter,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -16,6 +18,9 @@ use tracing_subscriber::fmt::{
 };
 use tracing_subscriber::{filter::filter_fn, fmt::MakeWriter, layer::SubscriberExt};
 use uuid::Uuid;
+
+// LOG_LEVEL applies only to diagnostics. The target is metadata, not a JSON field.
+pub(crate) const OPERATIONAL: &str = "logicshades::operational";
 
 pub fn log_subscriber(
     writer: impl for<'a> MakeWriter<'a> + Send + Sync + 'static,
@@ -34,14 +39,14 @@ pub fn log_subscriber(
         // Reject SQLx's enabled-only probes globally so a per-layer rejection
         // cannot carry over to the next application event on this thread.
         .with(filter_fn(move |m| {
-            m.target() == "logicshades" && *m.level() <= level
+            m.target() == OPERATIONAL || (m.target() == "logicshades" && *m.level() <= level)
         }))
 }
 
 pub async fn listen(cfg: &crate::config::Config) -> std::io::Result<tokio::net::TcpListener> {
     let listener = tokio::net::TcpListener::bind(cfg.address()).await?;
     let port = listener.local_addr()?.port();
-    tracing::info!(target: "logicshades", time = %utc_now(), level = "info", event = "started", port);
+    tracing::info!(target: OPERATIONAL, time = %utc_now(), level = "info", event = "started", port);
     Ok(listener)
 }
 
@@ -59,12 +64,18 @@ struct ErrorBody<'a> {
     request_id: &'a str,
 }
 
-fn error(status: StatusCode, id: &str) -> Response {
-    let (code, message) = match status {
+fn error_row(status: StatusCode) -> Option<(&'static str, &'static str)> {
+    Some(match status {
         StatusCode::NOT_FOUND => ("not_found", "Not found."),
         StatusCode::SERVICE_UNAVAILABLE => ("unavailable", "Service unavailable."),
-        _ => ("internal", "Internal error."),
-    };
+        StatusCode::TOO_MANY_REQUESTS => ("rate_limited", "Too many requests."),
+        StatusCode::INTERNAL_SERVER_ERROR => ("internal", "Internal error."),
+        _ => return None,
+    })
+}
+
+fn error(status: StatusCode, id: &str) -> Response {
+    let (code, message) = error_row(status).unwrap();
     (
         status,
         Json(json!({"error":ErrorBody{code,message,fields:[],request_id:id}})),
@@ -92,18 +103,37 @@ async fn request(req: Request, next: Next) -> Response {
         | "CONNECT") => m.to_owned(),
         _ => "OTHER".to_owned(),
     };
-    let mut response = tokio::spawn(next.run(req))
-        .await
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
-    let status = match response.status() {
-        StatusCode::METHOD_NOT_ALLOWED => StatusCode::NOT_FOUND,
-        status => status,
-    };
-    if status == StatusCode::SERVICE_UNAVAILABLE
-        && let Some(reason) = response.extensions().get::<crate::db::Failure>()
+    let slot = Slot::default();
+    let result = tokio::spawn(LOCATION.scope(slot.clone(), next.run(req))).await;
+    let panicked = result.as_ref().is_err_and(|e| e.is_panic());
+    let mut response = result.unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    let original = response.status();
+    let status = if (original.is_client_error() || original.is_server_error())
+        && error_row(original).is_none()
     {
-        tracing::warn!(target: "logicshades", time = %utc_now(), level = "warn",
-            event = "health_failed", request_id = %id, reason = %reason);
+        StatusCode::INTERNAL_SERVER_ERROR
+    } else {
+        original
+    };
+    if status.is_server_error() {
+        if panicked {
+            failed(&id, "panic", slot.get().map_or("none", String::as_str));
+        } else if let Some(cause) = response.extensions().get::<DbFailure>() {
+            failed(
+                &id,
+                if cause.unavailable {
+                    "unavailable"
+                } else {
+                    "database"
+                },
+                &cause.detail,
+            );
+        } else if let Some(reason) = response.extensions().get::<crate::db::Failure>() {
+            tracing::warn!(target: OPERATIONAL, time = %utc_now(), level = "warn",
+                event = "health_failed", request_id = %id, reason = %reason);
+        } else {
+            failed(&id, "status", original.as_str());
+        }
     }
     if status.is_client_error() || status.is_server_error() {
         response = error(status, &id);
@@ -111,24 +141,151 @@ async fn request(req: Request, next: Next) -> Response {
     response
         .headers_mut()
         .insert("x-request-id", id.parse().unwrap());
-    tracing::info!(target: "logicshades", time = %utc_now(), level = "info",
+    tracing::info!(target: OPERATIONAL, time = %utc_now(), level = "info",
         event = "request", request_id = %id, method,
         route = route.as_ref().map_or("unmatched", MatchedPath::as_str),
         status = status.as_u16(), duration_ms = start.elapsed().as_millis() as u64);
     response
 }
 
-pub fn router(db: Database, extra: Router) -> Router {
-    Router::new()
-        // Axum otherwise runs the GET handler for HEAD as well.
-        .route(
-            "/health",
-            get(health).head(|| async { StatusCode::NOT_FOUND }),
-        )
+mod limit;
+use crate::{config::Config, db::DbFailure};
+use std::sync::{Arc, OnceLock};
+
+type Slot = Arc<OnceLock<String>>;
+// The hook runs before unwinding. Only the request task has this slot,
+// even when several tasks share one worker or a future changes workers.
+tokio::task_local!(static LOCATION: Slot);
+
+fn safe_location(file: &str, line: u32) -> Option<String> {
+    let path = std::path::Path::new(file);
+    if file.is_empty()
+        || path.is_absolute()
+        || file.contains("..")
+        || file.contains(['\\', ':'])
+        || file.chars().any(char::is_control)
+    {
+        return None;
+    }
+    Some(format!("{file}:{line}"))
+}
+
+pub(crate) fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let _ = LOCATION.try_with(|slot| {
+            if let Some(l) = info.location()
+                && let Some(value) = safe_location(l.file(), l.line())
+            {
+                let _ = slot.set(value);
+            }
+        });
+    }));
+}
+
+fn failed(id: &str, kind: &str, detail: &str) {
+    if kind == "unavailable" {
+        tracing::warn!(target: OPERATIONAL, time = %utc_now(), level = "warn",
+            event = "request_failed", request_id = id, kind, detail);
+    } else {
+        tracing::error!(target: OPERATIONAL, time = %utc_now(), level = "error",
+            event = "request_failed", request_id = id, kind, detail);
+    }
+}
+
+impl IntoResponse for DbFailure {
+    fn into_response(self) -> Response {
+        let mut r = if self.unavailable {
+            StatusCode::SERVICE_UNAVAILABLE
+        } else {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+        .into_response();
+        r.extensions_mut().insert(self);
+        r
+    }
+}
+
+pub struct PathValue(pub String);
+impl<S: Send + Sync> FromRequestParts<S> for PathValue {
+    type Rejection = StatusCode;
+    async fn from_request_parts(
+        p: &mut axum::http::request::Parts,
+        state: &S,
+    ) -> Result<Self, StatusCode> {
+        Path::<String>::from_request_parts(p, state)
+            .await
+            .map(|Path(s)| Self(s))
+            .map_err(|_| StatusCode::NOT_FOUND)
+    }
+}
+
+pub fn get<H, T, S>(handler: H) -> MethodRouter<S>
+where
+    H: Handler<T, S>,
+    T: 'static,
+    S: Clone + Send + Sync + 'static,
+{
+    axum::routing::get(handler).head(not_found)
+}
+
+async fn not_found() -> StatusCode {
+    StatusCode::NOT_FOUND
+}
+
+pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Config) -> Router {
+    let limit = Arc::new(limit::Limit::from(cfg));
+    let public = limited
+        .method_not_allowed_fallback(not_found)
+        .layer(middleware::from_fn_with_state(limit, limit::check));
+    let app = Router::new()
+        .route("/health", get(health))
+        .merge(public)
         .with_state(db)
         .merge(extra)
-        .fallback(|| async { StatusCode::NOT_FOUND })
-        .layer(middleware::from_fn(request))
+        .fallback(not_found)
+        .method_not_allowed_fallback(not_found)
+        .layer(middleware::from_fn(request));
+    // MethodRouter can add Allow after the request layer has returned.
+    Router::new()
+        .fallback_service(app)
+        .layer(middleware::from_fn(|req: Request, next: Next| async move {
+            let mut r = next.run(req).await;
+            r.headers_mut().remove(axum::http::header::ALLOW);
+            r
+        }))
+}
+
+#[test]
+fn safe_locations() {
+    assert_eq!(
+        safe_location("examples/test/a.rs", 7).as_deref(),
+        Some("examples/test/a.rs:7")
+    );
+    for path in [
+        "/private/tmp/a.rs",
+        "src/../a.rs",
+        "../a.rs",
+        "C:\\a.rs",
+        "",
+    ] {
+        assert_eq!(safe_location(path, 1), None)
+    }
+}
+
+#[test]
+fn error_rows() {
+    for (status, code, message) in [
+        (404, "not_found", "Not found."),
+        (429, "rate_limited", "Too many requests."),
+        (500, "internal", "Internal error."),
+        (503, "unavailable", "Service unavailable."),
+    ] {
+        assert_eq!(
+            error_row(StatusCode::from_u16(status).unwrap()),
+            Some((code, message))
+        );
+    }
+    assert_eq!(error_row(StatusCode::BAD_GATEWAY), None);
 }
 
 #[test]

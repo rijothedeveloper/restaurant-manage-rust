@@ -15,6 +15,9 @@ pub struct Config {
     pub pool_max: u32,
     pub acquire_timeout: Duration,
     pub health_timeout: Duration,
+    pub public_rate_limit_requests: u32,
+    pub public_rate_limit_window: Duration,
+    pub rate_limit_max_addresses: usize,
     pub log_level: tracing::Level,
 }
 
@@ -70,6 +73,14 @@ impl Config {
                 2000,
                 u32::MAX.into(),
             )?),
+            public_rate_limit_requests: number("PUBLIC_RATE_LIMIT_REQUESTS", 120, 100_000)? as u32,
+            public_rate_limit_window: Duration::from_millis(number(
+                "PUBLIC_RATE_LIMIT_WINDOW_MS",
+                60_000,
+                3_600_000,
+            )?),
+            rate_limit_max_addresses: number("RATE_LIMIT_MAX_ADDRESSES", 10_000, 1_000_000)?
+                as usize,
             log_level: get("LOG_LEVEL")?
                 .as_deref()
                 .unwrap_or("info")
@@ -130,5 +141,43 @@ mod tests {
             ),
             (8080, 10, 3000, 2000, tracing::Level::INFO)
         );
+    }
+
+    #[test]
+    fn limiter_settings() {
+        for (name, max) in [
+            ("PUBLIC_RATE_LIMIT_REQUESTS", 100000),
+            ("PUBLIC_RATE_LIMIT_WINDOW_MS", 3600000),
+            ("RATE_LIMIT_MAX_ADDRESSES", 1000000),
+        ] {
+            let parse = |v: Option<String>| {
+                Config::parse(|k| {
+                    Ok(match k {
+                        "APP_ENV" => Some("local".into()),
+                        "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example".into()),
+                        _ if k == name => v.clone(),
+                        _ => None,
+                    })
+                })
+            };
+            let c = parse(None).unwrap();
+            assert_eq!(
+                (
+                    c.public_rate_limit_requests,
+                    c.public_rate_limit_window.as_millis(),
+                    c.rate_limit_max_addresses
+                ),
+                (120, 60000, 10000)
+            );
+            for n in [1, max] {
+                assert!(parse(Some(n.to_string())).is_ok())
+            }
+            for n in [0, max + 1] {
+                assert_eq!(
+                    parse(Some(n.to_string())).err().unwrap().to_string(),
+                    format!("Missing or invalid setting: {name}")
+                )
+            }
+        }
     }
 }
