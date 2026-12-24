@@ -224,7 +224,7 @@ C1, `GET /api/v1/o/{code}`:
 | `is_business_open` | Yes or no | No | Whether `as_of` is inside the business hours of a period |
 | `ordering.is_available` | Yes or no | No | Whether an order can be placed at `as_of`: it is inside the ordering hours of a period |
 | `ordering.reason` | Text | Yes, exactly when `is_available` is yes | `outside_hours`: the location has hours, and this moment is outside its ordering hours. `no_hours`: the location has no service period |
-| `ordering.next_opening_at` | An instant | Yes. Present exactly when the reason is `outside_hours` | The next moment at which ordering starts. Always later than `as_of` |
+| `ordering.next_opening_at` | An instant | Yes. Present exactly when the reason is `outside_hours` | The next moment at which ordering starts. Always later than `as_of`. A period whose ordering hours are lost to a clock change on some date is passed over for that date (owner, 2026-12-24) |
 | `payment_options` | List of text | No | In M1, `["pay_at_pickup"]` |
 | `notices` | List | No. Empty in M1 | The location's notices |
 | `as_of` | An instant | No | |
