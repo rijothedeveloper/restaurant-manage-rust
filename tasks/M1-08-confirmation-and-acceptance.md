@@ -5,7 +5,7 @@ Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
 | | |
 |---|---|
 | Depends on | M1-06, M1-07 |
-| Owner's decisions | P-2 approved, for the simulated M1 demonstration only. P-4 approved as modified. P-5 approved provisionally. P-8 pending for this task. It is approved for M1-01 only. P-10 approved. P-11 approved, for the simulated M1 demonstration only. P-13 approved. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
+| Owner's decisions | P-2 approved, for the simulated M1 demonstration only. P-4 approved as modified. P-5 approved provisionally. P-8 pending for this task. It is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use. P-10 approved. P-11 approved, for the simulated M1 demonstration only. P-13 approved. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
 | Checkpoint | None |
 | Estimate | Founder 15 hours. Codex about 5 hours of working time. Review about 1 hour, more for a correction round. The founder's hours already include approving the task and reading the review. Codex's and the review's time are not founder hours and are not added |
 
@@ -64,7 +64,7 @@ C6 takes `{revision, details_version}`. Each outcome, its meaning and what the c
 - After acceptance, C5 with an allergy answer of yes, and with uncertain, is `locked`, leaves the order's lines, totals and status as they were, and leaves exactly one `allergy_disclosed` event, a version one higher and a moved change counter. Each answer carries `allergy_alert` true. Sent again, it leaves no second event and the same version, and still answers `allergy_alert` true. For a collected order it leaves no event. C5 with an answer of no, or with no allergy answer, leaves no event.
 - An allergy answer of yes with a kitchen note that holds no stem is still `needs_staff`. An allergy answer of no with a note that holds a stem is `needs_staff`. Not answered with any note is `incomplete`.
 - A menu price changed after the quote was priced: `reconfirm` with a new revision, and no order.
-- An item sold out after the quote was priced gives `reconfirm` with a new revision that carries the `sold_out` problem, and no order. A confirmation outside the ordering window gives `not_accepted` with `outside_hours`, tested with the always-closed restaurant.
+- An item sold out after the quote was priced gives `reconfirm` with a new revision that carries the `sold_out` problem, and no order. A confirmation outside the ordering window gives `not_accepted` with the reason C1 gives for the location (owner, 2026-12-22, for one set of codes): `no_hours` for a location with no hours, tested with the always-closed restaurant, and `outside_hours` for a location with hours, tested by passing a moment outside them.
 - Order numbers for a location run 1, 2, 3 within a business day without a gap or a repeat, and start again on the next business day.
 - A later change to the menu does not alter an accepted order's lines or totals.
 

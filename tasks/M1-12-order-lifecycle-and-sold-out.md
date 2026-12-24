@@ -5,7 +5,7 @@ Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
 | | |
 |---|---|
 | Depends on | M1-11 |
-| Owner's decisions | P-8 pending for this task. It is approved for M1-01 only. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
+| Owner's decisions | P-8 pending for this task. It is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
 | Checkpoint | None |
 | Estimate | Founder 10 hours. Codex about 3 hours of working time. Review about 1 hour, more for a correction round. The founder's hours already include approving the task and reading the review. Codex's and the review's time are not founder hours and are not added |
 
@@ -39,7 +39,7 @@ Let staff move an order from accepted to collected, one deliberate step at a tim
 
 ## Database changes
 
-None.
+No table. One migration grants the application's role updating on three columns of `menu_item` only: `sold_out_state`, `sold_out_business_date` and `updated_at`, which the data design requires a changed row to maintain. M1-03 leaves the table as reading (added on 2026-12-22, when M1-03 was corrected). The catalogue test's written list of privileges is extended by exactly that.
 
 ## Interface
 

@@ -5,7 +5,7 @@ Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
 | | |
 |---|---|
 | Depends on | M1-09, M1-13, M1-15 |
-| Owner's decisions | P-5 approved provisionally. P-6 approved. P-8 pending for this task. It is approved for M1-01 only. P-9 deferred, to be decided before M1-15. P-12 approved provisionally. Recorded in the plan's section 12. This task cannot be approved until P-8 and P-9 are settled for the parts it uses |
+| Owner's decisions | P-5 approved provisionally. P-6 approved. P-8 pending for this task. It is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use. P-9 deferred, to be decided before M1-15. P-12 approved provisionally. Recorded in the plan's section 12. This task cannot be approved until P-8 and P-9 are settled for the parts it uses |
 | Checkpoint | F: the owner places an order through the voice operations, with a simulated caller, and sees it on the order screen |
 | Estimate | Founder 14 hours. Codex about 5 hours of working time. Review about 1 hour, more for a correction round. The founder's hours already include approving the task and reading the review. Codex's and the review's time are not founder hours and are not added |
 

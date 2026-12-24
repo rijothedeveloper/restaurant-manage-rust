@@ -148,3 +148,171 @@ async fn clean_after_drop() {
 async fn clean_after_cancellation() {
     reuse(End::Cancel).await
 }
+
+use super::{DbFailure, Step};
+use sqlx::Connection;
+
+fn failure(unavailable: bool, detail: &str) -> DbFailure {
+    DbFailure {
+        unavailable,
+        detail: detail.into(),
+    }
+}
+
+#[test]
+fn classification() {
+    use Step::*;
+    for code in ["08006", "57P01", "57P02", "57P03"] {
+        assert_eq!(Statement.code(Some(code)), failure(true, code));
+    }
+    for code in ["42501", "55000"] {
+        assert_eq!(Statement.code(Some(code)), failure(false, code));
+    }
+    assert_eq!(Acquire.code(Some("28P01")), failure(true, "28P01"));
+    for step in [Acquire, Statement] {
+        assert_eq!(
+            step.classify(sqlx::Error::Io(std::io::Error::other("marker"))),
+            failure(true, "io")
+        );
+        assert_eq!(
+            step.classify(sqlx::Error::RowNotFound),
+            failure(false, "none")
+        );
+        assert_eq!(step.code(Some("unsafe")), failure(false, "none"));
+    }
+    assert_eq!(
+        Statement.classify(sqlx::Error::PoolTimedOut),
+        failure(false, "none")
+    );
+}
+
+#[tokio::test]
+async fn same_code_different_steps() {
+    let (copy, db) = database().await;
+    let err = sqlx::query("SELECT lastval()")
+        .execute(&db.pool)
+        .await
+        .unwrap_err();
+    assert_eq!(DbFailure::from(err), failure(false, "55000"));
+    copy.control("disable");
+    assert_eq!(
+        db.active_locations().await.unwrap_err(),
+        failure(true, "55000")
+    );
+    assert_eq!(
+        db.begin(A, None).await.err().unwrap(),
+        failure(true, "55000")
+    );
+    copy.control("enable");
+}
+
+#[tokio::test]
+async fn refused_statement() {
+    let (_copy, db) = database().await;
+    let mut tx = db.begin(A, None).await.unwrap();
+    let err = sqlx::query("SELECT * FROM admin_account")
+        .execute(tx.connection())
+        .await
+        .unwrap_err();
+    assert_eq!(DbFailure::from(err), failure(false, "42501"));
+}
+
+#[tokio::test]
+async fn pool_deadline() {
+    let copy = CopyDb::new();
+    let mut cfg = copy.config();
+    cfg.pool_max = 1;
+    cfg.acquire_timeout = std::time::Duration::from_millis(500);
+    let db = Database::new(&cfg, MIGRATIONS);
+    let _held = db.acquire().await.unwrap();
+    assert_eq!(
+        db.active_locations().await.unwrap_err(),
+        failure(true, "pool_timeout")
+    );
+}
+
+#[tokio::test]
+async fn terminated_statement() {
+    let (copy, db) = database().await;
+    let mut conn = db.acquire().await.unwrap();
+    let target = pid(&mut conn).await;
+    let mut other = copy.app().await;
+    let terminate = async {
+        loop {
+            let sleeping: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT FROM pg_stat_activity WHERE pid=$1
+                 AND datname=current_database() AND wait_event='PgSleep')",
+            )
+            .bind(target)
+            .fetch_one(&mut other)
+            .await
+            .unwrap();
+            if sleeping {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        let killed: bool = sqlx::query_scalar("SELECT pg_terminate_backend($1)")
+            .bind(target)
+            .fetch_one(&mut other)
+            .await
+            .unwrap();
+        assert!(killed);
+    };
+    let (result, done) = tokio::join!(
+        sqlx::query("SELECT pg_sleep(5)").execute(&mut *conn),
+        tokio::time::timeout(std::time::Duration::from_secs(4), terminate)
+    );
+    done.unwrap();
+    assert_eq!(DbFailure::from(result.unwrap_err()), failure(true, "57P01"));
+}
+
+#[tokio::test]
+async fn abandoned_begin() {
+    use std::task::Poll;
+    let (copy, db) = database().await;
+    let mut observer = copy.app().await;
+    for stop in 1..=100 {
+        let completed = {
+            let mut opening = Box::pin(db.begin(A, None));
+            let mut polls = 0;
+            std::future::poll_fn(|cx| {
+                polls += 1;
+                match opening.as_mut().poll(cx) {
+                    Poll::Ready(result) => {
+                        drop(result.unwrap());
+                        Poll::Ready(true)
+                    }
+                    Poll::Pending if polls == stop => Poll::Ready(false),
+                    Poll::Pending => Poll::Pending,
+                }
+            })
+            .await
+        };
+        let mut c = db.acquire().await.unwrap();
+        assert!(!c.is_in_transaction());
+        let empty: bool =
+            sqlx::query_scalar("SELECT coalesce(current_setting('app.restaurant_id',true),'')=''")
+                .fetch_one(&mut *c)
+                .await
+                .unwrap();
+        assert!(empty);
+        // Cancellation can leave PostgreSQL in a transaction even at SQLx depth zero.
+        let state: String = sqlx::query_scalar(
+            "SELECT state FROM pg_stat_activity WHERE pid=$1 AND datname=current_database()",
+        )
+        .bind(pid(&mut c).await)
+        .fetch_one(&mut observer)
+        .await
+        .unwrap();
+        assert_eq!(state, "idle", "server state after poll {stop}");
+        drop(c);
+        let mut next = db.begin(B, None).await.unwrap();
+        visible(next.connection(), Some(B)).await;
+        next.commit().await.unwrap();
+        if completed {
+            return;
+        }
+    }
+    panic!("begin never completed")
+}

@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-03 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01 only, and P-9 is deferred. The owner revised P-14 on 2026-12-21. M1-01 and M1-02 have been built and run.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01 and M1-02 have been built and run.
 
 ## How to read this document
 
@@ -62,7 +62,7 @@ The approved documents leave some M1 details open, or state them in two places w
 
 **Words in a kitchen note** (P-5, approved provisionally). Matching a word stem only ever adds an escalation to staff. It never replaces the allergy question, never changes its answer, and a note in which no stem is found is never read as a sign that food is safe. No outcome depends on a stem being absent.
 
-**Interface details fixed for M1** (P-8). The interface design names the behaviour and leaves these open. The owner approved the ones M1-01 uses on 2026-12-21: the health path, the error codes, the unknown path and the request identifier. They are recorded in the interface design. The rest are pending and provisional, and are added to the interface design when approved.
+**Interface details fixed for M1** (P-8). The interface design names the behaviour and leaves these open. The owner approved the ones M1-01 uses on 2026-12-21: the health path, the error codes, the unknown path and the request identifier. **On 2026-12-22 the owner approved the ones M1-18 and M1-03 use:** the answers for each kind of failure, `rate_limited` with 429, the failure log event, no `Allow` header on a 404, the request limit, C1's two reasons and C1's empty `notices`. **On 2026-12-23 the owner revised two of them and added one:** every request to a limited path is counted whatever its method, so a method the path does not take is 429 past the limit; every 5xx answer has exactly one failure line; and a limited route reached without a connection address is answered 500. All of these are recorded in the interface design. The owner also approved, that day, the field names, naming conventions and structure of C1 and C2. The rest are pending and provisional, and are added to the interface design when approved.
 
 | Detail | Value |
 |---|---|
@@ -71,7 +71,7 @@ The approved documents leave some M1 details open, or state them in two places w
 | The per-call value on a voice operation | The body field `call_value`. How a real provider carries it is unverified (P-9) |
 | Health path | `GET /health`, the one health path in every environment (approved by the owner on 2026-12-21). The uptime check and the release check of the security design read it. The name does not end in z, because Google's documentation says some such paths are reserved on Cloud Run and recommends avoiding all of them. There is no `/healthz` and no alias for it. 200 with `{"status":"ok"}`, or 503 with the code `unavailable` and no detail. It fails when the database cannot be reached, or when a migration this build knows is not recorded as applied. A build knows the migrations whose files it was built with. With none, only reaching the database is checked. A migration the build does not know is ignored, because migrations go out before the code that needs them. From M1-07 it also fails when the job runner's loop has not woken for five minutes. The loop wakes whether or not it holds a scheduler call |
 | Error codes, in the one error shape | `validation_failed` (400, the interface design's own example), `unauthorized` (401), `forbidden` (403), `not_found` (404), `invalid_transition` (409), `rate_limited` (429), `unavailable` (503), and `internal` (500) for an unexpected failure, with no detail |
-| An unknown path, or a method a path does not take | 404 with `not_found` |
+| An unknown path, or a method a path does not take | 404 with `not_found`. The response carries no `Allow` header, which the web framework would otherwise add (approved on 2026-12-22, built in M1-18). A value in a path that cannot be decoded is also 404. HEAD is such a method on every route in M1, and its response has no body. Behind a request limit a method the path does not take is counted, and is 429 past the limit (2026-12-23) |
 | The request identifier | Generated by the backend for every request, as a version 7 UUID, as the interface design's example shows. One sent by the caller is ignored, so nothing a caller chooses reaches a log line |
 | An order action that is not a permitted step from the order's current status, at the current version | 409 with `invalid_transition`. The screen never offers one. `blocked` is not used in M1, because flags and pauses are M2 |
 | Order number | The day's counter for the location, shown with at least three digits, for example `042` |
@@ -81,10 +81,10 @@ The approved documents leave some M1 details open, or state them in two places w
 | The private link | `/o/{code}/order#` followed by the session's identifier, a dot, and a keyed hash of it. One key in M1 |
 | Kinds of cart problem | `sold_out`, `choice_required`, `too_many_options`, `quantity`, which the customer must change. `needs_staff`, which staff must decide |
 | What `reconfirm` says changed | One or more of `revision`, `details`, `price`, `contents`, `preparation_time` |
-| Reasons on `not_accepted` | `outside_hours`, `closed_at_pickup` |
+| Reasons on `not_accepted` | `outside_hours`, `no_hours`, `closed_at_pickup`. The first two are C1's own codes and mean the same there: the owner asked on 2026-12-22 for one set of codes. A location with no hours gives `no_hours`. M1-08 builds this and is still a Draft |
 | Reasons on `needs_staff` | `allergy`, `kitchen_note`, `item_needs_staff`, `large_order` |
-| Reasons a location cannot take an order now, in C1 | `outside_hours`, with the next opening time. `no_hours` |
-| C1's own `notices` | An empty list in M1. It is the location's notices, and is a different thing from the session's `notices` below |
+| Reasons a location cannot take an order now, in C1 | `outside_hours`, with the next ordering start. `no_hours`. Approved on 2026-12-22 |
+| C1's own `notices` | An empty list in M1 (approved on 2026-12-22). It is the location's notices, and is a different thing from the session's `notices` below |
 | The session's `notices` list | The field exists, empty, from M1-06. Each entry has a `kind` and display `text`. Kinds: `call_restaurant` after `needs_staff`, from M1-08; `allergy_alert` after an allergy disclosed after acceptance, from M1-08; `staff_callback` after `expired`, from M1-09; `acceptance_text`, from M1-14. C8 carries it from M1-10. The poll carries, from M1-11, the notices of its location's active orders, and of confirmations refused or expired in the last 30 minutes, and the order screen shows them. `allergy_alert` is worded for the customer and is left out of the poll: staff see the flag on the order instead |
 | An order's `flags` in the poll | Empty, or one entry of the kind `allergy` with the time it was raised, when an allergy was disclosed after acceptance. It has no identifier and cannot be resolved in M1 |
 | Extra fields in the poll | At the top, `location`, with its public `code` and `name`, so that the screen can read the menu after a reload. On an order: `contact_number`, `kitchen_note`, `pickup_at`, and `alert_step`: 0 while the alert is `new`, then 1, 2 and so on, one for each minute it stays unacknowledged. The screen sounds once for each step |
@@ -103,9 +103,19 @@ The approved documents leave some M1 details open, or state them in two places w
 | `DB_POOL_MAX` | `10` | Most connections in the pool. None is opened until needed |
 | `DB_ACQUIRE_TIMEOUT_MS` | `3000` | Longest wait for a connection |
 | `HEALTH_TIMEOUT_MS` | `2000` | The limit on the whole health operation, including the wait for a connection. When it passes, the answer is 503 |
-| `LOG_LEVEL` | `info` | |
+| `LOG_LEVEL` | `info` | Governs only additional diagnostic application events, of which M1 has none yet. The five operational events, `started`, `stopped`, `request`, `request_failed` and `health_failed`, are always written at their own levels, whatever this is set to (owner, 2026-12-23, M1-18's decision 22) |
 
 M1-01 has no request limit, no body limit and no repeating interval. Those arrive with the first task that needs each.
+
+**Settings added by M1-18** (approved by the owner on 2026-12-22). A missing one takes its default, and a value outside its range stops the start.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PUBLIC_RATE_LIMIT_REQUESTS` | `120` | Most requests to the routes behind the public pages' limiter, together, for one address in one window. Every method is counted. 1 to 100000. From M1-03 those routes are the public profile and menu |
+| `PUBLIC_RATE_LIMIT_WINDOW_MS` | `60000` | The window's length. It begins with an address's first counted request. 1 to 3600000 |
+| `RATE_LIMIT_MAX_ADDRESSES` | `10000` | Most addresses any one limiter holds in memory. When the table is full, ended entries are removed in one pass, and a new address is refused if none has ended. 1 to 1000000 |
+
+The address is the connection's own. No forwarded header is read in M1. How the caller's address is found behind a load balancer, and how a limit held in memory behaves on two instances, are decided with the first deployed environment (security design, section E). No Redis and no shared store is introduced for it.
 
 | Used by the commands and the tests, never read by the application | Value |
 |---|---|
@@ -119,9 +129,10 @@ M1-01 has no request limit, no body limit and no repeating interval. Those arriv
 
 | Log line | Fields |
 |---|---|
-| Every line | `time`, in UTC. `level`. `event` |
+| Every line | `time`, in UTC. `level`. `event`. The five operational events below are written at every `LOG_LEVEL` |
 | A request, `event` is `request` | `request_id`, `method`, `route` (the route's pattern, or `unmatched`), `status`, `duration_ms` |
 | A failed health check, `event` is `health_failed` | `request_id`, and `reason`: `database_unreachable`, or `migration_missing`, which also covers dbmate's table being absent or unreadable when the build knows a migration. From M1-07, `runner_stalled` |
+| A request that failed inside the backend, `event` is `request_failed`. Approved on 2026-12-22, built in M1-18. It is written before the request's own line | `request_id`, `kind` and `detail`. `panic`, at `error`: the source file and line when the path is inside the package, otherwise `none`. `database`, at `error`, for an unexpected database failure: PostgreSQL's five-character code, or `none`. `unavailable`, at `warn`, for a database that is temporarily unavailable: PostgreSQL's code, `pool_timeout` or `io`. `status`, at `error`, when no cause was recorded, which is a status the backend has no code for or a 500 or 503 returned bare: the original three digits. Every answer with a 5xx status has exactly one failure line, and `/health` keeps its own (2026-12-23). **Never logged:** a panic's message, an error's message, statement text, a credential or connection string, a request body, customer information, a public code or any other value from the request, and an absolute or machine-specific path |
 | Start and stop, `event` is `started` or `stopped` | `port` |
 
 **Behaviour outside `local`.** The application starts only as `local` in M1. Where a later task describes what happens when it is not local, such as the secure-transport header or the scheduled call's refusal, that behaviour is built and tested when the first other environment is added. Nothing in M1 may treat an unknown environment as local, and it cannot, because an unknown value stops the start.
@@ -130,7 +141,7 @@ M1-01 has no request limit, no body limit and no repeating interval. Those arriv
 
 | Setting | Default |
 |---|---|
-| Requests for an address | 120 a minute on the public profile and menu. 60 a minute on session requests |
+| Requests for an address | 120 a minute on the public profile and menu, on one shared counter, approved on 2026-12-22. Every request to those paths is counted, whatever its method (2026-12-23). The limiter and its settings are built in M1-18, and M1-03 puts the two routes behind it. 60 a minute on session requests, still provisional |
 | Confirmations | 10 in ten minutes for an address. 5 in ten minutes for a contact number |
 | Most of one item on a cart line | 50 |
 | Text lengths | Pickup name 60 characters. Kitchen note 140. The words given to `find-items` 100 |
@@ -182,7 +193,7 @@ Nothing is created until a task needs it. `frontend/` appears with the first pag
 - There is one deployed service and nothing else to share code with. A workspace solves slow builds and shared libraries, and neither problem exists yet.
 - The application is a library with a small `main` that starts it. Integration tests in `backend/tests/` can only use a library, so this is needed, and it is still one package.
 - Module boundaries are kept by Rust's own visibility rules and by review.
-- **Development tools are not in the released binary.** Loading seed data, issuing a pairing code and playing a simulated call are Cargo examples in `backend/examples/`. They use the library, may use test-only dependencies, and are not part of the container image.
+- **Development tools are not in the released binary.** Loading seed data, issuing a pairing code and playing a simulated call are Cargo examples in `backend/examples/`. They use the library, may use test-only dependencies, and are not part of the container image. From M1-18 there is one more example, a test program with test-only routes that the tests start as a real process.
 - A workspace is reconsidered only if build times become a measured problem.
 
 | Module | Owns | May call |
@@ -285,7 +296,7 @@ A new dependency needs the owner's approval (AGENTS.md). **The owner approved th
 | `uuid` | 1 | 01 | The request identifier, and identifiers as a Rust type |
 | `thiserror` | 2 | 01 | Declaring error types |
 | `tower-http` | 0.7 | 04 | Response headers and serving the built frontend. Not used in M1-01 |
-| `chrono` | 0.4 | 02 | Times as a Rust type. A location's time zone is applied by PostgreSQL, so no time-zone library is needed |
+| `chrono` | 0.4 | 03 | First needed by M1-03. M1-02 did not need it and did not add it. Times as a Rust type. A location's time zone is applied by PostgreSQL, so no time-zone library is needed |
 | `sha2` | 0.11 | 06 | Hashing credentials before they are stored |
 | `hmac` | 0.13 | 06 | The private link's keyed hash |
 | `rand` | 0.10 | 06 | Making secrets and codes |
@@ -333,13 +344,14 @@ Not proposed: a state library, a component library, a styling framework, a brows
 
 ## 7. Build sequence
 
-Seventeen tasks. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
+Eighteen tasks. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
 
 | # | Task | Depends on | Tables introduced | Requests |
 |---|---|---|---|---|
 | M1-01 | Backend foundation and local development | | None | Health path |
 | M1-02 | Restaurant isolation | 01 | `restaurant`, `location`, `owner_account`, `admin_account` | |
-| M1-03 | Menu, hours and the public menu | 02 | `menu_category`, `menu_item`, `modifier_group`, `modifier_option`, `item_modifier_group`, `service_period` | C1, C2 |
+| M1-18 | HTTP foundation and reliability. It runs here, before M1-03 | 02 | None | None. Test-only routes in a test program |
+| M1-03 | Menu, hours and the public menu | 18 | `menu_category`, `menu_item`, `modifier_group`, `modifier_option`, `item_modifier_group`, `service_period` | C1, C2 |
 | M1-04 | Frontend shell and the menu page | 03 | None | |
 | M1-05 | Pricing and tax | 03 | None | |
 | M1-06 | Ordering session, cart and details | 05 | `ordering_session`, `quote`, `quote_line` | C3, C4, C5, C7 |
@@ -355,9 +367,9 @@ Seventeen tasks. The order gets a working web order as early as the dependencies
 | M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
 | M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-03 to M1-17 are Draft.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 to M1-17 are Draft.
 
-**Critical path:** every task from 01 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
+**Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
 **Two tasks are large, and are reviewed in two parts under one approval.** M1-06: the session, its credential and the cross-site checks first, then the cart and details. M1-10: the tracking request first, then the page. Each part is reviewed and committed before the next begins.
 
@@ -429,7 +441,7 @@ Every control the security design lists for M1, with its task. Its section E and
 | The secure-transport header | With the first deployed environment. The application starts only as `local` in M1 |
 | The header every changing request must carry, and the check of where a request came from | 06 for customer requests, 11 and 12 for screen requests |
 | A session must exist before a cart is priced | 06 |
-| A limit on requests for an address, counted in memory | 03 for the public pages, 06 for sessions and carts |
+| A limit on requests for an address, counted in memory | 18 builds it and 03 applies it to the public pages. 06 for sessions and carts |
 | A limit on confirmations, for an address and for a contact number | 08 |
 | Lengths and types of every input checked on the server, and free text stored and shown as text, never interpreted | Each task that takes input |
 | The customer session's lifetime: 2 hours without use, 24 hours at most | 06 |
@@ -498,7 +510,7 @@ Every external provider is simulated. No test needs a paid service, a provider a
 **Time in tests.**
 
 - **A deadline stored on a record** is read against the database clock, which is the only clock for deadlines. A test that needs time to have passed moves the stored time on the record. It does not replace the clock.
-- **A wait held in memory,** such as how recent a scheduler call must be, how often the runner wakes, a request limit's window, or how long a confirmation may be answered `processing`, is a setting. A test shortens it.
+- **A wait held in memory,** such as how recent a scheduler call must be, how often the runner wakes, or how long a confirmation may be answered `processing`, is a setting. A test shortens it. A request limit's window is a setting too, and its limiter takes the time as a value, so a test of the limiter passes the moments it wants (M1-18).
 - **A rule about the time of day,** such as opening hours, the business day and a sold-out item coming back, is a function that takes the moment as a value. A test passes the moment it wants. The request passes the database's current time.
 
 | Subject | Level | Task |
@@ -537,7 +549,8 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 |---|---|---|
 | M1-01 Backend foundation and local development | 8 | 3 |
 | M1-02 Restaurant isolation | 12 | 4 |
-| M1-03 Menu, hours and the public menu | 8 | 3 |
+| M1-18 HTTP foundation and reliability, which runs before M1-03 | 12 | 6 to 8 |
+| M1-03 Menu, hours and the public menu | 16 | 6 |
 | M1-04 Frontend shell and the menu page | 8 | 3 |
 | M1-05 Pricing and tax | 6 | 2 |
 | M1-06 Ordering session, cart and details | 14 | 4 |
@@ -552,28 +565,30 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-15 Call sessions | 9 | 3 |
 | M1-16 Voice operations and the simulated caller | 14 | 5 |
 | M1-17 Recovery tests, scenario suite and demonstration | 16 | 4 |
-| **Tasks** | **186** | **59** |
+| **Tasks** | **206** | **68 to 70** |
 
 | Founder hours | Optimistic | Realistic | Conservative |
 |---|---|---|---|
-| The seventeen tasks | 135 | 186 | 265 |
+| The eighteen tasks | 150 | 206 | 293 |
 | Problems that appear only when tasks meet | 8 | 15 | 30 |
 | Updating the handoff at the six checkpoints, and recording at the end which exit criteria are met and which stay open. The demonstration itself is in M1-17's hours | 4 | 6 | 9 |
-| **Total** | **147** | **207** | **304** |
+| **Total** | **162** | **227** | **332** |
 
 - **Corrected on 2026-12-21: task approvals had been counted twice.** They were in each task's hours and again in the last row, which was 8, 12 and 18. That row now holds only the handoff updates and the closing record. The warning for an allergy disclosed after acceptance (P-4) added one hour each to M1-08 and M1-13. Together the realistic total moved from 211 to 207.
+- **Revised on 2026-12-22: M1-03 was 8 founder hours and 3 Codex hours, and is now two tasks of 12 and 4, and 16 and 6.** The owner split the HTTP groundwork into M1-18. Before the split the owner accepted 22 and 8 for the combined task. The two together are 28 and 10. The difference is the cost of a second approval, review, verification report and closure, about four founder hours, and scope added after the 22 was set: two classes of database failure, each outage mechanism tested by itself, and the hours rules rewritten for the nights the clocks change. The realistic total moved from 207 to 227. The optimistic and conservative figures were moved in the same proportion. The owner accepted 12 and 4, and 16 and 6, on 2026-12-22, as planning figures and not limits. **Reconciled with the earlier baseline.** The 207 was 186 for the seventeen tasks, 15 for problems that appear when tasks meet, and 6 for the handoff updates. Only the task hours changed: 186, less the 8 that M1-03 had, plus 12 and 16, is 206. 206 + 15 + 6 is 227. The optimistic and conservative task hours keep their earlier ratio to the realistic figure, 135 and 265 against 186, which gives 150 and 293. With their own unchanged other rows, 8 and 4, and 30 and 9, the totals are 162 and 332. Each checkpoint moved by the same 20 hours, because both tasks come before every checkpoint after A. No other task's estimate was revisited, although M1-02 showed that the early tasks take more than one correction round.
+- **Revised on 2026-12-23: Codex's working time for M1-18 is 6 to 8 hours, from 4.** The independent review of M1-18 judged 4 optimistic, and the owner revised it. The founder's 12 hours for M1-18 stay. Codex's time is not added to the founder's, so no founder figure moves: 206 for the tasks, and 162, 227 and 332 in all. The checkpoints and the calendar figures do not move either. Codex's total for the eighteen tasks goes from 66 to between 68 and 70.
 - **Codex's working time is not added to the founder's.** It is elapsed time in which code is being written and tests run, much of it unattended. The founder hours already assume that Codex writes the code.
 - **Independent review** by Claude Code is included in the founder hours as the time the owner spends starting a review, reading its findings and deciding. The review itself takes about an hour of elapsed time for a task, and that hour is not a founder hour and is not added. Review time is counted once.
 - **Not included:** real voice testing, the real-tablet test, a cloud environment, and anything in M2.
-- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 207 is a little above it.
+- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 227 is above it.
 
 **Calendar,** by the delivery plan's own formula: months = hours ÷ (weekly hours × 4.33 − 5).
 
-| Hours a week | C: web order accepted (105 h) | D and E: on the order screen, to collection (140 h) | F: telephone order (170 h) | M1 complete (207 h) | Conservative (304 h) |
+| Hours a week | C: web order accepted (125 h) | D and E: on the order screen, to collection (160 h) | F: telephone order (190 h) | M1 complete (227 h) | Conservative (332 h) |
 |---|---|---|---|---|---|
-| 15 | 1.8 months | 2.3 | 2.8 | 3.5 | 5.1 |
-| 25 | 1.0 | 1.4 | 1.6 | 2.0 | 2.9 |
-| 40 | 0.6 | 0.8 | 1.0 | 1.2 | 1.8 |
+| 15 | 2.1 months | 2.7 | 3.2 | 3.8 | 5.5 |
+| 25 | 1.2 | 1.5 | 1.8 | 2.2 | 3.2 |
+| 40 | 0.7 | 1.0 | 1.1 | 1.3 | 2.0 |
 
 The hours at each checkpoint are the realistic task hours up to it, in the order of section 7.
 
@@ -626,7 +641,7 @@ Decided by the owner on 2026-12-21, except where the status says otherwise.
 | P-5 | A kitchen note sends the order to staff when it contains one of a short, fixed list of word stems, compared without regard to case: `allerg`, `anaphyl`, `epipen`, `intoleran`, `celiac`, `coeliac` | **Approved provisionally.** It is an added escalation only. It never replaces the explicit allergy question, and it is never used to infer that food is safe |
 | P-6 | This plan ends at "built and demonstrated locally". That is not the delivery plan's M1 exit. Its telephone criteria with a real voice candidate, and the tablet test, stay open and need their own authorization | **Approved** |
 | P-7 | The dependencies in section 6, including Docker Compose for local PostgreSQL, a Makefile, and a GitHub Actions workflow that only runs checks | **Approved.** The list in section 6 is approved. Each dependency is introduced only when its assigned task needs it. Exact stable versions and compatibility are verified during implementation, `Cargo.lock` is preserved, and nothing further is added without approval |
-| P-8 | The interface details and the values in section 2, to be added to the interface design when approved | **Approved for M1-01, with one modification.** `APP_ENV` accepts explicitly supported values only, and a missing, empty or unknown value is rejected. For M1-01 the application binds to loopback, and no deployment configuration is introduced. The health path is `GET /health` in every environment, which the owner chose on 2026-12-21 over `/healthz` because of Cloud Run's reserved paths, with no alias. **The rest of P-8 is pending,** and is needed before M1-03 |
+| P-8 | The interface details and the values in section 2, to be added to the interface design when approved | **Approved for M1-01, with one modification.** `APP_ENV` accepts explicitly supported values only, and a missing, empty or unknown value is rejected. For M1-01 the application binds to loopback, and no deployment configuration is introduced. The health path is `GET /health` in every environment, which the owner chose on 2026-12-21 over `/healthz` because of Cloud Run's reserved paths, with no alias. **On 2026-12-22 the owner approved the parts M1-18 and M1-03 use:** 404 for an unknown, invalid or undecodable public code and for a restaurant that is suspended or offboarded; 429 with `rate_limited`; 503 with `unavailable` for confirmed temporary database unavailability; 500 with `internal` for an unexpected failure and for a panic; the `request_failed` log event with its four kinds; no `Allow` header on a 404; 120 requests a minute for a client address on one counter shared by the public profile and menu, counted on the connection's own address with no forwarded header trusted, in bounded memory; C1's reasons `outside_hours` and `no_hours`; and an empty `notices` in C1. **On 2026-12-23 the owner revised the limit and the failure event for M1-18:** every request to a limited path is counted whatever its method, with 404 within the limit and 429 past it for a method the path does not take, and HEAD refused explicitly and answered with no body; every 5xx answer has exactly one failure event, with the kind `status` where no cause was recorded; and a limited route reached without a connection address is answered 500. The owner also approved, that day, the field names, naming conventions and structure of C1 and C2, with the clarifications recorded in section 13. **The rest of P-8 is pending,** and each part is needed before the task that first uses it |
 | P-9 | The telephone tasks and voice testing. Either authorize testing of a voice candidate before M1-15, so that the call notifications are built against a provider that has been tried; or build M1-15 against Telnyx's documented format and accept that its adapter may be rewritten | **Deferred.** To be decided before M1-15. No paid provider testing is authorized |
 | P-10 | A cart with no lines cannot be confirmed: the outcome is `incomplete`. And the provisional wording in section 2 | **Approved.** The wording stays provisional |
 | P-11 | Verification codes in M1: no verification step at all | **Approved, for the isolated, simulated M1 demonstration only.** The production requirement is unchanged: an unpaid web order needs a verified number (E6, ER2). It is built in M2, before any real order |
@@ -748,3 +763,176 @@ What the closure changed in this plan, and what it fixes for later tasks:
 - **Deferred by the owner:** the mislabelled reason when PostgreSQL ends a session during the health read, until before the first deployed environment; and a guard against views in the catalogue test, until the first task that introduces a view or a materialized view.
 
 The estimate for M1-02 was not revised, and the hours actually spent were not measured.
+
+### M1-03 split, and M1-18 added, on 2026-12-22
+
+**What happened.** A focused review of M1-03 before implementation found five blocking problems and twelve required corrections. The owner accepted them and M1-03 was rewritten as one task in two parts. A second review, by the `architecture-reviewer` with Claude Code's own reading, found that the first part could not be reviewed before the second, and twelve more corrections. The owner then split the task. Both tasks were Draft then.
+
+| Task | Holds |
+|---|---|
+| [M1-18](../../tasks/M1-18-http-foundation-and-reliability.md), HTTP foundation and reliability | The error table, the `Allow` header, the failure event, panic handling, an unexpected status, the request limiter, the connection's address, an undecodable path value, the settings, and a test program that proves them on a real process |
+| [M1-03](../../tasks/M1-03-menu-hours-public-menu.md), menu, hours and the public menu | The six tables, the seed, the rules for hours and the business day, C1 and C2, and proof that the two routes use what M1-18 built |
+
+**The number.** M1-18 was the next free number on `main`. The proposal to move to Go, set aside on the branch `migration/go`, uses M1-18 and M1-19 as working names for its own tasks. If that proposal is ever reopened, its tasks take new numbers. No existing task was renumbered.
+
+**The owner's decisions of 2026-12-22.** Each task lists its own. Together:
+
+| Subject | Decision |
+|---|---|
+| The split | Two tasks, each with its own approval, branch, review, verification report, pull request and closure. M1-03 depends on M1-18 being completed and merged |
+| Public errors | 404 for an unknown, invalid or undecodable code and for a restaurant that is suspended or offboarded. 429 past the limit. 503 for confirmed temporary database unavailability. 500 for an unexpected failure and a panic. `/health` unchanged |
+| The failure event | One sanitized event with four kinds: `panic`, `database`, `unavailable` and `status`. A panic's `detail` is `none` when no safe location can be established. This settles M1-01's observation O6 |
+| The limit | 120 a minute for a client address, one counter for C1 and C2, the connection's own address, no forwarded header, bounded memory with explicit removal. Proxy-aware addresses and a limit shared between instances are deployment considerations |
+| The size mark | `is_size` on `modifier_group`, with the link's mark held equal by the database, and one size group for an item |
+| Pricing | A size is shown as its full price, and the base price is never counted twice |
+| Archived sizes | An item with sizes and none left to show is left out of C2 |
+| C1 and C2 | Approved: what they hold, the field names, the naming conventions and the structure, with the reasons `outside_hours` and `no_hours` and an empty `notices`. Hours are written as minutes and evaluated as actual instants in the restaurant's time zone |
+| A required group that cannot be satisfied | An item is left out of the public menu when any required group, a size group or any other, has fewer options to show than its least. An optional group with no option is left out and its item stays. The backend keeps everything it needs to check an order independently |
+| The pricing contract | A size's price is a full price. Any other option's price is an addition. An item's starting price is never added to a size's. The server is the authority for every final price |
+| Reason codes | `outside_hours` and `no_hours` mean the same in C1 and on a refused confirmation. M1-08's wording was aligned. Its scope and its status did not change |
+| Logging and the limiter | `unavailable` is logged at `warn`. A panic's location is logged only as a path inside the package. A method a path does not take was left uncounted by the limiter in M1. **The owner replaced that on 2026-12-23,** in the next subsection |
+| Daylight saving | Settled now. A next ordering start is always later than the moment it is given at |
+| Estimates | 12 founder hours and 4 Codex hours for M1-18, and 16 and 6 for M1-03, accepted as planning figures and not limits. Section 10 reconciles the total. Codex's time for M1-18 became 6 to 8 hours on 2026-12-23 |
+
+**Where each earlier feasibility check went.** None was removed.
+
+| Earlier check, by its number in the M1-03 drafts | Now |
+|---|---|
+| 1 Zone conversion types | M1-03, F1 |
+| 2 Local time to an instant on the change dates | M1-03, F2 |
+| 3 Minutes past midnight | M1-03, F3 |
+| 4 The route's pattern in the log | M1-18, H1. M1-03 repeats it as a criterion on the real routes |
+| 5 The connection's address | M1-18, H2 |
+| 6 A second loopback address | M1-18, H3 |
+| 7 The logger with a query on every request | M1-18, H4. M1-03 repeats it as a criterion on the built program |
+| 8 The seed | M1-03, F4 |
+| 9 The policy's text | M1-03, F5 |
+| 10 The panic's location with the request's identifier | M1-18, H5 |
+| 11 The `Allow` header | M1-18, H8 |
+| 12 The size mark's foreign key | M1-03, F6 |
+| Proposed by the second review: each outage mechanism's logged result | M1-18, H9. M1-03 repeats the mechanisms as criteria on C1 and C2 |
+| Proposed: an undecodable path value through the real router | M1-18, H11. M1-03 repeats it as a criterion on C1 and C2 |
+| Proposed: the three pieces of middleware on one router | M1-18, H8 |
+| Proposed: a privilege taken away on a pooled connection | M1-18, H10. M1-03 repeats it as a criterion on `menu_item` |
+| Proposed: a test starts the built example | M1-18, H6 |
+| Proposed: the path of a panic inside a dependency | M1-18, H7 |
+
+**What changed in other documents.**
+
+- **The interface design** gained "Fixed by the HTTP foundation", an added example in its 503 row, and the proposed contract for C1 and C2 with five complete examples.
+- **The data design** gained the size mark and its keys, how prices combine with worked examples, and exact rules for hours, the next ordering start, the business day and the nights the clocks change.
+- **The security design** records the limit on the public pages and the two deployment considerations.
+- **This plan** gained three settings, the `request_failed` log line, the eighteenth task, `chrono` moved to M1-03, and revised estimates.
+- **M1-12** adds the one update grant that sold-out needs, on three columns.
+- **M1-04 to M1-16** had the sentence about P-8 in their headers corrected. **M1-08** had one sentence aligned with C1's reason codes. None changed status or scope.
+
+**For these two tasks the owner required** that a refusal is tested beside a success, that nothing depends on the hour a test runs at, that logs and side effects are verified on a real process, and that missing mandatory evidence counts as incomplete verification. Both tasks carry each. Whether they become rules for every later task is still the recommendation recorded under "M1-02 closed", and is not yet decided.
+
+**Technical facts checked on 2026-12-22,** by reading the downloaded source of the web framework and the database driver and PostgreSQL's and Cargo's official documentation and source: the framework answers an undecodable path value with 400; it adds `Allow` outside the application's layer; the pool retries a refused connection until its wait runs out (corrected on 2026-12-23: it also keeps trying after the codes `53300` and `57P03`, and returns any other failure to connect at once); PostgreSQL refuses a session to a database that does not allow connections with `55000`; a skipped local time takes the offset before the change and a repeated one is read as standard time; Cargo builds examples during `cargo test` and sets a path variable only for the package's binary. Also confirmed from PostgreSQL 18's source and its table of codes: a session ended by the administrator is told `57P01`. **Not known until run:** whether the database driver passes that code on or reports a lost connection first. Each of these is confirmed or refuted by a feasibility check before implementation.
+
+The two specifications were checked by Claude Code against the M1-01 and M1-02 implementation and against each other. The split and the corrections after the second review have not been independently reviewed.
+
+### M1-18 reviewed and corrected on 2026-12-23
+
+**What happened.** The `architecture-reviewer`, with Claude Code's own reading, reviewed M1-18 before implementation. The verdict was that changes were required before approval. Nothing needed redesign, and the task was found independent of M1-03. Two contradictions would have stopped Codex, and ten corrections and three optional improvements were listed. The owner decided the three open questions and authorized the corrections. M1-18 was still Draft then.
+
+**The owner's decisions of 2026-12-23.** The task lists them as decisions 10 to 15. Decisions 16 to 21 followed the two later reviews of that day and the approval, below.
+
+| Subject | Decision |
+|---|---|
+| The limiter and methods | Replaces the decision of 2026-12-22. Every request to a limited path is counted, whatever its method. Within the limit a method the path does not take is 404. Past it, 429. HEAD is refused explicitly and its response has no body. The shared counter, bounded memory and `/health` are unchanged |
+| A 5xx answer with no recorded cause | Every 5xx answer has exactly one failure event. Where no cause was recorded it has the kind `status` and the original status. A recorded cause is never logged twice. `/health` keeps its own logging |
+| A limited route reached without a connection address | 500 with `internal` and a failure event. No deliberate panic, no bypass of the limiter, the handler not run, no shared count |
+| Database failures | Classed by the step that failed. `begin`, `location_by_code` and `active_locations` may change so that the steps are separate, with unchanged results and protections. `55000` is tested in both steps |
+| Logging | The event's fields include `time`. A failure line and its `request` line are tied by the request's identifier, and tests show it |
+| Estimates | 12 founder hours stay. Codex's working time is 6 to 8 hours. Section 10 reconciles it |
+
+**How each finding was resolved.** All in the task file unless another document is named.
+
+| Finding | Resolution |
+|---|---|
+| B1 The classes needed the step that failed, and the task forbade the change | The three functions obtain their connection as a separate step and return the classified failure. One table gives the class for each step, and anything it does not name is unexpected |
+| B2 The limiter's method rule and HEAD | Settled by the owner's decision: one layer on the group counts every method. One shared way of registering a GET route refuses HEAD. GET, POST and HEAD are tested within and past the limit |
+| C1 No test separated the steps for one code | `55000` in both steps, in one test at the classifier, and a demonstration that the test fails when the step is ignored |
+| C2 The response helper could be weakened | It keeps every line and gains only the 429 row. A second helper serves every other body and HEAD |
+| C3 A 5xx with no recorded cause left no line | The fallback kind `status`, with four fixed test routes, in the tests' server and on a real process |
+| C4 The contract for test routes | Two groups. The existing one stays outside every limiter. A new, limited one is given the application's database handle and is behind the public pages' limiter. The limiter is created where the router is built |
+| C5 Cases missing from the real-process list | The four status routes and `GET /probe/%FF` are on it |
+| C6 A limited route without a connection address | Settled by the owner's decision, with a regression test |
+| C7 The process helpers | The real-process tests live in `foundation.rs` and reuse them. `start_backend` keeps its name, arguments and behaviour |
+| C8 The field `time` | In the event's table |
+| C9 Two inaccurate sentences | H9's evidence is the driver's error. The retry sentence names `53300` and `57P03` |
+| C10 Two loose ends | M1-07 had no word about a panic and now owns it, as a proposal in its scope. The security design now lists two deployment considerations, which is what this section already said |
+| O1 Timeouts and the port | A short wait for mechanisms 1 and 2 only. Mechanism 1 holds its port with a socket that is bound and does not listen |
+| O2 Test gaps | A seventh mechanism gives `io`. An unexpected 4xx and 5xx are both tested. The two concurrency scenarios have criteria |
+| O3 Simpler removal | A pass runs only when the table is full and a new address arrives, and not again before the earliest end among the held entries. No pass while the table has room, and no repeated pass over a table full of live entries |
+
+**The feasibility checks.** The eleven stay. H8 now also covers POST and HEAD through one layer on a group. H9's evidence is the driver's error, and it covers the seventh mechanism. Three were added: H12, `lastval()` gives `55000` on an open session; H13, the panic handler reaches the right request from a spawned task; H14, a refused session is returned at once. Every check now states that it needs nothing the task builds.
+
+**Technical facts checked on 2026-12-23,** by reading the downloaded source of the web framework and the database driver, and PostgreSQL 18's source:
+
+- A layer placed on a group of routes is applied to each route's whole method table, including its answer for a method it does not take. A path that matches no route does not pass through it when the layer is on the routes only, or when the router sets its own fallback, as it does today.
+- The framework runs a route's GET handler for HEAD unless the route names HEAD.
+- The pool keeps trying until its wait runs out after a refused connection and after the codes `53300` and `57P03`. It returns any other failure to connect at once. An idle connection that fails its check is discarded and a new one is opened in the same call.
+- The pool's own way of opening a transaction is obtaining a connection and then a statement.
+- `lastval()` with no earlier `nextval()` in the session raises `55000`. The schema has no sequence.
+
+**Not known until run:** whether the driver passes `57P01` on or reports a lost connection first; whether a connection closed by the other end surfaces as an input or output error at once; whether a port that is bound and not listened on refuses connections on the founder's computer.
+
+**What changed in other documents.** The interface design and the security design carry the revised limiter rule and the one failure line for every 5xx answer. [M1-03](../../tasks/M1-03-menu-hours-public-menu.md) had four sentences aligned with the limiter rule and with where the limiter is created. [M1-07](../../tasks/M1-07-durable-jobs.md) gained one proposed bullet. Neither changed status.
+
+**A second review, the same day.** After those corrections the owner asked for the review again. The `architecture-reviewer`, with Claude Code's own reading, found no Critical or High finding and nothing to redesign. One contradiction and seven corrections remained. The owner approved them, with one decision.
+
+| Finding | Resolution |
+|---|---|
+| B1 Mechanism 6 could not give its result. The test routes were in a file the test program could reach only through `..`, which the safe-location rule logs as `none` | The test program is a directory under `backend/examples/` that holds its main file and the routes file. The tests include the routes from there |
+| C1 A location kept in one place for the whole process passed every test | A pair of panic routes at different lines, held so that neither request ends until both have panicked. The test fails with a shared location, and that is demonstrated. The third review, below, made the demonstration twenty consecutive runs |
+| C2 Taking `begin`'s two steps separately rested on an untested assumption about the driver | The owner's decision below, and a new check, H15 |
+| C3 Two traps in the limiter's group layer | H8 names both: a group with no route, which the application has until M1-03, and a path that matches no route |
+| C4 The public pieces for the test program | The shared GET registration, the shared path reader and the start-up function are named |
+| C5 The probe route left three things open | 200 with `{"ok":true}` for an active location, 404 for a missing or inactive one, and tests seed with the existing `fixture` and the two existing `dev/` files |
+| C6 The concurrency tests could pass on one thread | Several operating-system threads at the limiter, and a runtime of several worker threads on the tests' server |
+| C7 Four disagreements between documents | The handoff's date, the sentence about a limit's window in section 9, one clause in the interface design, and the list of `detail` forms |
+| O1, O2 | A response to HEAD has no body by the framework's own doing, so it is asserted and not demonstrated. `commit` and `rollback` keep their signatures |
+
+**The owner's decision on the driver** (decision 16 in the task). `begin` may open its transaction with SQLx's hidden `Transaction::begin` on a connection already obtained. It is used in one place in the database layer, with the reason and the upgrade risk written beside it. The transaction's ownership, restaurant isolation, clean-up, and the signatures of `commit` and `rollback` are preserved. No transaction handling is written by hand. **When SQLx is upgraded, the permanent test of an abandoned `begin`, added after the third review, and M1-02's five clean-up tests must pass before the upgrade is accepted.**
+
+**The feasibility checks are now fifteen.** H1 to H14 stay. H8 and H13 were extended. H15 is new: it calls the constructor directly and checks clean-up after a drop and after a cancellation. If it fails, Codex stops and reports.
+
+**Checked in source for this round:** the driver's transaction constructor is public and marked as hidden, and the pool's own call uses it; a layer on a group's routes only leaves the fallback alone and panics on a group with no route, and a layer on the whole group also wraps its fallback; the framework empties the body of a response to HEAD. **Not known until run:** what path the compiler reports for a panic in a file inside an example's directory.
+
+**Not adopted,** because the owner required every check and the limiter's rule kept: folding H5 into H13 and H10 into H9, dropping H3, and dropping the rule that no pass is made before the earliest end. **Estimates are unchanged** until the feasibility checks have run. **For M1-03's own review:** its new seed helper, added to the shared seed file, may be unused in the test files that include that file.
+
+**A third review, the same day.** The `architecture-reviewer`, with Claude Code's own reading, again found no Critical or High finding and nothing to redesign in what the application does. Every finding was in the tests. The owner approved the corrections with four decisions, 17 to 20 in the task.
+
+| Finding | Resolution |
+|---|---|
+| B1 The pair of panics could stall, and then passed without forcing the order. A thread blocked in a clean-up can leave the second request unread until the wait runs out | The wait is made with the runtime's own call for blocking in place. The overlap is verified. At first this was by the time each answer took. With the approval the owner required recorded evidence, so the two clean-ups leave a record the test reads. The clean-up cannot panic. The pair is requested only on the real process |
+| C1 "No `Allow` header on every route" was proved only for routes registered the shared way | A route registered directly with the framework is tested too |
+| C2 The upgrade rule named a disposable check | A permanent test of an abandoned `begin`, in `db`'s own tests. The upgrade rule names it with M1-02's five clean-up tests. H15 accepts a replaced session |
+| C3 Half of the classification table had no test | The table's rows are tested with values |
+| C4 "No header is read" had no test | Requests with different forwarded headers share one counter |
+| C5 A panic outside a request had no criterion | The owner's decision 18: a test route, and a test that the process keeps serving |
+| C6 The concurrency criteria gave no numbers | Thread counts, request counts and repetitions are stated. The test on several worker threads asserts statuses only |
+| C7 Four small rules | A marker in the routes file gives a panic's expected line. `detail` is always text. The level of each failure line is asserted. The process helper's settings may replace the number of worker threads |
+| C8 Three disagreements | This section's list of facts, the count of decisions here and in the handoff, and one sentence and one stop rule in M1-03 |
+| O1, O2 | H3 says what its added test asserts. The review checks by reading that a panic's location travels with the request's task |
+
+**The owner's decisions.** 17: the demonstration is twenty consecutive runs failing for the right reason with the wrong design, and twenty passing with the right one. A run in which a wait ran out, or anything else failed, does not count. `make check` runs the test once. 18: the test route for a panic outside a request. 19: no fourth full review, and no further full review unless a genuine architectural blocker is found; a focused consistency check, and then Codex's feasibility checks. 20: how a test is built is Codex's decision within the approved architecture and scope, and the remaining findings are requirements and acceptance criteria for Codex to meet during development.
+
+**Checked in the runtime's source for this round:** giving a worker thread its next task wakes no other thread when that thread had none waiting; only one thread watches for network input; the call for blocking in place hands the thread's work to another thread and refuses to run on a runtime of one thread. **Not known until run:** that blocking in place works inside a clean-up while a panic unwinds. H13 tests it and stops if it does not.
+
+The fifteen feasibility checks, the production design, the scope and the estimates are unchanged. This round was checked for consistency by Claude Code across the documents. By the owner's decision it is not independently reviewed again.
+
+**Approved on 2026-12-23.** The owner approved M1-18, accepted the corrections with decisions 19 and 20, and accepted the estimate of 12 founder hours and 6 to 8 hours of Codex's working time. The task records the approval as decision 21:
+
+- Codex runs all fifteen feasibility checks and implements only after the required checks pass. A check that reveals a genuine design conflict stops the work and is reported for review.
+- Codex may use an equivalent test technique, provided that every acceptance criterion stays intact, no existing protection or assertion is weakened, every stop condition is respected, the technique is described in the report, and no unauthorized dependency is introduced.
+- For H13, the overlap of the two panics is shown by observable synchronization evidence. Timing alone is not proof. The task was changed to say so: the two clean-ups leave a record the test reads.
+- No further pre-implementation review unless a genuine architectural blocker is found.
+
+M1-03 stays Draft. It has not been independently reviewed since the split.
+
+**Amended after runtime verification, on 2026-12-23.** Runtime verification of the implementation found one defect, recorded as **RT-R2** to keep it apart from the static review's findings. The runtime verification report `M1-18-final-runtime.md`, kept outside the repository, calls it R2 and sets it against its rows C07 and C16. With a refused database session both programs answered 503. At `LOG_LEVEL` `warn` the `request` line was missing, and at `error` the failure line was missing as well. The cause was a gap in the specification as much as in the code: this plan gave `LOG_LEVEL` no meaning, M1-01 was accepted with the level filtering every event, and M1-18's decisions 7 and 11 could not both hold at `error`. The owner decided it, as decision 22 of the task: the five operational events, `started`, `stopped`, `request`, `request_failed` and `health_failed`, are always written at their approved levels, and `LOG_LEVEL` governs only additional diagnostic application events. Fields, confidentiality protections, the exclusion of SQL and the levels are unchanged. This changes what M1-01 was accepted with, by the owner's decision. M1-18 stays Approved, no settled decision is reopened, and there is no further pre-implementation review. Section 2 carries the rule.
+
+**Closed on 2026-12-24.** Codex corrected RT-R2, a full static review found no required finding, and Codex's runtime verification passed all 54 rows with 63 tests in each of two gates. The owner accepted M1-18 on 2026-12-24, with four optional findings deferred, and added one of them to the security design as a third deployment consideration: a limiter table full of live addresses refuses every new address. Claude Code then verified the implementation commit in a clean checkout. The record is under "Completion" in the task file. M1-03 stays Draft, and starts only when M1-18 is merged into `main`.

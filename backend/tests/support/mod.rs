@@ -20,13 +20,33 @@ impl Drop for Server {
     }
 }
 impl Server {
-    pub async fn start(mut config: Config, known: &'static [&'static str], extra: Router) -> Self {
+    pub async fn start(config: Config, known: &'static [&'static str], extra: Router) -> Self {
+        Self::serve(config, known, extra, Router::new(), true).await
+    }
+    pub async fn serve(
+        mut config: Config,
+        known: &'static [&'static str],
+        extra: Router,
+        limited: Router<Database>,
+        addresses: bool,
+    ) -> Self {
         config.port = 0;
         let listener = http::listen(&config).await.unwrap();
         let addr = listener.local_addr().unwrap();
         assert!(addr.ip().is_loopback());
-        let router = http::router(Database::new(&config, known), extra);
-        let task = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let router = http::router(Database::new(&config, known), extra, limited, &config);
+        let task = tokio::spawn(async move {
+            if addresses {
+                axum::serve(
+                    listener,
+                    router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+                )
+                .await
+                .unwrap()
+            } else {
+                axum::serve(listener, router).await.unwrap()
+            }
+        });
         Self {
             base: format!("http://{addr}"),
             client: Client::builder()
@@ -56,6 +76,7 @@ impl Server {
         } else {
             let (code, message) = match status {
                 404 => ("not_found", "Not found."),
+                429 => ("rate_limited", "Too many requests."),
                 500 => ("internal", "Internal error."),
                 503 => ("unavailable", "Service unavailable."),
                 _ => panic!("unexpected test status"),
@@ -111,4 +132,39 @@ impl Logs {
         assert_eq!(events.len(), 1);
         assert_eq!(events[0]["reason"], reason);
     }
+}
+
+#[path = "../../examples/probe/routes.rs"]
+pub mod routes;
+
+pub async fn send(
+    client: &Client,
+    base: &str,
+    method: Method,
+    path: &str,
+) -> (u16, reqwest::header::HeaderMap, Vec<u8>) {
+    let caller = Uuid::now_v7();
+    static NEXT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+    let ip = format!(
+        "192.0.2.{}",
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let r = client
+        .request(method, format!("{base}{path}"))
+        .header("X-Request-Id", caller.to_string())
+        .header("X-Forwarded-For", &ip)
+        .header("Forwarded", format!("for={ip}"))
+        .send()
+        .await
+        .map_err(|_| ())
+        .expect("local request");
+    let id = Uuid::parse_str(r.headers()["x-request-id"].to_str().unwrap()).unwrap();
+    assert_eq!(id.get_version_num(), 7);
+    assert_ne!(id, caller);
+    assert!(!r.headers().contains_key("allow"), "unexpected Allow");
+    (
+        r.status().as_u16(),
+        r.headers().clone(),
+        r.bytes().await.unwrap().to_vec(),
+    )
 }
