@@ -1,6 +1,6 @@
 # M1-18: HTTP foundation and reliability
 
-Status: Approved by the owner on 2026-12-23. Authorized for implementation by Codex, within this scope, after the fifteen feasibility checks pass. Created on 2026-12-22, when the owner split M1-03 in two. Independently reviewed three times on 2026-12-23 before approval, with the owner's decisions of each round applied. Amended on 2026-12-23 with decision 22, after runtime verification found RT-R2. The task stays Approved.
+Status: Completed. Accepted by the owner on 2026-12-24. It was approved by the owner on 2026-12-23 and implemented by Codex within this scope, as amended by decision 22. "Completion", at the end, records the outcome.
 
 | | |
 |---|---|
@@ -428,3 +428,80 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 ## How this task moves
 
 As the plan's section 11 sets out, and with the owner's existing review, verification and closing procedures. The owner approved this task by itself on 2026-12-23. Codex runs the fifteen feasibility checks, implements on the branch above only after the required checks pass, and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed. M1-03 does not start before that merge.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-24.** This section records the outcome. When the task was closed, nothing above it was changed except the status line.
+
+- **Decision 22 commit:** `40e2488f23b0c46d6c7966c08990e27497821e2f`, "docs: record decision 22 on operational log events (M1-18)", on the branch `task/M1-18-http-foundation-and-reliability`. Two files.
+- **Implementation commit:** `1e803dc0c97c6682937b3f0d67e0b63ee3e2f5ed`, "feat(backend): add HTTP foundation, failure events and request limiter (M1-18)". Twelve files, three of them new: the limiter and the two files of the test program. This is the commit that was verified.
+- **Independent review:** Claude Code's static reviews with the `architecture-reviewer`, on 2026-12-23. The first found one required finding, R1: the permanent test of an abandoned `begin` asserted "no open transaction" only on the driver's own counter. Codex added an assertion on the server's state, and a recheck closed it. A full review after the logging correction found no required finding. The committed files are byte for byte the ones reviewed. The review report is not kept in the repository.
+- **Runtime verification by Codex, 2026-12-23:** `make db-up`, `make migrate` and `make check` passed, the gate twice, each time with 63 tests and none failed, ignored or filtered: 21 in the library, 29 in the foundation tests and 13 in the isolation tests. All 34 tests inherited from M1-01 and M1-02 passed, and the comparison with the last commit showed no earlier assertion changed. All 54 rows of the acceptance matrix passed. The report is kept outside the repository.
+- **Clean checkout by Claude Code, 2026-12-24:** in a fresh clone of the implementation commit, with its own database, volume and port and a build from nothing, `make db-up`, `make migrate` and `make check` passed with the same 63 tests, and wrote nothing. Through `make run`, `GET /health` answered 200, and `POST /health`, `HEAD /health` and `GET /missing` answered 404 with no `Allow` header and, for HEAD, no body. Each response carried its own version 7 identifier, and each had exactly one `request` line with that identifier, between `started` and `stopped`. With `LOG_LEVEL` at `error` and the database refusing sessions, the built program wrote `health_failed` at `warn` and then `request`, and the test program wrote `request_failed` of the kind `unavailable` with `55000` and then `request`, each pair with the response's identifier, and both wrote `started` and `stopped`. Standard error was empty, and no connection text or statement text appeared. The temporary database and clone were removed.
+- **No checkpoint** is assigned to this task.
+
+### The runtime finding RT-R2
+
+The first runtime verification failed on one point. With `LOG_LEVEL` at `warn` the `request` line was missing, and at `error` the failure line was missing as well. The plan had given `LOG_LEVEL` no meaning, M1-01 had been accepted with the level filtering every event, and decisions 7 and 11 could not both hold at `error`. The owner settled it with decision 22. The five operational events now go to a target of their own that the filter passes at every level. The two real-process tests at `info`, `warn` and `error` failed with the old filter, by timing out while waiting for `started`, and pass as built.
+
+### What the fifteen feasibility checks found
+
+As Codex reported them. They were run before implementation, in disposable programs and databases that were then removed.
+
+| # | Found |
+|---|---|
+| H1 | The route logged for a path value was the pattern, `/probe/{code}`. The marker value appeared in no output |
+| H2 | The connection's address, `127.0.0.1`, was seen in both ways of serving |
+| H3 | A client could not connect from a second loopback address on macOS without changing the system. Two addresses are tested at the limiter with values, and no HTTP test of two addresses was added |
+| H4 | With a query on every request, at `info` and at `debug`, every request had its one line and no statement text appeared |
+| H5 | A panic's location and the request's identifier were both available, with nothing on standard error |
+| H6 | A test started the example that the same `cargo test` had built, and a routes file shared with a test file compiled under the lint gate |
+| H7 | A panic inside a dependency or the standard library reported an absolute path, which the rule turns into `none` |
+| H8 | One router removed `Allow`, logged the pattern, saw the address and counted GET, POST and HEAD through one layer. HEAD did not run the GET handler. Unmatched paths were not counted, and an empty group started |
+| H9 | Mechanisms 1 and 2 gave the pool's timeout, 3 a database error `55000`, 5 a database error `42501`, and 7 an input or output error. A session ended by the administrator gave a database error `57P01` |
+| H10 | A privilege taken away was refused with `42501` on the pooled connection that had just succeeded |
+| H11 | The framework's own path reading gave 400 for undecodable bytes, and the shared reader gave 404 |
+| H12 | `SELECT lastval()` gave a database error `55000` on an open session |
+| H13 | With the location carried by the request's task, twenty pairs of overlapping panics each had their own location. With one shared location, twenty pairs each had a wrong one. Blocking in place inside the clean-up worked with one worker thread. A panic with no request wrote nothing |
+| H14 | A refused session returned in about 17 milliseconds. A held port ended at the three-second wait |
+| H15 | The driver's hidden constructor on a pool of one left no open transaction and no restaurant setting after a commit, a drop, a cancellation during a statement and an abandoned opening. The session was replaced once |
+
+### The definition-of-done demonstrations
+
+Each was shown in a disposable copy with one change, and was not committed. Codex's report holds the forty failing runs.
+
+- **The log-level tests failed** with the operational events filtered by `LOG_LEVEL`, and passed as built.
+- **The test of the pair of panics** passed twenty consecutive runs as built. With one location shared by the whole process it failed twenty consecutive runs, each on a wrong location, with both clean-ups recording that they overlapped.
+- **The panic tests failed** when the event was not written, when the marker message reached either stream, and when the panic handler was made to need a request.
+- **The outage tests failed** when a refused session was classed as unexpected, when a missing privilege was classed as unavailable, and when `55000` was given one class whatever the step.
+- **The method and path tests failed** when the `Allow` header was kept, when a GET route was registered without the shared way, and when a path value was read without the shared way.
+- **The status tests failed** when an unexpected status kept its number, when a bare 500 wrote no failure line, and when a recorded cause also wrote a `status` line.
+- **The limit's tests failed** when the window was never renewed, when two limited routes had separate counters, when a method the path does not take was not counted, when a forwarded header was trusted, and when a request with no connection address was let through.
+- **The test of an abandoned `begin` failed** when a transaction was left open on the server: it reported `idle in transaction`.
+
+### Equivalent techniques, under decision 21
+
+Codex described each in its report. The limiter reads a clock under its lock, so that time advances in the order admissions are counted. The clean-ups' record of the overlap is two JSON lines on the test program's standard output. The statement half of the `55000` test runs `lastval()` through the pool and converts the error. `begin` is abandoned by a count of polls, and a second session reads the server's state. Successive fresh servers show that each application has its own count. The log-level tests stop the program with an interrupt signal sent by the system's `kill` command.
+
+### What this task fixes for later tasks
+
+- A route that takes GET is registered with `http::get`, which also refuses HEAD. A value in a path is read with `http::PathValue`.
+- A handler returns the classified database failure and does nothing else with it. A driver's error from a statement converts with `?`.
+- A status the application returns needs a row in the error table. Without one it is answered 500 and logged with the kind `status`.
+- A public route joins the limited group where the router is built.
+- An operational event is written to the operational target, so that it appears at every `LOG_LEVEL`. A diagnostic event must name the application's diagnostic target exactly, or it is never written.
+- When SQLx is upgraded, `abandoned_begin` and M1-02's five clean-up tests must pass before the upgrade is accepted.
+
+### Observations carried forward
+
+None of these changes this task's scope or its acceptance. The identifiers are those of the last review. The owner deferred all four on 2026-12-24.
+
+| Item | Observation | What happens with it |
+|---|---|---|
+| O1 | A path value of `%00` decodes, reaches the lookup, and would be answered 500 where 404 is meant. No route of the application is affected yet | M1-03, which already requires a public code's form to be checked before the lookup |
+| O2 | A test run that selects targets does not rebuild the test program, so it can exercise an old build. `make check` is not affected | Any filtered run in a verification report builds the example first, as Codex's did |
+| O3 | A limiter table that is full of live addresses refuses every new address until an entry ends, which is the approved rule for M1 | Before the first deployed environment. The security design now lists it as a third deployment consideration |
+| O4 | A diagnostic event written without the application's exact target would never appear. M1 has no diagnostic event | When the first diagnostic event is added |
+| A panic after the caller has gone | By reading, and not tested: if a caller disconnects before its handler panics, no line is written for that panic | Nothing planned |
+| A panic in background work | Not covered here. M1-07 owns it, and its task carries a proposal | M1-07 |
+| Verified locally only | Everything here ran on the founder's computer | When a cloud environment exists |
