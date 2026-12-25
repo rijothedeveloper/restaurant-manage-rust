@@ -1,15 +1,15 @@
 # M1-03: Menu, hours and the public menu
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation. Rewritten on 2026-12-22: the owner split the HTTP groundwork out into M1-18, and both rounds of review corrections are applied. The owner approved the C1 and C2 contract on 2026-12-22, with three clarifications that are applied here. Four sentences were aligned on 2026-12-23 with the owner's decisions for M1-18 about methods and the limiter.
+Status: Completed. Accepted by the owner on 2026-12-24. It was approved by the owner on 2026-12-24 and implemented by Codex within this scope. "Completion", at the end, records the outcome. Rewritten on 2026-12-22, when the owner split the HTTP groundwork out into M1-18. Independently reviewed on 2026-12-24, against M1-18 as merged, and corrected with the owner's decisions of that day before approval.
 
 | | |
 |---|---|
 | Runs | After M1-18 and before M1-04 |
-| Depends on | M1-18, completed and merged into `main`. Through it, M1-02 |
+| Depends on | M1-18, completed and merged into `main` on 2026-12-24. Through it, M1-02 |
 | Branch | `task/M1-03-menu-hours-public-menu` |
-| Owner's decisions | The size mark, pricing, an item whose sizes are all archived, what C1 and C2 hold, the reasons and notices in C1, the limit on C1 and C2, the answers for each failure, and daylight saving. Decided on 2026-12-22 and listed below |
+| Owner's decisions | The size mark, pricing, an item whose sizes are all archived, what C1 and C2 hold, the reasons and notices in C1, the limit on C1 and C2, the answers for each failure, and daylight saving. Decided on 2026-12-22 and 2026-12-24 and listed below |
 | Checkpoint | None |
-| Estimate | Founder 16 hours. Codex about 6 hours of working time. Review about 2 hours, more for a correction round. Accepted by the owner on 2026-12-22 as a planning figure, not a limit. Codex's and the review's time are not founder hours and are not added |
+| Estimate | Founder 16 hours. Codex about 8 to 12 hours of working time, which the owner revised from 6 on 2026-12-24. Review about 2 hours, more for a correction round. Planning figures, not limits. Codex's and the review's time are not founder hours and are not added |
 
 ## Objective
 
@@ -42,6 +42,18 @@ These are the first business routes. They use the HTTP foundation that M1-18 bui
 | 10 | The pricing contract: a size's price is a full price, any other option's is an addition, an item's starting price is never added to a size's, and the server is the authority for every final price |
 | 11 | `outside_hours` and `no_hours` mean the same in C1 and on a refused confirmation in M1-08. This task builds only C1 |
 
+Decided on 2026-12-24, after the independent pre-implementation review:
+
+| # | Decision |
+|---|---|
+| 12 | **An occurrence lost to a clock change is passed over.** An occurrence whose ordering stop, once PostgreSQL has resolved it, is not after its ordering start is left out of both answers: it never makes the location able to take an order, and it is never the next ordering start |
+| 13 | **What is fixed and what is Codex's to decide,** as in M1-18. Fixed: the architecture and business rules, the C1 and C2 contract, the acceptance criteria, the feasibility checks, the stop conditions, the permitted files, and the required verification and demonstrations. Codex may choose equivalent test mechanics and implementation techniques within the approved design, and reports them. No acceptance criterion and no existing protection is weakened |
+| 14 | Estimates: 16 founder hours, and 8 to 12 hours of Codex's working time |
+| 15 | Night Owl's seed menu is three representative items, as long as every required case, the tests of separation between restaurants, and the approved interface examples stay intact |
+| 16 | **A malformed public code is refused before any database lookup,** on both routes, for `%00` and for an ordinary malformed code. Removing the check must make its regression test fail for that reason |
+| 17 | Every protection and test of M1-01, M1-02 and M1-18 is preserved. The one exception is the three lists in the catalogue test that the file table names |
+| 18 | **Approval, 2026-12-24.** The owner approved this task, with decisions 12 to 17 and the corrections applied. Codex runs the six feasibility checks, and implements only after they pass. The feasibility checks, the acceptance criteria, the stop conditions and the scope are as written here. M1-18's deferred finding O1 stays pending until this task's runtime verification confirms that a malformed code is refused before the lookup |
+
 ## Scope
 
 **Migrations.** Two files: the five menu tables, and `service_period`. Each enables row-level security, creates the standard policy and makes its grants in the same file as its tables, as M1-02 requires.
@@ -55,19 +67,21 @@ These are the first business routes. They use the HTTP foundation that M1-18 bui
   - each option, with its stored addition, its archived mark and, in a size group, the full price of the item at that size.
 - **Reading a location's hours,** as occurrences (below).
 - **Rules about time,** as functions over values. They read no clock and no database.
+- The two reads, the rules about time and the two builders in `http` are public, because tests outside the crate call them.
 
 **Hours, as occurrences.** The exact rules are in the data design, "Hours, exactly" and "The business day, exactly". In short:
 
 - A period is stored as a weekday and four counts of minutes on the location's wall clock.
 - An **occurrence** is one period on one local date. PostgreSQL turns its four local times into four instants, using the location's named time zone. One statement returns the occurrences for the local dates from the day before a moment to fourteen days after it.
 - The rules then compare instants only: whether the location is open, whether it can take an order, the next ordering start, the business day, and whether an item is sold out. They take the occurrences, the moment and the moment's local date.
+- **An occurrence lost to a clock change is passed over** (decision 12). When the ordering stop that PostgreSQL resolved is not after the ordering start it resolved, as for an ordering window wholly inside the hour a spring change skips, the occurrence never makes the location able to take an order and is never the next ordering start. The next one is then that of a later occurrence.
 - No time-zone library is added. PostgreSQL does every conversion, in both directions.
 - A request passes the database's current time as the moment. A test passes the moment it wants. M1-08 will pass a pickup time.
 
 **The two requests,** in `http`'s ordering part: C1 `GET /api/v1/o/{code}` and C2 `GET /api/v1/o/{code}/menu`, as "C1 and C2 in detail" defines them. One function builds each answer from a location and a moment, so that a test can ask for the answer at a chosen moment. The route passes the database's current time.
 
 1. The route is behind the public pages' limiter from M1-18. C1 and C2 share its counter.
-2. The code is read with M1-18's shared reading of a path value. A code that cannot be decoded, or is not in the public code's form, is 404.
+2. The code is read with M1-18's shared reading of a path value. A code that cannot be decoded, or is not in the public code's form, is 404. The form is the one in the plan's section 2: 3 to 40 characters, lowercase ASCII letters, digits and hyphens, with no hyphen first or last. **It is checked before the lookup,** so a value outside the form never reaches the database and writes no failure line (decision 16). M1-18's deferred finding O1 stays pending until this task's runtime verification confirms it.
 3. The location is found with the lookup function. None, or one that is not active: 404.
 4. The restaurant's transaction is opened, with the location. A restaurant whose status is not `active`: 404.
 5. The answer is read and built. Display text for money is made by one function in `http`, which every later response uses.
@@ -91,9 +105,9 @@ HEAD and every other method on either path is a 404 within the limit and a 429 p
   | Group Sweetener, optional, on Masala Chai | `8004-000000000308` | Least 0, most 1. One option, Jaggery (`8005-000000000318`, addition 25), archived |
 
   Every identifier begins `01900000-0000-7000-`. In the example's rows: every item is taxable and needs no staff; Masala Dosa's other spoken name is "masala dosai"; Plain Dosa is sold out until restored.
-- **All Hours,** the first, is open and taking orders at every minute of the week: seven periods from 0 to 1440. Its menu has about three categories and a dozen items with Indian dish names, including an item that needs staff, an item that is not taxable, and other spoken names.
+- **All Hours,** the first, is open and taking orders at every minute of the week: seven periods from 0 to 1440. Its menu has about three categories and a dozen items with Indian dish names, including an item that needs staff, an item that is not taxable, other spoken names, and one modifier group that two items use.
 - **Its second location, the Annex, which is not active,** has a small menu of its own and one period that the first location does not have, so that separation by location is tested for the menu and for the hours.
-- **Night Owl,** the second, has the eight periods of the interface design's C1 example: none on Monday, dinner on Tuesday, lunch and dinner on Wednesday and Thursday, a period that closes after midnight on Friday and Saturday, and lunch on Sunday. Each stops taking orders before it closes. Its menu is like the first restaurant's.
+- **Night Owl,** the second, has the eight periods of the interface design's C1 example: none on Monday, dinner on Tuesday, lunch and dinner on Wednesday and Thursday, a period that closes after midnight on Friday and Saturday, and lunch on Sunday. Each stops taking orders before it closes. Its menu is three representative items (decision 15): one with sizes, one with a required group that is not a size, and one with no group.
 - The seed stays repeatable. A second `make seed` changes nothing and says so. Seeding again brings a changed row, a sold-out mark included, back to the file's value.
 
 ## Files this task may change
@@ -112,11 +126,11 @@ Nothing else that M1-01, M1-02 or M1-18 created is changed.
 | `backend/Cargo.toml`, `backend/Cargo.lock` | `chrono`, which the plan's list allows. Nothing else |
 | `dev/` | Two new seed files. No existing file is changed |
 | `backend/examples/seed.rs` | The two new files, in order |
-| `backend/tests/support/seed.rs` | **`seeded()` is not changed.** One more helper loads the same two files and then the menu and the hours, with constants for the new fixed identifiers |
-| `backend/tests/isolation/catalogue.rs` | Three written lists only: the tables that must exist; the tables the application's role may read; and the list of composite keys, which becomes pairs of a table and a key's definition so that it can hold the keys below. No exemption is added, and the function list does not change |
-| New files under `backend/tests/` | Tests for this task |
+| `backend/tests/foundation.rs`, `backend/tests/support/mod.rs` | New tests and new helpers only, so that the HTTP tests and the built-program tests reuse the helpers that start a program and check its responses and log lines. No existing test, helper or assertion is changed, moved or removed |
+| `backend/tests/isolation/catalogue.rs` | Three written lists only: the tables that must exist; the tables the application's role may read; and the list of composite keys, which becomes pairs of a table and a key's definition so that it can hold the keys below. No exemption is added, and the function list does not change. This is the one approved change to an earlier assertion (decision 17) |
+| New files under `backend/tests/` | Tests for this task. One new support file holds the helper that loads all four seed files, and the constants for the new fixed identifiers. It is included only by test files that use every item in it. No lint is turned off |
 
-Not changed: `backend/tests/isolation.rs`, `backend/tests/isolation/writes.rs`, `backend/src/db.rs` and `backend/src/db/tests.rs`, `backend/src/config.rs`, `backend/src/main.rs`, the test program from M1-18, `Makefile`, `dev/local.sh`. The write test keeps using `seeded()`, so its successful delete of a restaurant's locations stays a valid control. `README.md` and `HANDOFF.md` are Claude Code's.
+Not changed: `backend/tests/isolation.rs`, `backend/tests/isolation/writes.rs`, `backend/tests/support/seed.rs` and `copy.rs`, `backend/src/db.rs` and `backend/src/db/tests.rs`, `backend/src/config.rs`, `backend/src/main.rs`, the test program from M1-18, `Makefile`, `dev/local.sh`. `seeded()` and its constants stay as they are, because two earlier test files include that file whole and would leave anything new in it unused. The write test keeps using `seeded()`, so its successful delete of a restaurant's locations stays a valid control. `README.md` and `HANDOFF.md` are Claude Code's.
 
 ## Out of scope
 
@@ -184,15 +198,18 @@ C1 and C2, as "C1 and C2 in detail" in the interface design. That section is the
 | M1-08 | Whether a location can take an order at a moment and is open at a pickup time, the business day of a moment, and which of `outside_hours` and `no_hours` applies, so that a refused confirmation gives the reason C1 gives |
 | M1-11 | C2, read by the order screen with the location's public code |
 | M1-12 | The sold-out state and date, and the business day. It adds the update grant |
-| M1-15, M1-16 | Other spoken names, and each size's full price, for the telephone |
+| M1-15 | Whether a location can take an order at a moment |
+| M1-16 | Other spoken names, and each size's full price, for the telephone |
 
 ## Acceptance criteria
 
 Every refusal is stated with its code and is shown beside a value or request that is accepted. Only a relationship the database is meant to refuse is tested as a refusal. A test that only shows failures does not count.
 
+**What is fixed and what is Codex's to decide** (decision 13). Each criterion below states what must be shown. Where this task also describes how a test does it, that is the intended way and not the only one. Codex may use an equivalent way, provided that every acceptance criterion stays intact, no existing protection or assertion is weakened, every stop condition is respected, the equivalent way is described in the report, and no dependency other than `chrono` is introduced. Not Codex's to change: the business rules, the contract, the criteria, the stop rules, the six feasibility checks, the permitted files, and the required verification and demonstrations.
+
 **The tables**
 
-- **Check rules, refused with `23514`** beside an accepted value: a negative price; a negative addition; a sold-out state outside the three; a `business_day` state with no date, and a date with each other state; a negative `min_options`; a `max_options` of zero; `min_options` above `max_options`; a size group that is not one and one; a weekday of 0 and of 8; an `opens_minute` of 1440; a `closes_minute` equal to `opens_minute` and one 1441 above it; an ordering start before opening; an ordering stop after closing; an ordering start equal to its stop.
+- **Check rules, refused with `23514`** beside an accepted value: a negative price; a negative addition; a sold-out state outside the three; a `business_day` state with no date, and a date with each other state; a negative `min_options`; a `max_options` of zero; `min_options` above `max_options`; a size group that is not one and one; a weekday of 0 and of 8; an `opens_minute` of −1 and of 1440; a `closes_minute` equal to `opens_minute` and one 1441 above it; an ordering start before opening; an ordering stop after closing; an ordering start equal to its stop.
 - **Unique keys, refused with `23505`** beside an accepted row: a group repeated on an item; a second size group on an item; a second period with the same weekday and opening.
 - **The size mark, refused with `23503`,** both ways: a link marked as a size to a group that is not one, and a link not marked as a size to a group that is one. Changing the mark of a group that an item uses is refused with `23503`. A link with its group's own mark is accepted.
 - **References between the tables, refused with `23503`** against the first restaurant's other location and against another restaurant, and accepted for their own parent: an item to a category; an option to a group; a link to an item; a link to a group.
@@ -212,6 +229,7 @@ These need no database and no clock. Occurrences and moments are written out in 
 - **The business day after the last period.** After the last occurrence of a day has closed and before midnight, it is the next day.
 - **Overlapping periods.** Where two occurrences overlap, the location is open if either is, and the business day inside both is the earlier one's date.
 - **No hours.** Not open, cannot take an order, no next ordering start.
+- **A lost occurrence.** An occurrence whose ordering stop is not after its ordering start: the location cannot take an order at any moment because of it, and the next ordering start is that of the following occurrence.
 - **The same weekday next week.** With one period a week, a moment after that period's ordering start has the following week's as its next.
 - **Later than now.** In every case where there is a next ordering start, it is later than the moment.
 - **Sold out.** An item sold out for a named business day is sold out at lunch and at dinner of that day and in the hours after midnight that belong to it, and is available once the next business day begins. One sold out until restored stays so. A date in the past, and one not yet reached, leaves it available.
@@ -234,6 +252,8 @@ In `America/Los_Angeles`, where clocks go forward on 2027-03-14 and back on 2027
 | The same | 2027-11-07T10:00:00Z | Closed. The business day is 2027-11-07 |
 | The same | 2027-03-14T09:59:00Z, then 2027-03-14T10:00:00Z | Open, then closed |
 | Monday only, 09:00 to 17:00 | 2027-03-16T01:00:00Z, a Monday evening | Next start 2027-03-22T16:00:00Z |
+| Sunday only, 02:00 to 03:00, which lies wholly in the skipped hour | 2027-03-14T09:00:00Z | Closed, and cannot order. Next start 2027-03-21T09:00:00Z, the following Sunday's, and not 2027-03-14T10:00:00Z |
+| The same | 2027-03-14T10:00:00Z | Closed, and cannot order |
 
 **C1 and C2, at chosen moments**
 
@@ -247,7 +267,8 @@ The builders are given a seeded location and a moment.
   - left out: an item whose size group has no option to show (Mini Dosa); an item whose other required group has none (Rava Dosa); an item whose group needs two and has one to show;
   - kept: an item whose required group has exactly its least to show; an item whose optional group has none to show, which loses the group and stays (Masala Chai); an item with no group;
   - the menu around a left-out item is returned whole, and the whole-menu read still returns the item, its groups and its archived options.
-- **Sold out.** A sold-out item is present and marked.
+- **Sold out.** A sold-out item is present and marked. **Through the menu builder itself,** with the mark given in the test's own database: an item marked sold out for a named business day is marked in C2 at a moment inside that business day, including after midnight in a period that began that day, and is not marked at a moment in the next business day. One sold out until restored is marked at both.
+- **What later tasks are promised.** The whole-menu read returns the seeded item that needs staff, the item that is not taxable and the other spoken names as the seed holds them, and a group that two items use appears under both.
 - **Separation by location.** C2 for the first restaurant's active location holds none of the Annex's categories, items, groups or options, and its C1 holds exactly seven periods and none of the Annex's. The whole-menu read and the hours read for the Annex hold only the Annex's. These fail when a direct query forgets `location_id`. Rows reached only through a join are held to their location by the composite keys, and those queries are checked by review.
 
 **C1 and C2 over HTTP**
@@ -258,7 +279,9 @@ No test here depends on the hour or the day it runs at.
 - A location given one period whose local date is three days after the database's current local date answers `outside_hours`, is not open, and gives that period's ordering start as `next_opening_at`.
 - A location open from 0 to 1440 every day, with a one-minute ordering window twelve hours from the current local time, is open and answers `outside_hours`.
 - In every answer, `as_of` is in the stated form, and a `next_opening_at` that is present is later than it.
-- **404, with one body for all,** each beside a 200 for an active restaurant: an unknown code; a code not in the public code's form; `%FF`; the location that is not active; a restaurant that is suspended; a restaurant that is offboarded. Within the limit, a wrong method and HEAD on both paths are 404 with no `Allow` header, and a response to HEAD has no body.
+- **404, with one body for all,** on both routes, each beside a 200 for an active restaurant: an unknown code; an ordinary malformed code, such as one with a capital letter or a leading hyphen; `%00`, which decodes and is not in the form; `%FF`; the location that is not active; a restaurant that is suspended; a restaurant that is offboarded. None writes a `request_failed` line.
+- **A malformed code never reaches the database** (decision 16). With the test's database refusing sessions, an ordinary malformed code and `%00` are still answered 404 on both routes, where a well-formed code is answered 503.
+- **Two requests at once.** Two requests for one location made together are both answered 200, with the same body apart from `as_of`. Within the limit, a wrong method and HEAD on both paths are 404 with no `Allow` header, and a response to HEAD has no body.
 
 **The HTTP foundation, on the real routes and the built program**
 
@@ -273,6 +296,8 @@ No test here depends on the hour or the day it runs at.
 | The database is enabled again | C2 | 200, with no restart | No failure line | |
 | Reading on `menu_item` is taken from the application's role, after a successful C2 on a pool of one connection | C2 | 500 `internal` | `database` | `42501` |
 
+Each failure is shown beside the same request answered 200 against a working database.
+
 **The seed, the migrations and the metadata**
 
 - A second `make seed` says that nothing changed, with all four files. A sold-out mark changed by hand is brought back by the next seed.
@@ -280,7 +305,7 @@ No test here depends on the hour or the day it runs at.
 
 **Everything earlier still holds**
 
-- Every test of M1-01, M1-02 and M1-18 is present and passes, with no assertion changed. The comparison of each changed earlier file with the last commit is in the report.
+- Every test of M1-01, M1-02 and M1-18 is present and passes, with no assertion changed, except the three lists in the catalogue test that the file table names (decision 17). The comparison of each changed earlier file with the last commit is in the report.
 - `Makefile` and `dev/local.sh` are unchanged.
 
 ## Failure and concurrency scenarios
@@ -307,12 +332,12 @@ Codex verifies each by running it before implementing, in disposable projects an
 
 | # | What is verified | Why it matters | Expected | Evidence | Stop if |
 |---|---|---|---|---|---|
-| F1 (1) | An instant, a date, a list of text and the occurrences statement decode with the SQLx features in use and `chrono` | No further crate or feature is allowed | All decode | A small program's output | Any needs another crate or feature |
+| F1 (1) | An instant, a date, a list of text and the occurrences statement decode through the checked query macros, with the SQLx features in use and `chrono` | No further crate or feature is allowed | All decode | A small program's output | Any needs another crate or feature |
 | F2 (2) | PostgreSQL's instants for 02:30 on 2027-03-14 and 01:30 on 2027-11-07 in `America/Los_Angeles` | The daylight-saving criteria rest on them | 2027-03-14T10:30:00Z and 2027-11-07T09:30:00Z, as PostgreSQL's documentation states its rule | The two query results | Either differs. The criteria are then wrong and come back |
 | F3 (3) | Minutes of 1440 and 1500 added to a local date | An overnight period must land on the next day | Midnight and 01:00 of the next local date, on an ordinary day and on both change days | The query results | A value wraps, or lands on the same date |
-| F4 (8) | The seed across four files, with list columns | The seed must report truthfully | The first run's count is the sum over the files. The second run says nothing changed | Both runs' output | A second run reports a change |
+| F4 (8) | A cut-down draft of the seed across four files, with list columns | The seed must report truthfully | The first run's count is the sum over the files. The second run says nothing changed | Both runs' output | A second run reports a change |
 | F5 (9) | The standard policy on a new table, read back from the catalogue | The catalogue test compares its text | The same text as on `location` | The catalogue row | The text differs |
-| F6 (12) | The size mark's foreign key, the partial unique index and the seed | The size rule rests on them | A disagreeing link is refused with `23503`, a second size group with `23505`, and the seed runs twice | The statements and their codes | Either is accepted, or the seed fails on its second run |
+| F6 (12) | The size mark's foreign key, the partial unique index and a cut-down draft of the seed | The size rule rests on them | A disagreeing link is refused with `23503`, changing the mark of a group that an item uses is refused with `23503`, a second size group is refused with `23505`, and the draft seed runs twice | The statements and their codes | Any is accepted, or the draft seed fails on its second run |
 
 Verified by reading PostgreSQL 18's documentation on 2026-12-22, and to be confirmed by F2: a local time in a skipped hour is given the offset in force before the change, and a repeated local time is read as standard time, the later instant.
 
@@ -332,6 +357,7 @@ Verified by reading PostgreSQL 18's documentation on 2026-12-22, and to be confi
 - The exact commands and their real output, with every secret replaced by `[redacted]`.
 - Every test by name with its result, and the totals.
 - What each of the six feasibility checks found, with its evidence.
+- Each equivalent technique Codex chose, described (decision 13).
 - For each failure mechanism: the response, and the two log lines.
 - The responses and the log lines seen by hand: one `request` line for each request, the route's pattern, and no code value.
 - The demonstrations of "Definition of done".
@@ -346,11 +372,78 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 - **The catalogue test fails** when one of the six tables is given no policy, and when the application's role is granted updating on one.
 - **The size tests fail** when the link's reference to its group leaves out the mark, when a size's shown price is made the stored addition, and when the base price is added twice.
 - **The left-out tests fail** when an item with a required group that cannot be satisfied is shown, and when an item is hidden for an optional group with no option.
-- **A time test fails** for each of: a closing instant treated as open; an overnight occurrence ignored; the business day taken as the calendar day; a fixed offset used in place of the time zone; a search for the next start that stops before the same weekday of the next week.
+- **The public-code tests fail** when the check of the code's form is removed: `%00` is then answered 500, and a malformed code is no longer answered 404 while the database refuses sessions.
+- **The sold-out test at the builder fails** when every state other than `available` is shown as sold out.
+- **A time test fails** for each of: a closing instant treated as open; an overnight occurrence ignored; an occurrence lost to a clock change offered as the next ordering start; the business day taken as the calendar day; a fixed offset used in place of the time zone; a search for the next start that stops before the same weekday of the next week.
 - **The built program's tests fail** when C1 and C2 are given separate counters, and when a statement's text is made to appear in the log.
 
 `make check` refusing an out-of-date snapshot or query metadata was demonstrated in M1-02 and is not repeated: this task changes neither `Makefile` nor `dev/local.sh`, and the report shows that.
 
 ## How this task moves
 
-As the plan's section 11 sets out, and with the owner's existing review, verification and closing procedures. The owner approves this task by itself, after M1-18 is merged. Codex checks feasibility, implements on the branch above and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.
+As the plan's section 11 sets out, and with the owner's existing review, verification and closing procedures. The owner approved this task by itself on 2026-12-24. M1-18 was merged the same day. Codex checks feasibility, implements on the branch above and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-24.** This section records the outcome. When the task was closed, nothing above it was changed except the status line.
+
+- **Approval commit:** `4409cf7bf9c82589fa82674b93826e95deb7008a`, "docs: approve M1-03 menu, hours and public menu specification". Six documentation files. It was committed on `main` locally and is published with this task's branch.
+- **Implementation commit:** `ebbdaa3ff94f869cf74e0be33b69f13b315587c3`, "feat(backend): add menu, hours and the public menu (M1-03)", on the branch `task/M1-03-menu-hours-public-menu`. Thirty-one paths: 21 new files, 9 changed files, and one query metadata file removed because its query changed. This is the commit that was verified.
+- **What was built.** The module `menu`, in `backend/src/menu/`, holds the whole-menu read and the hours rules. `backend/src/http/ordering.rs` holds the two routes, the two builders and the display text for money. Two migrations create the six tables. `dev/menu.sql` and `dev/hours.sql` seed 9 categories, 25 items, 12 modifier groups, 23 options, 13 links and 16 service periods, which with the earlier 3 restaurants and 4 locations is 105 rows.
+- **Independent review:** Claude Code's static review with the `architecture-reviewer`, on 2026-12-24. It found one required finding, R1, of Low severity: no test compared the business day, or the local date that PostgreSQL derives, with a stated date. Codex added the assertions and a test of the sold-out mark at local midnight, in one test file, and a recheck closed it. One optional finding, O1, is deferred and is listed below. The committed files are byte for byte the ones reviewed. The review report is not kept in the repository.
+- **Runtime verification by Codex, 2026-12-24:** on a copy of the reviewed files, with its own database, `make db-up`, `make migrate`, `make prepare`, `make seed` and `make check` passed, the gate twice, each time with 86 tests and none failed, ignored or filtered: 26 in the library, 35 in the foundation tests, 13 in the isolation tests and 12 in the menu tests. All 63 tests inherited from M1-01, M1-02 and M1-18 passed by name. All 58 rows of the acceptance matrix and the eight scenarios passed. A second `make seed` changed nothing. The report is kept outside the repository.
+- **Clean checkout by Claude Code, 2026-12-24:** in an export of the implementation commit, with its own database, volume and ports and a build from nothing. Every file under `backend/`, `db/` and `dev/`, and the `Makefile`, was first compared with what Codex verified: all 56 were identical. `make db-up`, `make migrate`, `make prepare`, `make seed` and `make check` then passed, with the same 86 tests by name. The seed wrote 105 rows, and a second run answered "Seed unchanged." The schema snapshot and the twelve query metadata files were byte for byte the same after `make migrate`, after `make prepare` and after `make check`. Through `make run`, both routes answered 200 for `all-hours`, `night-owl` and `closed-cafe`, and 404 with `not_found` and no `Allow` header for an unknown code and for `annex`, the location that is not active. Each of the ten responses carried its own version 7 identifier and had exactly one `request` line with that identifier, with the route written as `/api/v1/o/{code}` or `/api/v1/o/{code}/menu`, between `started` and `stopped`. No public code, statement text or connection text appeared in the output, and there was no failure line. No test database or application session was left. The temporary database and the export were removed.
+- **No checkpoint** is assigned to this task.
+
+### M1-18's deferred finding O1 is confirmed
+
+M1-18 left one observation to this task: a path value of `%00` decodes, reaches the lookup, and would be answered 500 where 404 is meant. Decision 16 required the code's form to be checked before any lookup. The built-program test `malformed_before_lookup_during_outage` passed in both of Codex's gates and in the clean checkout: `%00` and an ordinary malformed code are answered 404 on both routes, also while the database refuses sessions and a well-formed code is answered 503. With the check removed, `%00` was answered 500, and a malformed code was answered 503 during the refusal. The finding is closed. The M1-18 task file is left as it was closed.
+
+### What the six feasibility checks found
+
+As Codex reported them. They were run before implementation, in disposable programs and databases that were then removed. Their transcripts come from Codex's earlier report and were not run again in the final verification. The passing tests corroborate each one.
+
+| # | Found |
+|---|---|
+| F1 | Checked queries decoded sixteen dates, their UTC instants and a text array with the SQLx features in use and `chrono`. No other crate was needed |
+| F2 | In `America/Los_Angeles` in 2027, 02:30 on 14 March resolved to 10:30Z and 01:30 on 7 November to 09:30Z |
+| F3 | Adding 1440 and 1500 minutes to a date gave 00:00 and 01:00 of the next day, on an ordinary date and on both dates the clocks change |
+| F4 | Four draft seed files with arrays wrote ten rows, and nothing on a second run |
+| F5 | The draft policy's text was the same as `location`'s |
+| F6 | A link whose mark differs from its group's, and a change to a group's mark, were refused with `23503`. A second size group on one item was refused with `23505`. The seed ran twice |
+
+### The definition-of-done demonstrations
+
+Each was shown in a disposable copy with one change, and was not committed. Codex's report holds the 27 failing runs: 23 for the eight groups below, two for R1 and two for the size list. They were not repeated in the clean checkout, by the owner's decision, because the committed files are identical to the ones they were run on.
+
+- **The location tests failed** when each of the four menu reads, and the hours read, forgot `location_id`.
+- **The catalogue test failed** when `menu_item` had no policy, and when the application's role was granted updating on it.
+- **The size tests failed** when the link's reference left out the mark, when a size's shown price was the stored addition (100 where 1099 is meant), and when the base price was added twice (2098).
+- **The left-out tests failed** when an item with a required group that cannot be satisfied was shown, and when an item was hidden for an optional group with no option.
+- **The public-code tests failed** when the check of the code's form was removed, as described above.
+- **The sold-out test at the builder failed** when every state other than `available` was shown as sold out.
+- **A time test failed** for each of: a closing instant treated as open; an overnight occurrence ignored; an occurrence lost to a clock change offered as the next ordering start; the business day taken as the calendar day; a fixed offset in place of the time zone; and a search for the next start that stopped after six days.
+- **The built program's tests failed** when the two routes had separate counters, and when a statement's text appeared in the output.
+- **R1's two tests failed** when the business day, and the day a sold-out mark ends, were taken from the UTC date.
+
+### Equivalent techniques, under decision 13
+
+Codex described each in its report. The whole menu is assembled by parent identifier from four ordered checked reads. Fixtures in a location that is not active show a read that takes too much, before the grouping could hide it. PostgreSQL computes the local date and resolves the occurrences. Fixed moments are passed to the time rules and to the builders. The five examples of the interface design are compared as exact JSON. Tests arrange their data as the migration role and exercise the application as its own role. The HTTP tests run the built program. The unreachable-database control holds a bound port that does not listen.
+
+### Two steps that were run again
+
+Neither changes a result. Both are in Codex's report.
+
+- Codex's verification program could not open a loopback port in its restricted environment, before anything had started, and was run again with loopback access.
+- After `make prepare`, the program's own comparison stopped because four existing query metadata files had gone from mode 0644 to 0600 under its stricter file-creation setting. Their bytes were identical. A second regeneration made exactly the same four changes. Git records only whether a file is executable, so nothing reaches a commit.
+
+### Observations carried forward
+
+None of these changes this task's scope or its acceptance. The owner deferred O1 on 2026-12-24.
+
+| Item | Observation | What happens with it |
+|---|---|---|
+| O1 | The filter that decides what the public menu shows, and the read of the current moment, sit in `backend/src/http/ordering.rs`, where this task's file table places the builders. A second caller would have to reach into the HTTP module for them | When M1-08 or M1-16 first needs the shared logic, whichever comes first |
+| A filtered test run | A test run that selects targets does not rebuild the examples, as M1-18's O2 records. `make check` is not affected | Any filtered run in a verification report builds the examples first |
+| `outside_hours` in M1-15 | M1-15's draft gives the reason `outside_hours` whenever a location cannot take an order. Here a location with no hours at all has the reason `no_hours` | When M1-15 is reviewed for approval |
+| Verified locally only | Everything here ran on the founder's computer | When a cloud environment exists |

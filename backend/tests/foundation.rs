@@ -1259,3 +1259,8 @@ fn diagnostic_filter_excludes_library_events() {
         assert_eq!(events(&logs.text()), expected);
     }
 }
+
+#[path = "support/menu.rs"]
+mod menu_fixture;
+#[path = "menu/http.rs"]
+mod public_ordering;

@@ -1,0 +1,161 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT menu_category_id,id,name,description,base_price_cents,is_taxable,is_staff_needed,\n                other_spoken_names,dietary_labels,sold_out_state,sold_out_business_date,is_archived\n         FROM menu_item WHERE restaurant_id=$1 AND location_id=$2 ORDER BY display_order,id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "menu_category_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "menu_category_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "base_price_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "base_price_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "is_taxable",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "is_taxable"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "is_staff_needed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "is_staff_needed"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "other_spoken_names",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "other_spoken_names"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "dietary_labels",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "dietary_labels"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "sold_out_state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "sold_out_state"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "sold_out_business_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "sold_out_business_date"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "is_archived",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "menu_item",
+            "name": "is_archived"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "d297b247fddfc95893df27cb732b4920fa356c8e762e768e7f9d252ed2b0f01a"
+}

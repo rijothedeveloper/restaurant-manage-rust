@@ -4,7 +4,7 @@ A multi-tenant restaurant management and business automation platform for indepe
 
 ## Status
 
-**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan on 2026-12-21. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. **M1 implementation has started.** The first task, M1-01 (backend foundation and local development), is completed and was accepted by the owner on 2026-12-21: a Rust service in `backend/` that starts locally and reports its own health, with its local database setup in `dev/`. The second task, M1-02 (restaurant isolation), is completed and was accepted by the owner on 2026-12-22: the first four tables, with row-level security that keeps one restaurant's data out of another's, and the tests that prove it. There is no business feature yet. The other fifteen task specifications are drafts. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
+**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan on 2026-12-21. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. **M1 implementation has started.** The first task, M1-01 (backend foundation and local development), is completed and was accepted by the owner on 2026-12-21: a Rust service in `backend/` that starts locally and reports its own health, with its local database setup in `dev/`. The second task, M1-02 (restaurant isolation), is completed and was accepted by the owner on 2026-12-22: the first four tables, with row-level security that keeps one restaurant's data out of another's, and the tests that prove it. The third, M1-18 (HTTP foundation and reliability), is completed and was accepted by the owner on 2026-12-24: one table of error answers, a log line for every failure, and a request limiter for the public pages. The fourth, M1-03 (menu, hours and the public menu), is completed and was accepted by the owner on 2026-12-24: a restaurant's menu and opening hours in six more tables, and the first two business routes, which show a restaurant's public profile and its menu. Nothing can be ordered yet, and there is no frontend. The other fourteen task specifications are drafts. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
 
 ## Technology direction
 
@@ -26,7 +26,7 @@ From the repository root:
 make db-up      # start PostgreSQL 18 in Docker and create the local roles and database
 make migrate    # apply migrations and rewrite db/schema.sql
 make prepare    # rewrite the stored query metadata in backend/.sqlx
-make seed       # load the three demonstration restaurants
+make seed       # load the three demonstration restaurants, with their menus and hours
 make check      # formatting, Clippy, the query check, every test and the schema comparison
 make run        # start the backend on 127.0.0.1:8080
 ```
@@ -41,13 +41,22 @@ curl -i http://127.0.0.1:8080/health
 
 A healthy backend answers 200 with `{"status":"ok"}`. Any other path, such as `/healthz`, answers 404. To see it report an outage, leave the backend running, run `make db-down`, and ask again: it answers 503 after two seconds. Run `make db-up` and it answers 200 again without a restart. Stop the backend with Ctrl+C.
 
+After `make seed`, a restaurant's public profile and menu can be read with its public code. The seed's codes are `all-hours`, `night-owl` and `closed-cafe`:
+
+```sh
+curl -i http://127.0.0.1:8080/api/v1/o/all-hours
+curl -i http://127.0.0.1:8080/api/v1/o/all-hours/menu
+```
+
+The first answers with the restaurant's name, its location, its weekly hours and whether it can take an order now. The second answers with the menu, by category, with every price as cents and as display text. An unknown code answers 404. Both routes share one request limit of 120 a minute for an address, and answer 429 past it.
+
 | Command | What it does |
 |---|---|
 | `make db-up` | Starts the local database. The first run also writes `.env` with generated local passwords |
 | `make db-down` | Stops the local database and keeps its data |
 | `make migrate` | Applies migrations to the local database, and regenerates the schema snapshot `db/schema.sql` |
 | `make prepare` | Regenerates the query metadata in `backend/.sqlx/` from the migrated local database. It is the only command that writes it. Commit the result with the change that needed it |
-| `make seed` | Loads three demonstration restaurants and their four locations, as the migration role. It can be repeated |
+| `make seed` | Loads three demonstration restaurants and their four locations, with their menus and weekly hours, as the migration role. One of the three has no hours, to show a restaurant that is closed. It can be repeated |
 | `make check` | Runs every check, on a freshly migrated template database. It is the gate a task must pass. It never writes the snapshot or the metadata, and fails when either is out of date |
 | `make run` | Runs the backend |
 
@@ -79,7 +88,7 @@ A healthy backend answers 200 with `{"status":"ok"}`. Any other path, such as `/
 | `db/` | The dbmate migrations, and the generated schema snapshot |
 | `dev/` | Local development: the database container, the roles, the seed data and the script behind the `make` commands |
 | `Makefile` | The local commands: `db-up`, `db-down`, `migrate`, `prepare`, `seed`, `run`, `check` |
-| `tasks/` | Task specifications for Codex, one file each. M1-01 and M1-02 are completed. The rest are drafts awaiting approval |
+| `tasks/` | Task specifications for Codex, one file each. M1-01, M1-02, M1-18 and M1-03 are completed. The rest are drafts awaiting approval |
 | `reviews/` | Requirements review records |
 | `.claude/agents/` | Claude Code subagents |
 | `.claude/skills/` | Claude Code skills |

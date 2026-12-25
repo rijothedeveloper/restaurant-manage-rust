@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01 and M1-02 have been built and run.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24. **M1-04 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18 and M1-03 have been built and run.
 
 ## How to read this document
 
@@ -367,7 +367,7 @@ Eighteen tasks. A number names a task and does not give its place: M1-18 runs th
 | M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
 | M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 to M1-17 are Draft.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 to M1-17 are Draft.
 
 **Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
@@ -474,7 +474,7 @@ Each deferred check, with the task that performs it or the reason it stays defer
 
 | Check | Where |
 |---|---|
-| Row-level security: a fresh connection, reuse after commit and rollback, two restaurants alternating, an invalid value, reads and writes across restaurants, references across restaurants and locations | M1-02. Done locally on 2026-12-22, except references between locations, which M1-03 tests on its own tables |
+| Row-level security: a fresh connection, reuse after commit and rollback, two restaurants alternating, an invalid value, reads and writes across restaurants, references across restaurants and locations | M1-02. Done locally on 2026-12-22, except references between locations, which M1-03 tested on its own tables on 2026-12-24 |
 | The resolver role: reading only, the listed columns only, its policies applying inside the functions | M1-02, locally. Done on 2026-12-22. Repeated on Cloud SQL when a cloud database exists |
 | A table without a policy, or owned by the application's role, fails the build | M1-02, as a test that covers every later table. Done on 2026-12-22 |
 | Job claiming: two workers, an expired claim, a lost claim, a claim under the wrong restaurant | M1-07 |
@@ -550,7 +550,7 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-01 Backend foundation and local development | 8 | 3 |
 | M1-02 Restaurant isolation | 12 | 4 |
 | M1-18 HTTP foundation and reliability, which runs before M1-03 | 12 | 6 to 8 |
-| M1-03 Menu, hours and the public menu | 16 | 6 |
+| M1-03 Menu, hours and the public menu | 16 | 8 to 12 |
 | M1-04 Frontend shell and the menu page | 8 | 3 |
 | M1-05 Pricing and tax | 6 | 2 |
 | M1-06 Ordering session, cart and details | 14 | 4 |
@@ -565,7 +565,7 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-15 Call sessions | 9 | 3 |
 | M1-16 Voice operations and the simulated caller | 14 | 5 |
 | M1-17 Recovery tests, scenario suite and demonstration | 16 | 4 |
-| **Tasks** | **206** | **68 to 70** |
+| **Tasks** | **206** | **70 to 76** |
 
 | Founder hours | Optimistic | Realistic | Conservative |
 |---|---|---|---|
@@ -577,6 +577,7 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 - **Corrected on 2026-12-21: task approvals had been counted twice.** They were in each task's hours and again in the last row, which was 8, 12 and 18. That row now holds only the handoff updates and the closing record. The warning for an allergy disclosed after acceptance (P-4) added one hour each to M1-08 and M1-13. Together the realistic total moved from 211 to 207.
 - **Revised on 2026-12-22: M1-03 was 8 founder hours and 3 Codex hours, and is now two tasks of 12 and 4, and 16 and 6.** The owner split the HTTP groundwork into M1-18. Before the split the owner accepted 22 and 8 for the combined task. The two together are 28 and 10. The difference is the cost of a second approval, review, verification report and closure, about four founder hours, and scope added after the 22 was set: two classes of database failure, each outage mechanism tested by itself, and the hours rules rewritten for the nights the clocks change. The realistic total moved from 207 to 227. The optimistic and conservative figures were moved in the same proportion. The owner accepted 12 and 4, and 16 and 6, on 2026-12-22, as planning figures and not limits. **Reconciled with the earlier baseline.** The 207 was 186 for the seventeen tasks, 15 for problems that appear when tasks meet, and 6 for the handoff updates. Only the task hours changed: 186, less the 8 that M1-03 had, plus 12 and 16, is 206. 206 + 15 + 6 is 227. The optimistic and conservative task hours keep their earlier ratio to the realistic figure, 135 and 265 against 186, which gives 150 and 293. With their own unchanged other rows, 8 and 4, and 30 and 9, the totals are 162 and 332. Each checkpoint moved by the same 20 hours, because both tasks come before every checkpoint after A. No other task's estimate was revisited, although M1-02 showed that the early tasks take more than one correction round.
 - **Revised on 2026-12-23: Codex's working time for M1-18 is 6 to 8 hours, from 4.** The independent review of M1-18 judged 4 optimistic, and the owner revised it. The founder's 12 hours for M1-18 stay. Codex's time is not added to the founder's, so no founder figure moves: 206 for the tasks, and 162, 227 and 332 in all. The checkpoints and the calendar figures do not move either. Codex's total for the eighteen tasks goes from 66 to between 68 and 70.
+- **Revised on 2026-12-24: Codex's working time for M1-03 is 8 to 12 hours, from 6.** The independent review of M1-03 judged 6 low against M1-18, which was planned at 6 to 8 with no migration, seed or new module, and the owner revised it. The founder's 16 hours for M1-03 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 68 and 70 to between 70 and 76.
 - **Codex's working time is not added to the founder's.** It is elapsed time in which code is being written and tests run, much of it unattended. The founder hours already assume that Codex writes the code.
 - **Independent review** by Claude Code is included in the founder hours as the time the owner spends starting a review, reading its findings and deciding. The review itself takes about an hour of elapsed time for a task, and that hour is not a founder hour and is not added. Review time is counted once.
 - **Not included:** real voice testing, the real-tablet test, a cloud environment, and anything in M2.
@@ -935,4 +936,37 @@ M1-03 stays Draft. It has not been independently reviewed since the split.
 
 **Amended after runtime verification, on 2026-12-23.** Runtime verification of the implementation found one defect, recorded as **RT-R2** to keep it apart from the static review's findings. The runtime verification report `M1-18-final-runtime.md`, kept outside the repository, calls it R2 and sets it against its rows C07 and C16. With a refused database session both programs answered 503. At `LOG_LEVEL` `warn` the `request` line was missing, and at `error` the failure line was missing as well. The cause was a gap in the specification as much as in the code: this plan gave `LOG_LEVEL` no meaning, M1-01 was accepted with the level filtering every event, and M1-18's decisions 7 and 11 could not both hold at `error`. The owner decided it, as decision 22 of the task: the five operational events, `started`, `stopped`, `request`, `request_failed` and `health_failed`, are always written at their approved levels, and `LOG_LEVEL` governs only additional diagnostic application events. Fields, confidentiality protections, the exclusion of SQL and the levels are unchanged. This changes what M1-01 was accepted with, by the owner's decision. M1-18 stays Approved, no settled decision is reopened, and there is no further pre-implementation review. Section 2 carries the rule.
 
-**Closed on 2026-12-24.** Codex corrected RT-R2, a full static review found no required finding, and Codex's runtime verification passed all 54 rows with 63 tests in each of two gates. The owner accepted M1-18 on 2026-12-24, with four optional findings deferred, and added one of them to the security design as a third deployment consideration: a limiter table full of live addresses refuses every new address. Claude Code then verified the implementation commit in a clean checkout. The record is under "Completion" in the task file. M1-03 stays Draft, and starts only when M1-18 is merged into `main`.
+**Closed on 2026-12-24.** Codex corrected RT-R2, a full static review found no required finding, and Codex's runtime verification passed all 54 rows with 63 tests in each of two gates. The owner accepted M1-18 on 2026-12-24, with four optional findings deferred, and added one of them to the security design as a third deployment consideration: a limiter table full of live addresses refuses every new address. Claude Code then verified the implementation commit in a clean checkout. The record is under "Completion" in the task file. M1-03 stays Draft, and starts only when M1-18 is merged into `main`. The owner merged it on 2026-12-24, by pull request 1, as merge commit `f861b5c2eb18259dd7219c2cebef03be60044550`.
+
+### M1-03 reviewed on 2026-12-24
+
+**What happened.** The `architecture-reviewer`, with Claude Code's own reading, reviewed M1-03 before implementation, for the first time since the split and against M1-18 as merged. No table, rule or contract needed to change. Two contradictions were in the task's file rules, visible only now that M1-18's code exists, and five corrections were listed. The owner approved them, with the decisions recorded as 12 to 17 in the task. M1-03 was still Draft then.
+
+| Finding | Resolution |
+|---|---|
+| B1 The new seed helper was put in the shared seed file, which two earlier test files include whole and may not change. Its new items would be unused there and fail the lint gate | The shared file is not changed. The helper and its constants go in a new support file, included only where every item is used |
+| B2 The HTTP and built-program tests could not reach the helpers that start a program and check its responses and log lines | `backend/tests/foundation.rs` and `backend/tests/support/mod.rs` are permitted, for new tests and new helpers only |
+| C1 The check of a public code's form could not fail a test, and `%00` had no criterion | `%00` and an ordinary malformed code are 404 on both routes, also while the database refuses sessions, with a demonstration. M1-18's deferred finding O1 stays pending until M1-03's runtime verification confirms it |
+| C2 A sold-out mark for a named business day was never proved through the menu | One criterion at the builder: marked inside the business day, also after midnight, and not on the next |
+| C3 Fields promised to later tasks had no criterion | One criterion for the staff-needed and taxable marks, the other spoken names and a group that two items use |
+| C4 The row for M1-15 named what M1-16 needs | M1-15 has its own row: whether a location can take an order at a moment |
+| C5 Small gaps | The reads, rules and builders are public. A negative opening minute is refused. Each failure is shown beside a success. Two requests at once have a criterion. The catalogue lists are named as the one approved change to an earlier assertion. F1, F4 and F6 are reworded, and F6 gained the refusal of a changed mark |
+
+**The owner's decisions of 2026-12-24.**
+
+| Subject | Decision |
+|---|---|
+| A lost occurrence | An occurrence whose resolved ordering stop is not after its resolved ordering start is left out of both the current answer and the next ordering start. The data design and the interface design say so, and the daylight-saving table has a case for it |
+| Codex's latitude | As in M1-18. The rules, the contract, the criteria, the feasibility checks, the stop conditions, the permitted files and the required verification are fixed. Test mechanics and implementation techniques are Codex's, and are reported |
+| Estimates | 16 founder hours stay. Codex's working time is 8 to 12 hours, from 6. Section 10 carries it. No founder total moves |
+| Night Owl's menu | Three representative items |
+| Malformed public codes | Refused before any lookup, on both routes, with a demonstration that the test fails when the check is removed |
+| Earlier protections | Preserved, except the three lists in the catalogue test |
+
+**M1-18's merge.** The owner merged M1-18 into `main` on 2026-12-24, by pull request 1, as merge commit `f861b5c2eb18259dd7219c2cebef03be60044550`. M1-03's dependency is met.
+
+The corrections were checked by Claude Code against the merged implementation and the related documents. By the owner's decision they are not independently reviewed again unless a genuine architectural or business-rule blocker is found.
+
+**Approved on 2026-12-24.** The owner approved M1-03, with decisions 12 to 17 and the corrections applied. The task records it as decision 18. Codex runs the six feasibility checks and implements only after they pass. The feasibility checks, the acceptance criteria, the stop conditions and the scope stay as the task states them. M1-18's deferred finding O1 stays pending until M1-03's runtime verification confirms that a malformed public code is refused before the lookup. No later task is approved.
+
+**Closed on 2026-12-24.** Codex implemented M1-03. A static review found one required finding of Low severity, about asserting the business day against a stated date, which Codex corrected and a recheck closed. Codex's runtime verification passed all 58 rows and the eight scenarios, with 86 tests in each of two gates, and a clean checkout of the implementation commit passed the same 86. The owner accepted M1-03 on 2026-12-24, with one optional finding deferred until M1-08 or M1-16 first needs the shared logic. M1-18's deferred finding O1 is confirmed and closed: a malformed public code, `%00` included, is refused before any lookup. The task's "Completion" holds the record.

@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT link.menu_item_id,g.id,g.name,g.min_options,g.max_options,g.is_size\n         FROM item_modifier_group link JOIN modifier_group g\n           ON (g.restaurant_id,g.location_id,g.id)=(link.restaurant_id,link.location_id,link.modifier_group_id)\n         WHERE link.restaurant_id=$1 AND link.location_id=$2 ORDER BY link.display_order,g.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "menu_item_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "item_modifier_group",
+            "name": "menu_item_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "modifier_group",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "modifier_group",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "min_options",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "modifier_group",
+            "name": "min_options"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "max_options",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "modifier_group",
+            "name": "max_options"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "is_size",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "modifier_group",
+            "name": "is_size"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "436e3e68aafbd49d703904fa330a392a117166f5bcf21ba0b9e6de8f3b82f682"
+}

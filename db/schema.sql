@@ -87,6 +87,23 @@ CREATE TABLE public.admin_account (
 
 
 --
+-- Name: item_modifier_group; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.item_modifier_group (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    menu_item_id uuid NOT NULL,
+    modifier_group_id uuid NOT NULL,
+    is_size boolean NOT NULL,
+    display_order integer NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: location; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -113,6 +130,89 @@ CREATE TABLE public.location (
     CONSTRAINT location_status_check CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text]))),
     CONSTRAINT location_tax_method_check CHECK ((tax_method = 'subtotal_half_up'::text)),
     CONSTRAINT location_tax_rate_thousandths_check CHECK ((tax_rate_thousandths >= 0))
+);
+
+
+--
+-- Name: menu_category; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.menu_category (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    name text NOT NULL,
+    display_order integer NOT NULL,
+    is_archived boolean NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: menu_item; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.menu_item (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    menu_category_id uuid NOT NULL,
+    name text NOT NULL,
+    other_spoken_names text[] NOT NULL,
+    description text NOT NULL,
+    display_order integer NOT NULL,
+    base_price_cents bigint NOT NULL,
+    is_taxable boolean NOT NULL,
+    is_staff_needed boolean NOT NULL,
+    dietary_labels text[] NOT NULL,
+    sold_out_state text NOT NULL,
+    sold_out_business_date date,
+    is_archived boolean NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT menu_item_base_price_cents_check CHECK ((base_price_cents >= 0)),
+    CONSTRAINT menu_item_check CHECK (((sold_out_state = 'business_day'::text) = (sold_out_business_date IS NOT NULL))),
+    CONSTRAINT menu_item_sold_out_state_check CHECK ((sold_out_state = ANY (ARRAY['available'::text, 'business_day'::text, 'until_restored'::text])))
+);
+
+
+--
+-- Name: modifier_group; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.modifier_group (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    name text NOT NULL,
+    min_options integer NOT NULL,
+    max_options integer NOT NULL,
+    is_size boolean NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT modifier_group_check CHECK (((max_options >= 1) AND (max_options >= min_options))),
+    CONSTRAINT modifier_group_check1 CHECK (((NOT is_size) OR ((min_options = 1) AND (max_options = 1)))),
+    CONSTRAINT modifier_group_min_options_check CHECK ((min_options >= 0))
+);
+
+
+--
+-- Name: modifier_option; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.modifier_option (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    modifier_group_id uuid NOT NULL,
+    name text NOT NULL,
+    price_added_cents bigint NOT NULL,
+    display_order integer NOT NULL,
+    is_archived boolean NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT modifier_option_price_added_cents_check CHECK ((price_added_cents >= 0))
 );
 
 
@@ -157,6 +257,28 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: service_period; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.service_period (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    weekday integer NOT NULL,
+    opens_minute integer NOT NULL,
+    closes_minute integer NOT NULL,
+    ordering_starts_minute integer NOT NULL,
+    ordering_stops_minute integer NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT service_period_check CHECK (((closes_minute > opens_minute) AND (closes_minute <= (opens_minute + 1440)))),
+    CONSTRAINT service_period_check1 CHECK (((opens_minute <= ordering_starts_minute) AND (ordering_starts_minute < ordering_stops_minute) AND (ordering_stops_minute <= closes_minute))),
+    CONSTRAINT service_period_opens_minute_check CHECK (((opens_minute >= 0) AND (opens_minute <= 1439))),
+    CONSTRAINT service_period_weekday_check CHECK (((weekday >= 1) AND (weekday <= 7)))
+);
+
+
+--
 -- Name: admin_account admin_account_email_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -170,6 +292,22 @@ ALTER TABLE ONLY public.admin_account
 
 ALTER TABLE ONLY public.admin_account
     ADD CONSTRAINT admin_account_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: item_modifier_group item_modifier_group_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.item_modifier_group
+    ADD CONSTRAINT item_modifier_group_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: item_modifier_group item_modifier_group_restaurant_id_location_id_menu_item_id__key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.item_modifier_group
+    ADD CONSTRAINT item_modifier_group_restaurant_id_location_id_menu_item_id__key UNIQUE (restaurant_id, location_id, menu_item_id, modifier_group_id);
 
 
 --
@@ -202,6 +340,70 @@ ALTER TABLE ONLY public.location
 
 ALTER TABLE ONLY public.location
     ADD CONSTRAINT location_restaurant_id_id_key UNIQUE (restaurant_id, id);
+
+
+--
+-- Name: menu_category menu_category_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_category
+    ADD CONSTRAINT menu_category_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: menu_category menu_category_restaurant_id_location_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_category
+    ADD CONSTRAINT menu_category_restaurant_id_location_id_id_key UNIQUE (restaurant_id, location_id, id);
+
+
+--
+-- Name: menu_item menu_item_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_item
+    ADD CONSTRAINT menu_item_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: menu_item menu_item_restaurant_id_location_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_item
+    ADD CONSTRAINT menu_item_restaurant_id_location_id_id_key UNIQUE (restaurant_id, location_id, id);
+
+
+--
+-- Name: modifier_group modifier_group_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modifier_group
+    ADD CONSTRAINT modifier_group_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: modifier_group modifier_group_restaurant_id_location_id_id_is_size_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modifier_group
+    ADD CONSTRAINT modifier_group_restaurant_id_location_id_id_is_size_key UNIQUE (restaurant_id, location_id, id, is_size);
+
+
+--
+-- Name: modifier_group modifier_group_restaurant_id_location_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modifier_group
+    ADD CONSTRAINT modifier_group_restaurant_id_location_id_id_key UNIQUE (restaurant_id, location_id, id);
+
+
+--
+-- Name: modifier_option modifier_option_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modifier_option
+    ADD CONSTRAINT modifier_option_pkey PRIMARY KEY (id);
 
 
 --
@@ -245,6 +447,22 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: service_period service_period_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_period
+    ADD CONSTRAINT service_period_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: service_period service_period_restaurant_id_location_id_weekday_opens_minu_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_period
+    ADD CONSTRAINT service_period_restaurant_id_location_id_weekday_opens_minu_key UNIQUE (restaurant_id, location_id, weekday, opens_minute);
+
+
+--
 -- Name: one_active_location; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -252,10 +470,41 @@ CREATE UNIQUE INDEX one_active_location ON public.location USING btree (restaura
 
 
 --
+-- Name: one_size_per_item; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX one_size_per_item ON public.item_modifier_group USING btree (restaurant_id, location_id, menu_item_id) WHERE is_size;
+
+
+--
 -- Name: location keep_public_code; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER keep_public_code BEFORE UPDATE ON public.location FOR EACH ROW WHEN ((old.public_code IS DISTINCT FROM new.public_code)) EXECUTE FUNCTION public.keep_public_code();
+
+
+--
+-- Name: item_modifier_group item_modifier_group_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.item_modifier_group
+    ADD CONSTRAINT item_modifier_group_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
+
+
+--
+-- Name: item_modifier_group item_modifier_group_restaurant_id_location_id_menu_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.item_modifier_group
+    ADD CONSTRAINT item_modifier_group_restaurant_id_location_id_menu_item_id_fkey FOREIGN KEY (restaurant_id, location_id, menu_item_id) REFERENCES public.menu_item(restaurant_id, location_id, id);
+
+
+--
+-- Name: item_modifier_group item_modifier_group_restaurant_id_location_id_modifier_gro_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.item_modifier_group
+    ADD CONSTRAINT item_modifier_group_restaurant_id_location_id_modifier_gro_fkey FOREIGN KEY (restaurant_id, location_id, modifier_group_id, is_size) REFERENCES public.modifier_group(restaurant_id, location_id, id, is_size);
 
 
 --
@@ -267,12 +516,74 @@ ALTER TABLE ONLY public.location
 
 
 --
+-- Name: menu_category menu_category_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_category
+    ADD CONSTRAINT menu_category_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
+
+
+--
+-- Name: menu_item menu_item_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_item
+    ADD CONSTRAINT menu_item_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
+
+
+--
+-- Name: menu_item menu_item_restaurant_id_location_id_menu_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.menu_item
+    ADD CONSTRAINT menu_item_restaurant_id_location_id_menu_category_id_fkey FOREIGN KEY (restaurant_id, location_id, menu_category_id) REFERENCES public.menu_category(restaurant_id, location_id, id);
+
+
+--
+-- Name: modifier_group modifier_group_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modifier_group
+    ADD CONSTRAINT modifier_group_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
+
+
+--
+-- Name: modifier_option modifier_option_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modifier_option
+    ADD CONSTRAINT modifier_option_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
+
+
+--
+-- Name: modifier_option modifier_option_restaurant_id_location_id_modifier_group_i_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.modifier_option
+    ADD CONSTRAINT modifier_option_restaurant_id_location_id_modifier_group_i_fkey FOREIGN KEY (restaurant_id, location_id, modifier_group_id) REFERENCES public.modifier_group(restaurant_id, location_id, id);
+
+
+--
 -- Name: owner_account owner_account_restaurant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.owner_account
     ADD CONSTRAINT owner_account_restaurant_id_fkey FOREIGN KEY (restaurant_id) REFERENCES public.restaurant(id);
 
+
+--
+-- Name: service_period service_period_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_period
+    ADD CONSTRAINT service_period_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
+
+
+--
+-- Name: item_modifier_group; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.item_modifier_group ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: location; Type: ROW SECURITY; Schema: public; Owner: -
@@ -295,6 +606,30 @@ CREATE POLICY lookup ON public.restaurant FOR SELECT TO ls_resolver USING (true)
 
 
 --
+-- Name: menu_category; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.menu_category ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: menu_item; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.menu_item ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: modifier_group; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.modifier_group ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: modifier_option; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.modifier_option ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: owner_account; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -307,10 +642,51 @@ ALTER TABLE public.owner_account ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.restaurant ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: service_period; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.service_period ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: item_modifier_group tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.item_modifier_group TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
 -- Name: location tenant; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant ON public.location TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: menu_category tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.menu_category TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: menu_item tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.menu_item TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: modifier_group tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.modifier_group TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: modifier_option tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.modifier_option TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
 
 
 --
@@ -328,6 +704,13 @@ CREATE POLICY tenant ON public.restaurant TO ls_app USING ((id = public.current_
 
 
 --
+-- Name: service_period tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.service_period TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
 -- PostgreSQL database dump complete
 --
 
@@ -340,4 +723,6 @@ CREATE POLICY tenant ON public.restaurant TO ls_app USING ((id = public.current_
 
 INSERT INTO public.schema_migrations (version) VALUES
     ('202612210001'),
-    ('202612210002');
+    ('202612210002'),
+    ('202612240001'),
+    ('202612240002');
