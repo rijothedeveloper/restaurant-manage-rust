@@ -8,6 +8,8 @@ async fn seed(url: &str) -> Result<u64, sqlx::Error> {
     for sql in [
         include_str!("../../dev/restaurants.sql"),
         include_str!("../../dev/locations.sql"),
+        include_str!("../../dev/menu.sql"),
+        include_str!("../../dev/hours.sql"),
     ] {
         changed += sqlx::raw_sql(sql).execute(&mut *tx).await?.rows_affected();
     }

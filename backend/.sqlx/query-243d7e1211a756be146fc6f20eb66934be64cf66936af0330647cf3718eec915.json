@@ -1,0 +1,114 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH days AS (SELECT $3::date + n AS d FROM generate_series(-1,14) n)\n        SELECT weekday,opens_minute,closes_minute,ordering_starts_minute,ordering_stops_minute,d AS \"date!\",\n            (d + make_interval(mins=>opens_minute)) AT TIME ZONE $4::text AS \"opens!\",\n            (d + make_interval(mins=>closes_minute)) AT TIME ZONE $4::text AS \"closes!\",\n            (d + make_interval(mins=>ordering_starts_minute)) AT TIME ZONE $4::text AS \"starts!\",\n            (d + make_interval(mins=>ordering_stops_minute)) AT TIME ZONE $4::text AS \"stops!\"\n        FROM service_period JOIN days ON weekday = extract(isodow FROM d)\n        WHERE restaurant_id=$1 AND location_id=$2\n        ORDER BY weekday,opens_minute,d",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "weekday",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "service_period",
+            "name": "weekday"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "opens_minute",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "service_period",
+            "name": "opens_minute"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "closes_minute",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "service_period",
+            "name": "closes_minute"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "ordering_starts_minute",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "service_period",
+            "name": "ordering_starts_minute"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "ordering_stops_minute",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "service_period",
+            "name": "ordering_stops_minute"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "date!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "opens!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "closes!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "starts!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "stops!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "243d7e1211a756be146fc6f20eb66934be64cf66936af0330647cf3718eec915"
+}

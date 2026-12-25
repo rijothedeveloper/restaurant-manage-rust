@@ -67,16 +67,41 @@ async fn every_table_and_policy() {
         "owner_account",
         "admin_account",
         "schema_migrations",
+        "menu_category",
+        "menu_item",
+        "modifier_group",
+        "modifier_option",
+        "item_modifier_group",
+        "service_period",
     ] {
         assert!(names.contains(&name));
     }
-    for table in ["location", "owner_account"] {
+    for (table, definition) in [
+        ("location", "UNIQUE (restaurant_id, id)"),
+        ("owner_account", "UNIQUE (restaurant_id, id)"),
+        ("menu_category", "UNIQUE (restaurant_id, location_id, id)"),
+        ("menu_item", "UNIQUE (restaurant_id, location_id, id)"),
+        ("modifier_group", "UNIQUE (restaurant_id, location_id, id)"),
+        (
+            "modifier_group",
+            "UNIQUE (restaurant_id, location_id, id, is_size)",
+        ),
+        (
+            "item_modifier_group",
+            "UNIQUE (restaurant_id, location_id, menu_item_id, modifier_group_id)",
+        ),
+        (
+            "service_period",
+            "UNIQUE (restaurant_id, location_id, weekday, opens_minute)",
+        ),
+    ] {
         let unique: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT FROM pg_constraint
             WHERE conrelid=$1::text::regclass AND contype='u'
-            AND pg_get_constraintdef(oid)='UNIQUE (restaurant_id, id)')",
+            AND pg_get_constraintdef(oid)=$2)",
         )
         .bind(table)
+        .bind(definition)
         .fetch_one(&mut c)
         .await
         .unwrap();
@@ -120,7 +145,18 @@ async fn roles_and_effective_privileges() {
     for row in grants {
         let name: &str = row.get("relname");
         let col: Option<&str> = row.get("attname");
-        let app = matches!(name, "restaurant" | "location" | "schema_migrations");
+        let app = matches!(
+            name,
+            "restaurant"
+                | "location"
+                | "schema_migrations"
+                | "menu_category"
+                | "menu_item"
+                | "modifier_group"
+                | "modifier_option"
+                | "item_modifier_group"
+                | "service_period"
+        );
         assert_eq!(row.get::<bool, _>("app_table"), app, "{name}");
         assert!(!row.get::<bool, _>("resolver_table"));
         assert!(!row.get::<bool, _>("extra"), "{name} {col:?}");

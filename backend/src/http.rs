@@ -149,6 +149,7 @@ async fn request(req: Request, next: Next) -> Response {
 }
 
 mod limit;
+pub mod ordering;
 use crate::{config::Config, db::DbFailure};
 use std::sync::{Arc, OnceLock};
 
@@ -235,6 +236,7 @@ async fn not_found() -> StatusCode {
 pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Config) -> Router {
     let limit = Arc::new(limit::Limit::from(cfg));
     let public = limited
+        .merge(ordering::routes())
         .method_not_allowed_fallback(not_found)
         .layer(middleware::from_fn_with_state(limit, limit::check));
     let app = Router::new()
