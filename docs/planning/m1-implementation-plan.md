@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Approved,** by the owner on 2026-12-24. **M1-04 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01 and M1-02 have been built and run.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24. **M1-04 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18 and M1-03 have been built and run.
 
 ## How to read this document
 
@@ -367,7 +367,7 @@ Eighteen tasks. A number names a task and does not give its place: M1-18 runs th
 | M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
 | M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Approved, by the owner on 2026-12-24. M1-04 to M1-17 are Draft.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 to M1-17 are Draft.
 
 **Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
@@ -474,7 +474,7 @@ Each deferred check, with the task that performs it or the reason it stays defer
 
 | Check | Where |
 |---|---|
-| Row-level security: a fresh connection, reuse after commit and rollback, two restaurants alternating, an invalid value, reads and writes across restaurants, references across restaurants and locations | M1-02. Done locally on 2026-12-22, except references between locations, which M1-03 tests on its own tables |
+| Row-level security: a fresh connection, reuse after commit and rollback, two restaurants alternating, an invalid value, reads and writes across restaurants, references across restaurants and locations | M1-02. Done locally on 2026-12-22, except references between locations, which M1-03 tested on its own tables on 2026-12-24 |
 | The resolver role: reading only, the listed columns only, its policies applying inside the functions | M1-02, locally. Done on 2026-12-22. Repeated on Cloud SQL when a cloud database exists |
 | A table without a policy, or owned by the application's role, fails the build | M1-02, as a test that covers every later table. Done on 2026-12-22 |
 | Job claiming: two workers, an expired claim, a lost claim, a claim under the wrong restaurant | M1-07 |
@@ -968,3 +968,5 @@ M1-03 stays Draft. It has not been independently reviewed since the split.
 The corrections were checked by Claude Code against the merged implementation and the related documents. By the owner's decision they are not independently reviewed again unless a genuine architectural or business-rule blocker is found.
 
 **Approved on 2026-12-24.** The owner approved M1-03, with decisions 12 to 17 and the corrections applied. The task records it as decision 18. Codex runs the six feasibility checks and implements only after they pass. The feasibility checks, the acceptance criteria, the stop conditions and the scope stay as the task states them. M1-18's deferred finding O1 stays pending until M1-03's runtime verification confirms that a malformed public code is refused before the lookup. No later task is approved.
+
+**Closed on 2026-12-24.** Codex implemented M1-03. A static review found one required finding of Low severity, about asserting the business day against a stated date, which Codex corrected and a recheck closed. Codex's runtime verification passed all 58 rows and the eight scenarios, with 86 tests in each of two gates, and a clean checkout of the implementation commit passed the same 86. The owner accepted M1-03 on 2026-12-24, with one optional finding deferred until M1-08 or M1-16 first needs the shared logic. M1-18's deferred finding O1 is confirmed and closed: a malformed public code, `%00` included, is refused before any lookup. The task's "Completion" holds the record.
