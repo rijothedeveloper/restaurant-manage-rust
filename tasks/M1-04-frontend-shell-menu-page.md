@@ -7,7 +7,7 @@ Status: Approved by the owner on 2026-12-25. Authorized for implementation by Co
 | Runs | After M1-03 |
 | Depends on | M1-03, completed and merged into `main` on 2026-12-24 |
 | Branch | `task/M1-04-frontend-shell-menu-page` |
-| Owner's decisions | P-7 approved. The parts of P-8 this task uses were approved on 2026-12-24 and are listed below. Decisions 1 to 13 on 2026-12-24, 14 to 18 with the approval on 2026-12-25, and 19, a dependency amendment, on 2026-12-25 |
+| Owner's decisions | P-7 approved. The parts of P-8 this task uses were approved on 2026-12-24 and are listed below. Decisions 1 to 13 on 2026-12-24, 14 to 18 with the approval on 2026-12-25, 19, a dependency amendment, on 2026-12-25, and 20 and 21, on the console criterion and the not-found state, on 2026-12-26 |
 | Checkpoint | B: the owner views a restaurant's menu in a browser |
 | Estimate | Founder 8 hours. Codex about 6 to 8 hours of working time, which the owner revised from 3 on 2026-12-24. Review about 2 hours, more for a correction round. Planning figures, not limits. Codex's and the review's time are not founder hours and are not added |
 
@@ -61,6 +61,13 @@ Decided on 2026-12-25, after feasibility check V1:
 |---|---|
 | 19 | **TypeScript is 6.0.3, not major version 7.** Feasibility check V1 met its stop condition: another major version of a listed package was needed. The owner approved TypeScript 6.0.3, with `typescript-eslint` 8.77.0 and ESLint 10.17.0 kept. No package is added and none is removed. TypeScript 7 can be reconsidered when `typescript-eslint` officially supports it. Every acceptance criterion, feasibility check and stop condition stands, and no further pre-implementation review is required. The result of V1 was reported to the owner by Codex, and Claude Code has not seen the run |
 
+Decided on 2026-12-26, after runtime verification:
+
+| # | Decision |
+|---|---|
+| 20 | **The console criterion is amended, narrowly.** A browser writes its own diagnostic to the console for an HTTP answer with an error status. The page's failure states are shown by exercising such answers on purpose, so the criterion as first written, "no failed request", could not hold while they were exercised. The console must stay free of unexpected errors and warnings. The only permitted messages are the browser's own HTTP diagnostics that correspond exactly to an API error scenario exercised on purpose, the expected 404 and 503 answers included. Each one must match the expected endpoint, method, status and scenario. Everything listed as prohibited under "Headers" stays prohibited. The page must show the correct state and recover where the scenario requires it. No console message is suppressed, no network diagnostic is hidden, no HTTP status is changed, and no existing test is weakened. This was the thirteenth acceptance criterion, which the verification report calls C13. The finding was reported to the owner from runtime verification, and Claude Code has not seen the report |
+| 21 | **"Try again" belongs to the not-found state too, and a diagnostic is counted once for each attempt.** The independent review found that the wording table left the control off the not-found state while the acceptance criterion and the implementation give it one. The owner settled it: the not-found state has "Try again" where the address held a well-formed code. Both 404 scenarios of decision 20 permit their two diagnostics once for each attempt. **An attempt is the page's first load, or one retry that a person starts with "Try again".** A request the page sends again by itself is not an attempt and stays prohibited. Every other restriction on the console stands. No application code or test changes for this. **Clarified by the owner the same day, after the next review:** a whole-page attempt, which is the first load or "Try again" on the not-found, cannot-reach or error state, sends both requests, each once. "Try again" on the menu panel, where only the menu had failed, sends the menu request alone, once |
+
 **The parts of P-8 this task uses,** approved on 2026-12-24: the page path `/o/{code}` and the files path `/assets/{*path}`; the two header values; the setting `FRONTEND_DIR`; and the provisional wording. The header `X-LS-Request` is not used by this task (decision 5).
 
 ## Scope
@@ -111,7 +118,7 @@ It never sends a request again by itself, and it has no timer. A person sends ag
 
 - It reads the code from its own address. An address that is not `/o/` and a well-formed code shows the not-found state and sends nothing.
 - It sends C1 and C2 once each when it opens, and shows the loading state until C1 has answered.
-- **When C1 fails,** the whole page shows that failure's state: not found, cannot reach or error. Nothing of a restaurant is shown. "Try again" sends both requests again.
+- **When C1 fails,** the whole page shows that failure's state: not found, cannot reach or error. Nothing of a restaurant is shown. Each of the three has "Try again", which sends both requests again (decision 21).
 - **When C1 succeeds and C2 fails** for any reason, the identity, the availability and the hours stay, and the menu's place shows the menu-unavailable panel (decision 16). Its "Try again" sends C2 again.
 - It shows what the two answers hold, as the next table says. It works nothing out about money by itself, and the backend's flags are the only authority for whether the restaurant is open or taking orders.
 - **Nothing about a restaurant is written into the frontend** (decision 17). Every name, price, label, hour and state on the page comes from the two answers.
@@ -157,7 +164,7 @@ Not shown in this task: `payment_options`, `notices`, `location.preparation_minu
 | Cannot reach | "We cannot reach this restaurant's page right now. Check your connection and try again." |
 | Error | "Something went wrong." Then the backend's message, and "Reference: {request_id}" |
 | The menu alone failed | "Menu unavailable". "We couldn't load the menu. Please try again." Then "Reference: {request_id}" when the backend gave one |
-| The control on the last three | "Try again" |
+| The control on not found, where the address held a well-formed code, and on the last three | "Try again" |
 | An empty menu | "The menu is not available yet." |
 | Hours | "Today's hours". "View all hours". "Weekly hours". "Closed". "Closed today". "Open 24 hours". "No hours listed". "next day". "Orders until {time}". "Orders {start} – {stop}" |
 | How many may be chosen | "Choose 1". "Choose {n}". "Choose {least} to {most}". "Optional". "Up to {most}" |
@@ -256,7 +263,25 @@ Each is shown by a test, unless it says Manual.
 **Headers.**
 
 - Every 200 answer of the two routes carries `Content-Security-Policy` and `X-Frame-Options` with exactly the values of decision 7. The test compares whole values.
-- **Manual:** under `make run`, the browser's console shows no blocked request, no request to another site and no failed request.
+- **Manual, amended by decisions 20 and 21:** under `make run`, the browser's console holds no unexpected error or warning.
+  - **Permitted, and nothing else:** the browser's own diagnostic for an API answer with an error status, where that answer is the one a scenario exercises on purpose. Each permitted message is matched in the report to its endpoint, its method, its status and its scenario, as the table below lists them. A message that matches no row is unexpected.
+  - **Prohibited, as before:** an unexpected HTTP failure; a JavaScript exception; an error or warning written by the application; a warning from React; an unhandled promise rejection; a violation of the content policy or of a cross-origin rule; a missing file of the frontend, its icon included; and a request to another site.
+  - **With each permitted message,** the page shows the state the scenario expects, and recovers where the scenario says so.
+  - **Not allowed as a way to meet this:** suppressing a console message, hiding a network diagnostic, changing an HTTP status, or weakening an existing test.
+
+| Scenario exercised on purpose | Expected diagnostics, each a `GET` | What the page shows |
+|---|---|---|
+| `/o/annex`, a location that is not active | `/api/v1/o/annex` 404 and `/api/v1/o/annex/menu` 404, once for each attempt | The not-found state, with "Try again" |
+| `/o/no-such-place`, a well-formed code no restaurant has | `/api/v1/o/no-such-place` 404 and `/api/v1/o/no-such-place/menu` 404, once for each attempt | The not-found state, with "Try again" |
+| A seeded page opened, or "Try again" used, while the database is down | `/api/v1/o/{code}` 503 and `/api/v1/o/{code}/menu` 503, once for each attempt | The error state, with the backend's message and reference. After `make db-up`, "Try again" shows the menu, and that attempt adds no diagnostic |
+
+**An attempt** is the page's first load, or one retry that a person starts with "Try again" (decision 21).
+
+- **A whole-page attempt** is the first load, or "Try again" on the not-found, cannot-reach or error state. It sends each of the two requests once.
+- **A menu-only retry** is "Try again" on the menu panel, where the profile had answered and only the menu failed. It sends the menu request alone, once.
+- **A request the page sends again by itself is not an attempt.** It is a duplicate automatic request, and both it and its diagnostic stay prohibited.
+
+A seeded page that loads normally, `/o/all-hours`, `/o/night-owl` and `/o/closed-cafe`, permits no message at all.
 
 **The setting.**
 
@@ -278,7 +303,7 @@ Each is shown by a test, unless it says Manual.
 - With a fixture whose item name and description hold markup, the markup appears as text and creates no element.
 - With no category, the empty state appears.
 - While C1 is pending, the loading state appears, and each of C1 and C2 has been sent exactly once.
-- A 404 from C1 shows the not-found state. A 503 from C1 shows the error state with the backend's message and the request identifier. A C1 that gets no answer shows the cannot-reach state, and the page is not blank. None of the three shows a restaurant's name. "Try again" sends both requests once more.
+- A 404 from C1 shows the not-found state. A 503 from C1 shows the error state with the backend's message and the request identifier. A C1 that gets no answer shows the cannot-reach state, and the page is not blank. None of the three shows a restaurant's name. In each of the three, the not-found state included, "Try again" sends both requests once more.
 - **With C1 answered and C2 failed,** by a 503 and by no answer, the restaurant's name, the availability and today's hours are shown, the menu's place shows "Menu unavailable", and "Try again" sends C2 once more and then shows the menu.
 - An address that is not a well-formed code shows the not-found state and sends nothing.
 - Every state, the links, the disclosures and the controls are found by their role and name, as a person using a keyboard or a screen reader finds them.
@@ -342,6 +367,7 @@ Codex runs these before implementing, in disposable projects outside the reposit
 - What each of the seven feasibility checks found, with its evidence, and whether install scripts are off.
 - Each equivalent technique Codex chose, described (decision 11).
 - The responses and the log lines seen by hand.
+- For each address of checkpoint B, every message in the browser's console, with each permitted one matched to its endpoint, method, status and scenario (decision 20), and a statement that there was no other.
 - The built page's own text, showing no inline script or style and no address of another site.
 - The packages in `frontend/package.json`, with their versions.
 - Each pair of colours and its contrast, and what was seen at 320 pixels and at a desktop width.
@@ -359,7 +385,7 @@ Codex runs these before implementing, in disposable projects outside the reposit
 | `/o/annex` and `/o/no-such-place` | The not-found state |
 | Any of them, after `make db-down` | The page loads and shows the error state. After `make db-up`, "Try again" shows the menu |
 
-The browser's console is clean on each.
+On the three seeded pages the browser's console holds no message. On the not-found addresses and during the outage it holds only the diagnostics that decision 20 permits for that scenario, which the table under "Headers" lists, and nothing else.
 
 ## Definition of done
 
