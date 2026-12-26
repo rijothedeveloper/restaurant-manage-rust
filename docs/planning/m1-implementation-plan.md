@@ -326,12 +326,12 @@ A new dependency needs the owner's approval (AGENTS.md). **The owner approved th
 
 | Dependency | Version today | First task | For |
 |---|---|---|---|
-| `typescript` | 7 | 04 | Type checking |
+| `typescript` | 6.0.3 | 04 | Type checking. **Amended by the owner on 2026-12-25, from major version 7,** after M1-04's feasibility check V1 met its stop condition. TypeScript 7 can be reconsidered when `typescript-eslint` officially supports it |
 | `vite`, `@vitejs/plugin-react` | 8, 6 | 04 | Building the pages, and the development server |
 | `vitest`, `jsdom` | 5, 31 | 04 | Tests, with a browser-like environment |
 | `@testing-library/react`, `@testing-library/dom` | 16, 10 | 04 | Testing components as a person uses them. The second is required by the first |
 | `@types/react`, `@types/react-dom` | 19 | 04 | Types for React |
-| `eslint`, `@eslint/js`, `typescript-eslint` | 10, 10, 8 | 04 | Linting |
+| `eslint`, `@eslint/js`, `typescript-eslint` | 10.17.0, 10, 8.77.0 | 04 | Linting. The owner kept `eslint` 10.17.0 and `typescript-eslint` 8.77.0 on 2026-12-25 |
 
 **Tools on the founder's computer, and in the checks workflow. None ships.**
 
@@ -1021,3 +1021,5 @@ The corrections were checked by Claude Code against the merged implementation an
 **`FRONTEND_DIR`, checked by reading.** `make run` changes to `backend/` before it starts the program, and the tests start it from the same folder, so the default `../frontend/dist` names the folder the build writes in both. A program started by hand from another folder needs the setting. Feasibility check V4 confirms it by running.
 
 Codex runs the seven feasibility checks and implements only after they pass. No later task is approved.
+
+**Dependency amendment, 2026-12-25.** M1-04's feasibility check V1 met its stop condition: the listed major version of TypeScript, 7, could not be used, and another major version was needed. The work stopped and came to the owner, as the check requires. The owner approved TypeScript 6.0.3, kept `typescript-eslint` 8.77.0 and ESLint 10.17.0, and recorded that TypeScript 7 can be reconsidered when `typescript-eslint` officially supports it. Section 6 carries the versions, and the task records it as decision 19. No package is added or removed. M1-04 stays Approved, with every acceptance criterion, feasibility check and stop condition as it was, and no further pre-implementation review is required. The check's result was reported to the owner by Codex. Claude Code has not seen the run.

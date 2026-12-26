@@ -7,7 +7,7 @@ Status: Approved by the owner on 2026-12-25. Authorized for implementation by Co
 | Runs | After M1-03 |
 | Depends on | M1-03, completed and merged into `main` on 2026-12-24 |
 | Branch | `task/M1-04-frontend-shell-menu-page` |
-| Owner's decisions | P-7 approved. The parts of P-8 this task uses were approved on 2026-12-24 and are listed below. Decisions 1 to 13 on 2026-12-24, and 14 to 18 with the approval on 2026-12-25 |
+| Owner's decisions | P-7 approved. The parts of P-8 this task uses were approved on 2026-12-24 and are listed below. Decisions 1 to 13 on 2026-12-24, 14 to 18 with the approval on 2026-12-25, and 19, a dependency amendment, on 2026-12-25 |
 | Checkpoint | B: the owner views a restaurant's menu in a browser |
 | Estimate | Founder 8 hours. Codex about 6 to 8 hours of working time, which the owner revised from 3 on 2026-12-24. Review about 2 hours, more for a correction round. Planning figures, not limits. Codex's and the review's time are not founder hours and are not added |
 
@@ -55,6 +55,12 @@ Decided on 2026-12-25, with the approval:
 | 17 | **Nothing is hardcoded and nothing is added.** No restaurant name, menu content, price or availability is written into the frontend. No new field is added to C1 or C2. No font service, no unapproved dependency, no cart, checkout or ordering |
 | 18 | **Approval, 2026-12-25.** The owner approved this task, with decisions 1 to 17 and the details Claude Code proposed when applying the review: the setting's name and default, the files path, the statuses the two routes answer, the "Try again" control, an empty addition shown with no price, and the note on labels. Codex runs the seven feasibility checks, and implements only after they pass. All 86 earlier tests are preserved |
 
+Decided on 2026-12-25, after feasibility check V1:
+
+| # | Decision |
+|---|---|
+| 19 | **TypeScript is 6.0.3, not major version 7.** Feasibility check V1 met its stop condition: another major version of a listed package was needed. The owner approved TypeScript 6.0.3, with `typescript-eslint` 8.77.0 and ESLint 10.17.0 kept. No package is added and none is removed. TypeScript 7 can be reconsidered when `typescript-eslint` officially supports it. Every acceptance criterion, feasibility check and stop condition stands, and no further pre-implementation review is required. The result of V1 was reported to the owner by Codex, and Claude Code has not seen the run |
+
 **The parts of P-8 this task uses,** approved on 2026-12-24: the page path `/o/{code}` and the files path `/assets/{*path}`; the two header values; the setting `FRONTEND_DIR`; and the provisional wording. The header `X-LS-Request` is not used by this task (decision 5).
 
 ## Scope
@@ -62,7 +68,7 @@ Decided on 2026-12-25, with the approval:
 ### The frontend project
 
 - `frontend/`: one Vite project with React and TypeScript in strict mode. One entry point, for the ordering page. The order screen's entry point is added in M1-13.
-- **It is written by hand,** from the packages the plan's section 6 lists for this task and nothing else: `react`, `react-dom`, `typescript`, `vite`, `@vitejs/plugin-react`, `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/dom`, `@types/react`, `@types/react-dom`, `eslint`, `@eslint/js`, `typescript-eslint`. A project template's other packages are not approved. That includes `globals`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `@types/node`, `@testing-library/jest-dom`, `@testing-library/user-event` and any process runner.
+- **It is written by hand,** from the packages the plan's section 6 lists for this task and nothing else: `react`, `react-dom`, `typescript` at 6.0.3 (decision 19), `vite`, `@vitejs/plugin-react`, `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/dom`, `@types/react`, `@types/react-dom`, `eslint` at 10.17.0, `@eslint/js`, `typescript-eslint` at 8.77.0. A project template's other packages are not approved. That includes `globals`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `@types/node`, `@testing-library/jest-dom`, `@testing-library/user-event` and any process runner.
 - The lock file is committed. Packages are installed with `npm ci` and never with `npm install`, which may rewrite the lock file. Codex creates the lock file once and reports how.
 - Node's major version is pinned in the project, so that an install with another major version stops with a message.
 - The build writes `frontend/dist/`, with the page as `index.html` and every other file under `assets/`. Addresses in the built page begin with `/assets/`. `frontend/node_modules/` and `frontend/dist/` are ignored by Git.
@@ -311,7 +317,7 @@ Codex runs these before implementing, in disposable projects outside the reposit
 
 | # | Experiment | Expected | Stop if |
 |---|---|---|---|
-| V1 | A project with only the listed packages and a lock file: `npm ci`, the strict type check, lint, one component test, and the build. Then the same with install scripts turned off | All pass, with no unmet peer dependency and no other package in `package.json` | A package outside the list, or another major version, is needed. If only the run without install scripts fails, decision 13 applies and the work continues |
+| V1 | A project with only the listed packages and a lock file: `npm ci`, the strict type check, lint, one component test, and the build. Then the same with install scripts turned off | All pass, with no unmet peer dependency and no other package in `package.json` | A package outside the list, or another major version, is needed. If only the run without install scripts fails, decision 13 applies and the work continues. **Met on 2026-12-25 for TypeScript's major version, and settled by decision 19.** The check is run with TypeScript 6.0.3, `typescript-eslint` 8.77.0 and ESLint 10.17.0, and its stop condition is unchanged |
 | V2 | Read the built page and its files, and open it at a nested address under the two headers | Only files of this site under `/assets/`. No inline script or style, and no `data:` address. The console is clean | The build needs a looser policy |
 | V3 | The two routes on `tower-http`, inside a copy of the existing router's layers: GET, HEAD and POST on each; a missing file; `/assets` and `/assets/`; an encoded `..`; `%FF`; a `Range` request; a conditional request | GET is 200 with the right content type. The rest are as "Serving" says, with no `Allow`, no redirect and no failure line, and the `request` line shows the pattern | Any case needs a new row in the error table or a change to M1-18's request layer |
 | V4 | Start the program with a cleared environment from `backend/`, with the directory absent and then present | It starts both ways, and the default names the same place under `cargo test` and `make run` | The start depends on the directory |
