@@ -20,6 +20,11 @@ EOF
     )
 fi
 
+if [ "$1" = check ] && ! node -e 'process.exit(process.versions.node.split(".")[0] === "26" ? 0 : 1)' 2>/dev/null; then
+    echo 'Node.js 26 is required. Install Node.js 26 and run make check again.' >&2
+    exit 1
+fi
+
 offline() { echo 'Local PostgreSQL is not running or not reachable. Run make db-up.' >&2; exit 1; }
 [ -f .env ] || offline
 set -a
@@ -69,6 +74,14 @@ seed)
     ;;
 run)
     unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL
+    (
+        unset DATABASE_URL FRONTEND_DIR
+        cd frontend
+        if [ ! -x node_modules/.bin/vite ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+            npm ci
+        fi
+        npm run build
+    )
     cd backend
     SQLX_OFFLINE=true exec cargo run --locked
     ;;
@@ -104,6 +117,13 @@ SQL
     schema_body db/schema.sql > "$snapshots/expected"
     schema_body "$snapshots/dump" > "$snapshots/actual"
     cmp "$snapshots/expected" "$snapshots/actual"
+    unset MIGRATION_DATABASE_URL DATABASE_URL FRONTEND_DIR
+    cd frontend
+    npm ci
+    npm run lint
+    npm run typecheck
+    npm test
+    npm run build
     ;;
 copy|drop|disable|enable)
     db=$2

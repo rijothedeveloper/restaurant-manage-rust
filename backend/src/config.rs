@@ -10,6 +10,7 @@ use std::{
 pub struct Invalid(pub &'static str);
 
 pub struct Config {
+    pub frontend_dir: std::path::PathBuf,
     pub database: PgConnectOptions,
     pub port: u16,
     pub pool_max: u32,
@@ -60,6 +61,9 @@ impl Config {
             }
         };
         Ok(Self {
+            frontend_dir: get("FRONTEND_DIR")?
+                .unwrap_or_else(|| "../frontend/dist".into())
+                .into(),
             database,
             port: number("PORT", 8080, u16::MAX.into())? as u16,
             pool_max: number("DB_POOL_MAX", 10, 10)? as u32,
@@ -96,6 +100,19 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn default_frontend_directory() {
+        let config = Config::parse(|name| {
+            Ok(match name {
+                "APP_ENV" => Some("local".into()),
+                "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example".into()),
+                _ => None,
+            })
+        })
+        .unwrap();
+        assert!(config.frontend_dir == std::path::Path::new("../frontend/dist"));
+    }
+
     #[test]
     fn settings() {
         let parse = |app: Option<&str>, db: Option<&str>, max: Option<&str>| {

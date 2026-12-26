@@ -148,6 +148,7 @@ async fn request(req: Request, next: Next) -> Response {
     response
 }
 
+mod files;
 mod limit;
 pub mod ordering;
 use crate::{config::Config, db::DbFailure};
@@ -243,6 +244,7 @@ pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Conf
         .route("/health", get(health))
         .merge(public)
         .with_state(db)
+        .merge(files::routes(cfg.frontend_dir.clone()))
         .merge(extra)
         .fallback(not_found)
         .method_not_allowed_fallback(not_found)
@@ -250,6 +252,7 @@ pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Conf
     // MethodRouter can add Allow after the request layer has returned.
     Router::new()
         .fallback_service(app)
+        .layer(middleware::map_request(files::directory))
         .layer(middleware::from_fn(|req: Request, next: Next| async move {
             let mut r = next.run(req).await;
             r.headers_mut().remove(axum::http::header::ALLOW);

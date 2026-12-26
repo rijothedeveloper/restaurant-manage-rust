@@ -1264,3 +1264,6 @@ fn diagnostic_filter_excludes_library_events() {
 mod menu_fixture;
 #[path = "menu/http.rs"]
 mod public_ordering;
+
+#[path = "foundation/files.rs"]
+mod files;
