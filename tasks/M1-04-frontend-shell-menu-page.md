@@ -1,6 +1,6 @@
 # M1-04: Frontend shell and the menu page
 
-Status: Approved by the owner on 2026-12-25. Authorized for implementation by Codex, within this scope, after the seven feasibility checks pass. Independently reviewed on 2026-12-24, against M1-18 and M1-03 as merged, and corrected with the owner's decisions of that day. The owner adopted a visual direction with the approval, which "Visual design" records.
+Status: Completed. Accepted by the owner on 2026-12-26, after checkpoint B. It was approved by the owner on 2026-12-25 and implemented by Codex within this scope, as amended by decisions 19 to 21. "Completion", at the end, records the outcome. Independently reviewed on 2026-12-24, against M1-18 and M1-03 as merged, and corrected with the owner's decisions of that day. The owner adopted a visual direction with the approval, which "Visual design" records.
 
 | | |
 |---|---|
@@ -338,7 +338,7 @@ A seeded page that loads normally, `/o/all-hours`, `/o/night-owl` and `/o/closed
 
 ## Feasibility checks
 
-Codex runs these before implementing, in disposable projects outside the repository, and removes them afterwards. A check that meets its stop condition stops the work and is reported. None has been run.
+Codex runs these before implementing, in disposable projects outside the repository, and removes them afterwards. A check that meets its stop condition stops the work and is reported. Codex ran all seven before implementing. V1 met its stop condition and was settled by decision 19. "Completion" records what each found.
 
 | # | Experiment | Expected | Stop if |
 |---|---|---|---|
@@ -435,3 +435,80 @@ The backend's fixture page is not the built page. It is a few lines that name on
 ## How this task moves
 
 As the plan's section 11 sets out, and with the owner's existing review, verification and closing procedures. The owner approved this task by itself on 2026-12-25. Codex checks feasibility, implements on the branch above and reports. Claude Code reviews the changes and the evidence. The owner does checkpoint B and accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-26,** after the owner did checkpoint B and was satisfied with the page. This section records the outcome. When the task was closed, nothing above it was changed except the status line and one sentence under "Feasibility checks" that said no check had been run.
+
+- **Specification commits:** `73d8fa64965f96606bc0f55babe9edc339bef6d2`, "docs: approve M1-04 frontend shell and menu page specification"; `3a9ec82946d8f1858801348dcfcd7852342d6306`, "docs: amend M1-04 TypeScript dependency to 6.0.3"; and `5e89f8cb6b99b47ab0c162b5e26dd9250acae374`, "docs: amend M1-04 console criterion and retry rules (decisions 20 and 21)". The first two were committed on `main` locally and are published with this task's branch.
+- **Implementation commit:** `a3d36527ad28599ad954790f7210ad4dbea2dfff`, "feat: add the frontend shell and the public menu page (M1-04)", on the branch `task/M1-04-frontend-shell-menu-page`. Thirty paths: 21 new files and 9 changed files. This is the commit that was verified.
+- **What was built.** `frontend/` holds the project: `src/api.ts` for the calling function and the checks of what the backend sent, `src/App.tsx` for the page and its states, `src/hours.tsx` and `src/menu.tsx` for the two halves of the page, and `src/style.css`. `backend/src/http/files.rs` holds the two routes. The setting is `FRONTEND_DIR`. `tower-http` 0.7.1 is the one new crate, with its file and header features, and `tokio` gained its file feature.
+- **Checkpoint B:** done by the owner on 2026-12-26.
+- **Independent review:** Claude Code's static reviews with the `architecture-reviewer`, on 2026-12-26. The first found one required finding, R1, of Low severity: the criterion that the linter refuses markup set from a string had no test. Codex added `frontend/tests/eslint.test.ts`, which runs the project's own ESLint configuration on short snippets, and a recheck closed it. Codex also extended the price test to a size and an addition. Reviews after decisions 20 and 21 found no required finding. Four optional findings are deferred and are listed below. The committed files are byte for byte the ones reviewed. The review report is not kept in the repository.
+- **Runtime verification by Codex, 2026-12-26:** on a copy of the reviewed files, with its own database. `make db-up`, `make migrate`, `make seed` and `make check` passed, the gate twice, each time with 92 backend tests (27 in the library, 40 in the foundation tests, 13 in the isolation tests and 12 in the menu tests) and 30 frontend tests in two files, none failed, ignored or skipped. All 86 tests inherited from M1-01, M1-02, M1-18 and M1-03 passed by name. Of the 41 acceptance criteria, 40 passed and the one about a clean checkout was left to closure. In Chrome 157 at widths of 320 and 1080 pixels, twenty attempts gave no message on the three seeded pages and on recovery, and exactly the permitted diagnostics elsewhere: sixteen for 404 and eight for 503. All 16 pairs of text and background colours are above 4.5 to 1, the lowest 5.45. The report is kept outside the repository.
+- **Clean checkout by Claude Code, 2026-12-26:** in an export of the implementation commit, with its own database, volume and ports and a build from nothing. All 80 build inputs were first compared with what Codex verified, and were identical. `make db-up`, `make migrate`, `make seed` and `make check` then passed, with the same 92 backend and 30 frontend tests by name. `npm ci` installed 178 packages from the local cache with no network. The seed wrote 105 rows. The schema snapshot and the twelve query metadata files were byte for byte the same after `make migrate` and after `make check`. Through `make run`, which built the frontend first, the page, its script, its stylesheet and its icon answered 200 with both headers at their exact values and the bytes of the built files, and a malformed code, a missing file and HEAD answered 404. The built page holds no inline script or style and no address of another site. In a browser, the three seeded pages loaded with no console message and no sideways scrolling, at 1024 and at 320 pixels. At 1024 pixels, `/o/annex` and `/o/no-such-place` showed the not-found state with two 404 diagnostics for each attempt, the first load and one "Try again"; with the database stopped the page still loaded and showed the error state with the backend's message and reference, with two 503 diagnostics for each of two attempts; and after the database was started again, "Try again" showed the menu with no new diagnostic and no restart. At 320 pixels `/o/annex` was loaded once, with its two 404 diagnostics. The page's own network record held the page, its two files and the two requests of each attempt, and nothing else. In the program's log every request had exactly one `request` line, with the route as its pattern, every 5xx answer had exactly one failure line, and no public code, file name or connection text appeared. No test database or application session was left. The temporary database and the export were removed.
+- **The 15 deliberate faults were not repeated in the clean checkout,** by the owner's decision, because the committed inputs are identical to the ones Codex ran them on.
+
+### The runtime finding behind decisions 20 and 21
+
+Codex's first runtime verification failed on one point. The manual criterion asked for a console with no failed request, and a browser writes its own diagnostic for every answer with an error status, so the not-found and outage scenarios could not be exercised without one. The owner settled it with decision 20, which permits exactly those diagnostics and nothing else, and decision 21, which gives the not-found state its "Try again" and counts a diagnostic once for each attempt. No application code or test changed for either, and nothing was suppressed.
+
+### What the seven feasibility checks found
+
+As Codex reported them. They were run before implementation, in disposable projects that were then removed. The final verification repeated the substance of each.
+
+| # | Found |
+|---|---|
+| V1 | With TypeScript at major version 7 the check met its stop condition, as it was reported to the owner. With TypeScript 6.0.3, `typescript-eslint` 8.77.0 and ESLint 10.17.0 (decision 19), `npm ci`, the type check, lint, a component test and the build passed, with no unmet peer dependency and no other package. They passed again with install scripts turned off, so decision 13 holds |
+| V2 | The built page loaded at a nested address under the two headers, with an empty console and only this site's files under `/assets/` |
+| V3 | The first probe answered the page without a character set and left an empty tail under `/assets/` unmatched. Setting the character set and routing the bare directory to the wildcard fixed both. GET, HEAD, POST, a missing file, an encoded `..`, `%FF`, a `Range` request and a conditional request then behaved as "Serving" says, with no change to M1-18's request layer or error table |
+| V4 | The program started with the directory absent and present, and the default named the same place under `cargo test` and `make run` |
+| V5 | A component test read `backend/tests/support/examples.json` under strict TypeScript with the listed packages |
+| V6 | The platform's formatter wrote "Wednesday, 5:00 PM CT" for `America/Chicago` with the machine in three other zones |
+| V7 | One send for each request with React's strict mode off and on, on repeated runs |
+
+### The definition-of-done demonstrations
+
+Each was shown in a disposable copy with one change, and was not committed. Codex's report holds the 15 failing runs.
+
+- **The header test failed** with the content policy removed, and with it loosened to any source.
+- **The method test failed** with HEAD on the page answered 200.
+- **The form test failed** with the check of the code's form removed: a malformed code was answered 200.
+- **The limit test failed** with the page inside the limited group: 429 where 200 is meant.
+- **The money test failed** with a price written from its cents, for the item, and in further runs for a size and for an addition.
+- **The time test and the today test failed** with the machine's zone used for the next opening and for today's weekday.
+- **The sold-out test failed** with the mark dropped.
+- **The identity test failed** with a failed menu request replacing the whole page.
+- **The text test failed** with an item's name interpreted as markup, and the linter refused it.
+- **`make check` failed** for a lint error, a type error, a failing frontend test and a build error, each at its own step. It also stopped with the plain message when Node was missing and when it was another major version.
+
+### Equivalent techniques, under decision 11
+
+Codex described each in its report. Built files are served one at a time by the file service from a canonical path inside the directory, with `Range` and a failing precondition removed from the request, so that no status outside the error table can arise. One rewrite of exactly `/assets/` to `/assets//` keeps that address under the route's pattern in the log. Backend tests serve three small fixture files. The component starts both requests together, uses a counter of attempts to avoid a second send under strict mode and to drop a late menu answer, and writes the restaurant's times with the platform's formatter. The frontend's tests run in the zone `Asia/Tokyo` and assert that it differs from the restaurant's. The linter is run inside a test on in-memory snippets. The build never inlines a file, so that no `data:` address appears.
+
+### What this task fixes for later tasks
+
+- A page is a registered GET route in `backend/src/http/files.rs`, through `http::get`, outside the limited group, with both headers on its 200 answers. Each later page adds its own route and its own header test.
+- The content policy allows this site's own files only. A later page may not use an inline script, an inline style, a `data:` address or anything loaded from another site without a decision.
+- The frontend reads the backend through `read` in `frontend/src/api.ts`, which answers with the data or one of not found, failed or cannot reach. M1-10 adds changing requests, the header `X-LS-Request` and the handling of `outcome` to it.
+- `make check` needs Node 26. It installs from the lock file with `npm ci`, with install scripts turned off. A new package needs the owner's approval and a new lock file.
+- The backend's tests never depend on the frontend's build: they serve `backend/tests/support/site/`.
+
+### Observations carried forward
+
+None of these changes this task's scope or its acceptance. The identifiers are those of the last review. The owner deferred the four findings on 2026-12-26.
+
+| Item | Observation | What happens with it |
+|---|---|---|
+| O1 | The test of a malformed address does not assert that "Try again" is absent | When retry or address handling next changes |
+| O2 | No test moves a clock forward to show that nothing is sent again by itself. The code holds no timer | When a timer or an automatic retry is introduced |
+| O3 | The linter's markup rule does not cover the string forms `['innerHTML']`, `['outerHTML']` and `['insertAdjacentHTML']` | When lint coverage is next extended |
+| O4 | One rewriting layer in the router exists to log `/assets/` under the route's pattern | Only if the owner changes that log convention |
+| `/favicon.ico` | The page names its own icon under `/assets/`, and it is served. The desktop application's built-in browser still asked for `/favicon.ico` on later navigations, which is answered 404 and logged as `unmatched`. It wrote no console message, and it is not in the page's own network record. Codex's Chrome run made no such request | To be looked at in M1-10, which next changes the page, or with the first deployed environment |
+| Cache headers | The served files carry a modification time and an entity tag and no cache header, so a browser may show a page it kept from before a rebuild | With the first deployed environment, as "Out of scope" says |
+| `Accept-Ranges` | The file service still announces byte ranges, while a `Range` header is ignored and answered 200 in full | Nothing planned. It is permitted |
+| The oldest browser | The zone's label uses the formatter's short general name. A browser without it would fail while rendering the hours. No oldest supported browser is stated | When browser support is decided, before real customers |
+| Today after midnight | Today's hours are the calendar day's periods in the restaurant's zone, as the task states | If the business date is ever added to C1 |
+| The workflow file | The uncommitted checks workflow has no Node step, so `make check` would fail there | Before its first run, if the owner ever authorizes GitHub Actions |
+| The mockups | The two mockups the owner adopted are not in the repository. "Visual design" describes them in words | Nothing planned |
+| Verified locally only | Everything here ran on the founder's computer, in desktop browsers at two widths, not on a telephone | When a cloud environment exists, and at the device tests |
