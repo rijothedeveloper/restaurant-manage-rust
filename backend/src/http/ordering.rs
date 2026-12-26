@@ -33,7 +33,7 @@ async fn menu_page(
     serve(db, code, true).await
 }
 
-fn valid(code: &str) -> bool {
+pub(super) fn valid(code: &str) -> bool {
     (3..=40).contains(&code.len())
         && !code.starts_with('-')
         && !code.ends_with('-')

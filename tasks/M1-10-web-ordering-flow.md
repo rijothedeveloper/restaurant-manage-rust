@@ -31,6 +31,7 @@ Let a customer go from the menu to an accepted order in a browser, and come back
 - `stale` and `locked` are handled by reading the session again (C7) and showing its current state, including the `allergy_alert` words when a late allergy answer raised the warning. The confirmation page shows that notice too.
 - The confirmation page, at the link's address, shows the order number, items, total, pickup time and status, and reads C8 again every 10 seconds. Opening the private link later shows the same page.
 - The whole cart is sent on every change, with `based_on_revision`. The browser keeps no price of its own.
+- **Moved here from M1-04 by the owner's decision of 2026-12-24:** the calling function gains the header `X-LS-Request: 1` on every changing request, and the handling of `outcome`, each with its tests. The backend gains a route for the page at `/o/{code}/order`, with the headers and the serving rules of M1-04 and its own test of them.
 - This task is delivered and reviewed in two parts under one approval: the tracking request first, then the page.
 
 ## Out of scope

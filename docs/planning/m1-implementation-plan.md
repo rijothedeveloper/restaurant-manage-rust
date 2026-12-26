@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24. **M1-04 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18 and M1-03 have been built and run.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24, and merged into `main` that day. **M1-04 is Completed,** accepted by the owner on 2026-12-26. **M1-05 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18, M1-03 and M1-04 have been built and run.
 
 ## How to read this document
 
@@ -62,12 +62,12 @@ The approved documents leave some M1 details open, or state them in two places w
 
 **Words in a kitchen note** (P-5, approved provisionally). Matching a word stem only ever adds an escalation to staff. It never replaces the allergy question, never changes its answer, and a note in which no stem is found is never read as a sign that food is safe. No outcome depends on a stem being absent.
 
-**Interface details fixed for M1** (P-8). The interface design names the behaviour and leaves these open. The owner approved the ones M1-01 uses on 2026-12-21: the health path, the error codes, the unknown path and the request identifier. **On 2026-12-22 the owner approved the ones M1-18 and M1-03 use:** the answers for each kind of failure, `rate_limited` with 429, the failure log event, no `Allow` header on a 404, the request limit, C1's two reasons and C1's empty `notices`. **On 2026-12-23 the owner revised two of them and added one:** every request to a limited path is counted whatever its method, so a method the path does not take is 429 past the limit; every 5xx answer has exactly one failure line; and a limited route reached without a connection address is answered 500. All of these are recorded in the interface design. The owner also approved, that day, the field names, naming conventions and structure of C1 and C2. The rest are pending and provisional, and are added to the interface design when approved.
+**Interface details fixed for M1** (P-8). The interface design names the behaviour and leaves these open. The owner approved the ones M1-01 uses on 2026-12-21: the health path, the error codes, the unknown path and the request identifier. **On 2026-12-22 the owner approved the ones M1-18 and M1-03 use:** the answers for each kind of failure, `rate_limited` with 429, the failure log event, no `Allow` header on a 404, the request limit, C1's two reasons and C1's empty `notices`. **On 2026-12-23 the owner revised two of them and added one:** every request to a limited path is counted whatever its method, so a method the path does not take is 429 past the limit; every 5xx answer has exactly one failure line; and a limited route reached without a connection address is answered 500. All of these are recorded in the interface design. The owner also approved, that day, the field names, naming conventions and structure of C1 and C2. **On 2026-12-24 the owner approved the ones M1-04 uses:** the page path `/o/{code}` and the files path `/assets/{*path}`, what each answers, the two response headers with their exact values, the setting `FRONTEND_DIR`, and the page's provisional wording, which is in the task. The rest are pending and provisional, and are added to the interface design when approved.
 
 | Detail | Value |
 |---|---|
 | Voice operation paths | `POST /api/v1/voice/operations/find-items`, `/price-cart`, `/set-order-details`, and the stated `/confirm-order` |
-| Headers | `X-LS-Request: 1` on every changing request from a browser. `X-LS-Poll` and `X-LS-Applied` on the poll. `X-LS-Link` for a private link's secret. `X-LS-Provider-Secret` on a voice operation. `X-LS-Tick-Secret` on the scheduled call. `X-Request-Id` on every response |
+| Headers | `X-LS-Request: 1` on every changing request from a browser, first sent by the page in M1-10 (owner, 2026-12-24). `X-LS-Poll` and `X-LS-Applied` on the poll. `X-LS-Link` for a private link's secret. `X-LS-Provider-Secret` on a voice operation. `X-LS-Tick-Secret` on the scheduled call. `X-Request-Id` on every response |
 | The per-call value on a voice operation | The body field `call_value`. How a real provider carries it is unverified (P-9) |
 | Health path | `GET /health`, the one health path in every environment (approved by the owner on 2026-12-21). The uptime check and the release check of the security design read it. The name does not end in z, because Google's documentation says some such paths are reserved on Cloud Run and recommends avoiding all of them. There is no `/healthz` and no alias for it. 200 with `{"status":"ok"}`, or 503 with the code `unavailable` and no detail. It fails when the database cannot be reached, or when a migration this build knows is not recorded as applied. A build knows the migrations whose files it was built with. With none, only reaching the database is checked. A migration the build does not know is ignored, because migrations go out before the code that needs them. From M1-07 it also fails when the job runner's loop has not woken for five minutes. The loop wakes whether or not it holds a scheduler call |
 | Error codes, in the one error shape | `validation_failed` (400, the interface design's own example), `unauthorized` (401), `forbidden` (403), `not_found` (404), `invalid_transition` (409), `rate_limited` (429), `unavailable` (503), and `internal` (500) for an unexpected failure, with no detail |
@@ -91,7 +91,7 @@ The approved documents leave some M1 details open, or state them in two places w
 | The poll's `ordering` in M1 | `state` is `automatic`. `rush` is `normal`. `banner` is null, or `screen_not_ready` when `ready` is false |
 | The `say` field of a voice answer | The outcome's own name, except `still_placing_order` for `processing`, as the interface design shows, and `allergy_alert` when `set-order-details` is `locked` with `allergy_alert` true. A key, not wording |
 | A call's outcome, of the nine in requirement X2 | `order_accepted` when the call's session has an accepted order. Otherwise `customer_abandoned`. In M1 it is worked out when read, so an order accepted after the caller hung up is counted. The stored field and the other outcomes are M2 |
-| The scheduled call, locally | `make run` and `make dev` call the scheduled path when the application has started and then once a minute. The path accepts the secret only in the `local` environment, which is the only one M1 supports. Any environment added later refuses every call until the check of Google's signed token is built with it. Section 5, "Background jobs on the founder's computer", explains it |
+| The scheduled call, locally | `make run`, and `make dev` if it is later built, call the scheduled path when the application has started and then once a minute. The path accepts the secret only in the `local` environment, which is the only one M1 supports. Any environment added later refuses every call until the check of Google's signed token is built with it. Section 5, "Background jobs on the founder's computer", explains it |
 
 **Settings fixed for M1-01** (P-8, approved for M1-01 on 2026-12-21, with the owner's rule for `APP_ENV`). The names and defaults the first task needs.
 
@@ -114,6 +114,12 @@ M1-01 has no request limit, no body limit and no repeating interval. Those arriv
 | `PUBLIC_RATE_LIMIT_REQUESTS` | `120` | Most requests to the routes behind the public pages' limiter, together, for one address in one window. Every method is counted. 1 to 100000. From M1-03 those routes are the public profile and menu |
 | `PUBLIC_RATE_LIMIT_WINDOW_MS` | `60000` | The window's length. It begins with an address's first counted request. 1 to 3600000 |
 | `RATE_LIMIT_MAX_ADDRESSES` | `10000` | Most addresses any one limiter holds in memory. When the table is full, ended entries are removed in one pass, and a new address is refused if none has ended. 1 to 1000000 |
+
+**Setting added by M1-04** (approved by the owner on 2026-12-24).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `FRONTEND_DIR` | `../frontend/dist` | The directory that holds the built page and its files. The default is where the build writes when the program runs from `backend/`. The application starts whether or not it exists, and then answers the page and its files 404. Its value is never logged or printed |
 
 The address is the connection's own. No forwarded header is read in M1. How the caller's address is found behind a load balancer, and how a limit held in memory behaves on two instances, are decided with the first deployed environment (security design, section E). No Redis and no shared store is introduced for it.
 
@@ -233,8 +239,8 @@ Rules, from the architecture: a business module contains no HTTP and no provider
 | `make migrate` | Applies migrations to the working database as the migration role, and regenerates `db/schema.sql`. While there is no migration file it succeeds and changes nothing |
 | `make prepare` | From M1-02. Regenerates the query metadata in `backend/.sqlx/`, for the application and the tests, with `cargo sqlx prepare` against the migrated working database. It is the only command that writes the metadata. Added by the owner's decision of 2026-12-21 |
 | `make seed` | Loads the three demonstration restaurants |
-| `make run` | Starts the backend, serving the built frontend. From M1-07 it also calls the scheduled path at the start and then once a minute |
-| `make dev` | Starts the backend and Vite's development server together |
+| `make run` | Starts the backend, serving the built frontend. From M1-04 it first installs the frontend's packages when they are not installed, and builds the frontend. From M1-07 it also calls the scheduled path at the start and then once a minute |
+| `make dev` | **Deferred by the owner on 2026-12-24.** It would start the backend and Vite's development server together. It is not built in M1-04, and is built when a task shows the need for it |
 | `make check` | Formatting, linting, the query check, and every backend and frontend test. This is what a task must pass, and it is run on the founder's computer. It only verifies: it never writes `db/schema.sql` or the query metadata |
 
 **How `make check` works.** It needs PostgreSQL running, and stops with a plain message when it is not. It never touches the working database or its seed data.
@@ -243,7 +249,7 @@ Rules, from the architecture: a business module contains no HTTP and no provider
 2. Formatting, then linting with warnings as errors.
 3. The query check, against the template. **Before the first checked query exists,** which is the state M1-01 leaves, it has nothing to compare and must succeed, with or without a warning from the tool, and there is no `backend/.sqlx/` directory. **From the first checked query,** in M1-02, the metadata is committed, and the step fails when any is missing or differs from the schema.
 4. The tests. Each integration test copies the template into its own database, applies the database-level privileges to the copy, and removes it afterwards.
-5. From M1-02, a comparison of the committed `db/schema.sql` with the template's schema. It leaves out the two lines of the snapshot's header that record the PostgreSQL server and client versions, so that a minor upgrade of either does not fail the gate, and compares every other line. From M1-04, the frontend's linting, type check and tests.
+5. From M1-02, a comparison of the committed `db/schema.sql` with the template's schema. It leaves out the two lines of the snapshot's header that record the PostgreSQL server and client versions, so that a minor upgrade of either does not fail the gate, and compares every other line. From M1-04, in `frontend/`: `npm ci`, linting, the type check, the tests and the production build (owner, 2026-12-24). What these write is ignored by Git. `make check` first says so, in a plain message, when Node is missing or is another major version.
 
 Linting and the test build compile from the committed metadata, without asking a database, once metadata exists. That proves the committed files are enough for a build that has no database, which is how the release image will be built.
 
@@ -257,7 +263,7 @@ Linting and the test build compile from the committed metadata, without asking a
 
 **Background jobs on the founder's computer.** The approved rule is that an instance runs due background work only while it holds a call from the scheduler made in the last five minutes (security design, section I). M1 keeps the rule and supplies the call locally.
 
-- From M1-07, `make run` and `make dev` call the scheduled path, `POST /internal/tick`, as soon as the application answers and then once a minute. That call is the local stand-in for Cloud Scheduler. Without it the runner wakes, does no work and still reports healthy, exactly as a version deployed without traffic would.
+- From M1-07, `make run`, and `make dev` if it is later built, call the scheduled path, `POST /internal/tick`, as soon as the application answers and then once a minute. That call is the local stand-in for Cloud Scheduler. Without it the runner wakes, does no work and still reports healthy, exactly as a version deployed without traffic would.
 - The call carries a local secret, generated into the untracked settings file. There is no built-in value. With no secret configured, the path refuses every call.
 - **The production rule is unchanged.** The path accepts the secret only in the `local` environment, and the application starts in no other environment in M1. When the first deployed environment is added, the path refuses every call there, so the runner does nothing, until the check of Google's signed token is built. The secret is compared in constant time and is never logged.
 - An order does not wait for the runner. A confirmation attempts acceptance in the request itself. The job is what finishes it if the application stops in between.
@@ -295,7 +301,7 @@ A new dependency needs the owner's approval (AGENTS.md). **The owner approved th
 | `tracing-subscriber` | 0.3 | 01 | Writing those events as JSON lines |
 | `uuid` | 1 | 01 | The request identifier, and identifiers as a Rust type |
 | `thiserror` | 2 | 01 | Declaring error types |
-| `tower-http` | 0.7 | 04 | Response headers and serving the built frontend. Not used in M1-01 |
+| `tower-http` | 0.7 | 04 | Response headers and serving the built frontend. Its file-serving and header features only. Not used in M1-01 |
 | `chrono` | 0.4 | 03 | First needed by M1-03. M1-02 did not need it and did not add it. Times as a Rust type. A location's time zone is applied by PostgreSQL, so no time-zone library is needed |
 | `sha2` | 0.11 | 06 | Hashing credentials before they are stored |
 | `hmac` | 0.13 | 06 | The private link's keyed hash |
@@ -320,12 +326,12 @@ A new dependency needs the owner's approval (AGENTS.md). **The owner approved th
 
 | Dependency | Version today | First task | For |
 |---|---|---|---|
-| `typescript` | 7 | 04 | Type checking |
+| `typescript` | 6.0.3 | 04 | Type checking. **Amended by the owner on 2026-12-25, from major version 7,** after M1-04's feasibility check V1 met its stop condition. TypeScript 7 can be reconsidered when `typescript-eslint` officially supports it |
 | `vite`, `@vitejs/plugin-react` | 8, 6 | 04 | Building the pages, and the development server |
 | `vitest`, `jsdom` | 5, 31 | 04 | Tests, with a browser-like environment |
 | `@testing-library/react`, `@testing-library/dom` | 16, 10 | 04 | Testing components as a person uses them. The second is required by the first |
 | `@types/react`, `@types/react-dom` | 19 | 04 | Types for React |
-| `eslint`, `@eslint/js`, `typescript-eslint` | 10, 10, 8 | 04 | Linting |
+| `eslint`, `@eslint/js`, `typescript-eslint` | 10.17.0, 10, 8.77.0 | 04 | Linting. The owner kept `eslint` 10.17.0 and `typescript-eslint` 8.77.0 on 2026-12-25 |
 
 **Tools on the founder's computer, and in the checks workflow. None ships.**
 
@@ -367,7 +373,7 @@ Eighteen tasks. A number names a task and does not give its place: M1-18 runs th
 | M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
 | M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 to M1-17 are Draft.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26. M1-05 to M1-17 are Draft.
 
 **Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
@@ -486,6 +492,7 @@ Each deferred check, with the task that performs it or the reason it stays defer
 | Voice: operation times, what the provider passes to the model, the per-call value's transport, privacy settings, interruption and replay | Deferred, needs authorized provider testing |
 | The exit criteria's interruptions and ambiguous requests, which only a real conversation can show | Deferred, needs authorized provider testing |
 | The ten-second write interval against the sixty-second rule, on a real device | The rule is tested in M1-11. On a real tablet: deferred, hardware |
+| **Technical debt, recorded by the owner on 2026-12-24: the hidden SQLx transaction constructor.** `begin` opens its transaction with `sqlx::Transaction::begin`, which the driver marks as hidden (M1-18's decision 16) | To be removed before the first production deployment. A replacement that uses only documented SQLx interfaces is evaluated then. It must preserve restaurant isolation, the classification of a failure to obtain a connection, the transaction's ownership and clean-up, cancellation safety, the behaviour of commit and rollback, and the existing regression tests. Until then decision 16 stands, with its rule that M1-18's test of an abandoned `begin` and M1-02's five clean-up tests pass before an SQLx upgrade is accepted. No application code changes for this now, M1-18 is not reopened, and no dependency is added |
 | The checks workflow running on GitHub | Deferred. GitHub Actions is not run until the owner separately authorizes it (P-14, as revised on 2026-12-21). `make check` on the founder's computer is the gate. The workflow file is written, left uncommitted, and unproven until its first run |
 | The real size of a request log entry; the scheduled call's signed token; decision D-7's condition on Cloud SQL | Deferred, needs a cloud environment |
 
@@ -551,7 +558,7 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-02 Restaurant isolation | 12 | 4 |
 | M1-18 HTTP foundation and reliability, which runs before M1-03 | 12 | 6 to 8 |
 | M1-03 Menu, hours and the public menu | 16 | 8 to 12 |
-| M1-04 Frontend shell and the menu page | 8 | 3 |
+| M1-04 Frontend shell and the menu page | 8 | 6 to 8 |
 | M1-05 Pricing and tax | 6 | 2 |
 | M1-06 Ordering session, cart and details | 14 | 4 |
 | M1-07 Durable jobs | 8 | 3 |
@@ -578,6 +585,7 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 - **Revised on 2026-12-22: M1-03 was 8 founder hours and 3 Codex hours, and is now two tasks of 12 and 4, and 16 and 6.** The owner split the HTTP groundwork into M1-18. Before the split the owner accepted 22 and 8 for the combined task. The two together are 28 and 10. The difference is the cost of a second approval, review, verification report and closure, about four founder hours, and scope added after the 22 was set: two classes of database failure, each outage mechanism tested by itself, and the hours rules rewritten for the nights the clocks change. The realistic total moved from 207 to 227. The optimistic and conservative figures were moved in the same proportion. The owner accepted 12 and 4, and 16 and 6, on 2026-12-22, as planning figures and not limits. **Reconciled with the earlier baseline.** The 207 was 186 for the seventeen tasks, 15 for problems that appear when tasks meet, and 6 for the handoff updates. Only the task hours changed: 186, less the 8 that M1-03 had, plus 12 and 16, is 206. 206 + 15 + 6 is 227. The optimistic and conservative task hours keep their earlier ratio to the realistic figure, 135 and 265 against 186, which gives 150 and 293. With their own unchanged other rows, 8 and 4, and 30 and 9, the totals are 162 and 332. Each checkpoint moved by the same 20 hours, because both tasks come before every checkpoint after A. No other task's estimate was revisited, although M1-02 showed that the early tasks take more than one correction round.
 - **Revised on 2026-12-23: Codex's working time for M1-18 is 6 to 8 hours, from 4.** The independent review of M1-18 judged 4 optimistic, and the owner revised it. The founder's 12 hours for M1-18 stay. Codex's time is not added to the founder's, so no founder figure moves: 206 for the tasks, and 162, 227 and 332 in all. The checkpoints and the calendar figures do not move either. Codex's total for the eighteen tasks goes from 66 to between 68 and 70.
 - **Revised on 2026-12-24: Codex's working time for M1-03 is 8 to 12 hours, from 6.** The independent review of M1-03 judged 6 low against M1-18, which was planned at 6 to 8 with no migration, seed or new module, and the owner revised it. The founder's 16 hours for M1-03 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 68 and 70 to between 70 and 76.
+- **Revised on 2026-12-24: Codex's working time for M1-04 is 6 to 8 hours, from 3.** The independent review of M1-04 judged 3 low: the task adds a second toolchain, a crate, changes to two commands, tests on the built program and the first page. The founder's 8 hours for M1-04 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 70 and 76 to between 73 and 81.
 - **Codex's working time is not added to the founder's.** It is elapsed time in which code is being written and tests run, much of it unattended. The founder hours already assume that Codex writes the code.
 - **Independent review** by Claude Code is included in the founder hours as the time the owner spends starting a review, reading its findings and deciding. The review itself takes about an hour of elapsed time for a task, and that hour is not a founder hour and is not added. Review time is counted once.
 - **Not included:** real voice testing, the real-tablet test, a cloud environment, and anything in M2.
@@ -970,3 +978,54 @@ The corrections were checked by Claude Code against the merged implementation an
 **Approved on 2026-12-24.** The owner approved M1-03, with decisions 12 to 17 and the corrections applied. The task records it as decision 18. Codex runs the six feasibility checks and implements only after they pass. The feasibility checks, the acceptance criteria, the stop conditions and the scope stay as the task states them. M1-18's deferred finding O1 stays pending until M1-03's runtime verification confirms that a malformed public code is refused before the lookup. No later task is approved.
 
 **Closed on 2026-12-24.** Codex implemented M1-03. A static review found one required finding of Low severity, about asserting the business day against a stated date, which Codex corrected and a recheck closed. Codex's runtime verification passed all 58 rows and the eight scenarios, with 86 tests in each of two gates, and a clean checkout of the implementation commit passed the same 86. The owner accepted M1-03 on 2026-12-24, with one optional finding deferred until M1-08 or M1-16 first needs the shared logic. M1-18's deferred finding O1 is confirmed and closed: a malformed public code, `%00` included, is refused before any lookup. The task's "Completion" holds the record.
+
+### M1-04 reviewed on 2026-12-24
+
+**What happened.** A focused review of M1-04 before implementation, by the `architecture-reviewer` with Claude Code's own reading, found three blocking problems and eight required corrections. None changed the design. The task was an outline, written before M1-18 and M1-03 made the HTTP foundation exact, and it left Codex to decide how served files meet the error table, where the built files are found, which accepted files may change, and what the page shows. The owner decided ten points that day, and the task was rewritten with them. It stayed Draft until the owner approved it the next day.
+
+**The owner's decisions of 2026-12-24.**
+
+| Subject | Decision |
+|---|---|
+| The page route | `GET /o/{code}` checks the code's form, as C1 does, and answers 404 for a malformed or undecodable one. For a well-formed code it serves the page with no lookup and no database use |
+| The request limit | The page and its files are outside every limit in M1. The 120 a minute stays the limit on the public profile and menu |
+| No built frontend | The application starts anyway, and the page and its files are 404. A deployment that lacks its files would report healthy, so the release check fetches a page when deployment is designed (security design, section E) |
+| `make dev` | Deferred. It is not built in M1-04, and is built when a task shows the need. Sections 2 and 5 say so |
+| The calling function | It makes reading requests only. The header `X-LS-Request` and the handling of `outcome` are built in M1-10, with their first use |
+| `make check` | It runs `npm ci`, lint, the type check, the tests and the production build of the frontend, after the existing steps |
+| The headers | `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`, on every 200 answer of the page and its files |
+| Estimates | 8 founder hours stay. Codex's working time is 6 to 8 hours, from 3. Section 10 carries it |
+| Verification | The rules the owner set for M1-18 and M1-03 apply to the backend half: a refusal beside a success, log evidence from the built program, and a missing item counted as incomplete |
+| Wording | The page's words are provisional, for the owner to change |
+| Codex's latitude | As in M1-18 and M1-03 |
+| Quality | Eleven frontend quality requirements are part of the task, and the owner approves a visual direction with it |
+| Install scripts | Turned off for the frontend's packages, if the first feasibility check passes that way |
+
+**Applied elsewhere.** The interface design names the two served paths. The security design gives the content policy and a fourth deployment consideration. M1-07 says `make dev` is deferred. M1-10 takes the header, `outcome` and its own page route. M1-13 takes its own page route and header test, where it said "No new backend test". None of the three changed status.
+
+**Seven feasibility checks,** V1 to V7, are in the task with their stop conditions. None had been run when this was written. Codex ran all seven before implementing, and the task's "Completion" records what each found.
+
+**Technical debt recorded the same day.** The owner asked for the hidden SQLx transaction constructor to be removed before the first production deployment. It is in section 8, "Deferred verification".
+
+**Approved on 2026-12-25.** The owner approved M1-04, with decisions 1 to 13 and the details Claude Code proposed when applying the review. The task records the approval as decision 18. With it the owner adopted two mockups as the visual direction, which the task describes in words, and decided:
+
+| Subject | Decision |
+|---|---|
+| Hours | Today's hours are always visible and the week's hours open from them. Business hours and ordering hours are told apart. The next ordering time is visible on a phone and on a desktop |
+| Categories | A sideways row of links on a phone, and a list that stays in view on a desktop |
+| A failed menu | The restaurant's identity, availability and hours stay when only the menu request fails |
+| What is not added | No field in C1 or C2, no font service, no unapproved dependency, no cart, checkout or ordering. No restaurant name, menu content, price or availability is written into the frontend. The mockups' picture in the identity band is not built, because no field supplies one before M3 |
+| Earlier work | All 86 earlier tests are preserved. The seven feasibility checks and their stop conditions stand |
+| The SQLx technical debt | Stays deferred, as recorded in section 8 |
+
+**`FRONTEND_DIR`, checked by reading.** `make run` changes to `backend/` before it starts the program, and the tests start it from the same folder, so the default `../frontend/dist` names the folder the build writes in both. A program started by hand from another folder needs the setting. Feasibility check V4 confirms it by running.
+
+Codex runs the seven feasibility checks and implements only after they pass. No later task is approved.
+
+**Dependency amendment, 2026-12-25.** M1-04's feasibility check V1 met its stop condition: the listed major version of TypeScript, 7, could not be used, and another major version was needed. The work stopped and came to the owner, as the check requires. The owner approved TypeScript 6.0.3, kept `typescript-eslint` 8.77.0 and ESLint 10.17.0, and recorded that TypeScript 7 can be reconsidered when `typescript-eslint` officially supports it. Section 6 carries the versions, and the task records it as decision 19. No package is added or removed. M1-04 stays Approved, with every acceptance criterion, feasibility check and stop condition as it was, and no further pre-implementation review is required. The check's result was reported to the owner by Codex. Claude Code has not seen the run.
+
+**Amendment to M1-04's console criterion, 2026-12-26.** Runtime verification found that the manual criterion "the browser's console shows no failed request" cannot hold while the page's failure states are exercised: a browser writes its own diagnostic for every answer with an error status, and the not-found and outage scenarios produce such answers on purpose. The owner approved a narrow amendment, which the task records as decision 20. The console stays free of unexpected errors and warnings. The only permitted messages are the browser's own HTTP diagnostics for an API error scenario exercised on purpose, the expected 404 and 503 answers included, each matched to its endpoint, method, status and scenario. Unexpected HTTP failures, JavaScript exceptions, errors written by the application, React warnings, unhandled promise rejections, content-policy and cross-origin violations, missing frontend files and requests to another site stay prohibited. The page must show the correct state and recover where required. No message is suppressed, no diagnostic hidden, no status changed and no test weakened. M1-04 stays Approved, and no application code or test changes for this. The finding was reported to the owner, and Claude Code has not seen the verification report.
+
+**Decision 21 for M1-04, 2026-12-26.** The independent review found that the task's wording table left "Try again" off the not-found state, while its acceptance criterion and the implementation give that state the control. The owner settled it. The not-found state has "Try again" where the address held a well-formed code. Each permitted console diagnostic, for the two 404 scenarios as for the outage, is counted once for each attempt. An attempt is the page's first load or one retry that a person starts with "Try again". A whole-page attempt sends both requests, each once, and "Try again" on the menu panel, where only the menu had failed, sends the menu request alone. A request the page sends again by itself is not an attempt and stays prohibited, and every other restriction on the console stands. The task records it as decision 21. No application code or test changes for it, and M1-04 stays Approved.
+
+**Closed on 2026-12-26.** Codex implemented M1-04. A static review found one required finding of Low severity, a missing test of the linter's markup rule, which Codex corrected and a recheck closed. Codex's runtime verification passed 40 of the 41 criteria and left the clean checkout to closure, with 92 backend and 30 frontend tests in each of two gates and all 15 deliberate faults detected. A clean checkout of the implementation commit then passed the same tests and the browser checks. The owner did checkpoint B and accepted M1-04 on 2026-12-26, with four optional findings deferred. The task's "Completion" holds the record.

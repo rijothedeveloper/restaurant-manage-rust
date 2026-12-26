@@ -22,7 +22,7 @@ Give the restaurant a screen that shows each new order within seconds, sounds fo
 
 ## Scope
 
-- A second entry point in the Vite project, served at `/screen`.
+- A second entry point in the Vite project, served at `/screen`. The backend gains a route for it, with the headers and the serving rules of M1-04 (corrected on 2026-12-24, after M1-04's review).
 - A pairing page that takes the code and calls S1.
 - The poll, exactly as the interface design states it: every 2 seconds while the page is in front; one poll outstanding at a time; each poll numbered; a poll with no answer after 2 seconds is abandoned; only the latest answer is applied; an answer to a poll sent before the last action is dropped; an order's version is never lowered. The two headers of the plan's section 2 are sent.
 - The rules above are one pure function from the screen's state and an event to its next state, so that they can be tested without a browser.
@@ -71,7 +71,7 @@ No new request.
 ## Required tests
 
 - Frontend unit tests: the poll function, one test for each rule; the cards, with and without the allergy warning; the notices list; each action's outcomes; the banner; the sound gate.
-- No new backend test.
+- Backend integration: `/screen` returns the page, with the headers of M1-04. No other new backend test.
 
 ## Verification
 

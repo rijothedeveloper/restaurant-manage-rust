@@ -137,6 +137,17 @@ The four answers, each with the header `X-Request-Id` holding the same identifie
                    "fields": [], "request_id": "0195c2e4-7a10-7b2e-9a4f-2f0d6f1c8e14" } }
 ```
 
+**Fixed for the menu page** (2E, decision P-8, approved by the owner on 2026-12-24 for task M1-04). The page is not under `/api/v1`. It is HTML, and its errors stay in the one shape above.
+
+- `GET /o/{code}` answers the ordering page for any code in the public code's form. It looks nothing up and uses no database, so it also answers for a code that no restaurant has, and the page then learns from C1 that there is none. A code that is malformed or cannot be decoded is 404 with `not_found`.
+- `GET /assets/{*path}` answers the page's own built files. A missing file, a directory, a path that leaves the directory and a value that cannot be decoded are each 404 with `not_found`. No redirect is ever issued.
+- Any other method on either path, HEAD included, is 404, as on every route.
+- These two paths answer 200 or 404, or 304 to a conditional request. A `Range` header is ignored.
+- Every 200 answer of the two carries `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`.
+- Neither path is behind a request limit in M1.
+- When the built files are absent, both are 404 and the application still starts.
+- Each later page adds its own path: `/o/{code}/order` in M1-10 and `/screen` in M1-13.
+
 **No conflict with an earlier approved contract was found.** 503 already meant "the service cannot take this request now", for the recovery hold and for Google's identity service being out of reach, both later in this document, and `/health` already answers 503 when the database cannot be reached. The one change to approved text is the added example in the 503 row above. On 2026-12-23 the owner changed one answer in this block: past a request limit, a method the path does not take is 429, where the day before it was 404.
 
 ### Idempotency and retries
@@ -192,7 +203,7 @@ The same interface serves the web page and a page opened from a QR code. The cha
 
 **The menu.** A size is shown and returned as the full price of each size, although it is stored as an addition (data design D-9). The page never adds prices together to show a total: every total comes from a quote.
 
-**C1 and C2 in detail.** **Approved** by the owner on 2026-12-22, for task M1-03: the field names, the naming conventions and the structure, with three clarifications that are applied below. They cover an item with a required group that cannot be satisfied, the pricing contract, and the reason codes. This is the one place the contract is written. It is built by M1-03, which is still a Draft.
+**C1 and C2 in detail.** **Approved** by the owner on 2026-12-22, for task M1-03: the field names, the naming conventions and the structure, with three clarifications that are applied below. They cover an item with a required group that cannot be satisfied, the pricing contract, and the reason codes. This is the one place the contract is written. It was built by M1-03, which was completed on 2026-12-24.
 
 Rules for both requests:
 
