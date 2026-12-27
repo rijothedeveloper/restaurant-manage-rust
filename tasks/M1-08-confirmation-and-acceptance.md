@@ -1,6 +1,6 @@
 # M1-08: Confirmation and acceptance
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "M1-05 reviewed on 2026-12-26", records what this task's own review must settle about pricing. Nothing in this task has changed for it.
 
 | | |
 |---|---|

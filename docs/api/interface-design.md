@@ -91,7 +91,7 @@ Errors are for requests that are wrong, not for answers that are "no". Every err
 
 | Status | Meaning | Examples |
 |---|---|---|
-| 400 | The request is malformed or fails validation | A missing field, a quantity of zero, an option that does not belong to the item |
+| 400 | The request is malformed or fails validation | A missing field, a quantity of zero, an option that does not belong to the item, an option named twice in one line |
 | 401 | The caller is not authenticated | No session, an expired device credential, a bad signature |
 | 403 | The caller is authenticated and not allowed | A device attempting a refund |
 | 404 | The thing does not exist for this caller | Also returned for another restaurant's data, so that nothing reveals its existence |
@@ -472,10 +472,29 @@ PUT /api/v1/o/spice-garden/session/cart
 
 - **The quote holds every line the customer asked for.** Nothing is dropped.
 - `problems` lists what stops this cart being ordered as it is. Each is one of two kinds:
-  - **The customer must change the cart:** an item that is sold out, with alternatives; a category not offered at the pickup time; a required choice not made (B5, B4). A revision with a problem of this kind cannot be confirmed. Confirming it returns `incomplete`.
+  - **The customer must change the cart:** an item that is sold out, with alternatives; an item that is no longer offered, with alternatives; a chosen option that is no longer offered; a category not offered at the pickup time; a required choice not made, or more options chosen than a group allows; more of one item on a line than is allowed (B5, B4). A revision with a problem of this kind cannot be confirmed. Confirming it returns `incomplete`.
   - **Staff must decide:** an item marked as needing staff (B3). The line stays on the quote, and confirming it returns `needs_staff`. The order is never accepted without it.
 - When the same cart is priced again and nothing has changed, the current revision is returned and no new one is issued, while that revision is still usable. A second tab therefore does not force a needless reconfirmation. The full rule is under "Stale, repeated and out-of-order requests".
-- On the web, an unknown item, or an option that does not belong to its item, is a 400. A sold-out item is a problem, not an error.
+- On the web, an unknown item, an option that does not belong to its item, an option named twice in one line, or a quantity below one, is a 400. A sold-out item, an item or an option that is no longer offered, and a quantity above the most for one line are problems, not errors.
+
+**Fixed for pricing** (2E, decision P-8, approved by the owner on 2026-12-26 for task M1-05). The exact rules, with their precedence and worked amounts, are in [task M1-05](../../tasks/M1-05-pricing-and-tax.md).
+
+| Kind of problem | Who must act | When | Carries |
+|---|---|---|---|
+| `unavailable` | The customer | The item is archived, its category is archived, or a required group has too few options left | The line, and alternatives |
+| `sold_out` | The customer | The item is sold out for the business day | The line, and alternatives |
+| `option_unavailable` | The customer | A chosen option is archived, on an item that can still be ordered | The line, the group and the option |
+| `choice_required` | The customer | Fewer options of a group than its least. Never given where no valid choice exists | The line and the group |
+| `too_many_options` | The customer | More options of a group than its most | The line and the group |
+| `quantity` | The customer | More of one item on a line than the most, which is 50 | The line |
+| `needs_staff` | Staff | The item is marked as needing staff | The line |
+
+- **An item-level problem, `unavailable` or `sold_out`, is its line's only problem.** Problems are listed by line, and within a line in the table's order.
+- **Alternatives** are up to three items of the same category, in the menu's order, that can be ordered, are not sold out, are not marked as needing staff, and are not the item itself. Each is an identifier and a name. The list may be empty.
+- **A malformed cart is refused whole, and nothing is priced.** The answer names the first defect, by line and then in this order: a quantity below one, at `lines[i].quantity`; an item that is not on this location's menu, at `lines[i].item_id`; an option that is not one of that item's, or that was already named in the line, at `lines[i].option_ids[j]`. An identifier of another location or another restaurant is answered exactly as one that never existed. A defect of the cart as a whole is at `lines`.
+- **An empty cart is priced,** with no lines and zero amounts. It cannot be confirmed (P-10).
+- **A cart with a problem is priced provisionally.** Every line is kept and priced exactly as it was sent, an archived option and a quantity above the most included, and every line counts in the subtotal, the tax and the total. Nothing is substituted, assumed or dropped. A quote with a problem the customer must change cannot be confirmed.
+- **The amounts.** One unit is the item's base price plus what each chosen option adds, a size included, with nothing counted twice. Tax is calculated once, on the order's taxable subtotal, and rounded half up to the cent. An option is taxed as its item is.
 - **Once an order is accepted, or while a payment is started or unknown,** C4, C5 and C12 change nothing and answer with the outcome `locked` and the reason. The page then shows the session's state from C7.
 - **One thing is never lost to `locked`.** An allergy answer of yes or uncertain that arrives after the order was accepted, from the web or through `set_order_details`, raises the allergy warning on the accepted order, as an allergy disclosed after acceptance (B7). The answer is still `locked`, and it says that the restaurant has been alerted and has not confirmed any accommodation.
 
@@ -741,7 +760,7 @@ What the AI does not get: any operation to change or cancel an order, to take a 
 | `get_order_status` | The order number and a contact number | The status and pickup time, or "cannot be confirmed" | Both must match exactly one active order at this location. See "Telephone order status" below | 0.7 s | Yes. It reads only |
 
 - **The target times are provisional.** **Documented:** Telnyx recommends a tool time limit of one to five seconds. The tools would be configured with five. Real times are measured in the M1 voice evaluation.
-- **A wrong input from the AI is an outcome too.** On the web a malformed request is a 400. On the voice interface, an unknown item, an option that does not belong to its item, or a missing value is answered successfully with the outcome `invalid` and what to ask or do again, because what the provider passes to the model on an error status is not stated. Only a failed check of the provider's secret or the per-call value is refused outright.
+- **A wrong input from the AI is an outcome too.** On the web a malformed request is a 400. On the voice interface, an unknown item, an option that does not belong to its item, an option named twice in one line, a quantity below one, or a missing value is answered successfully with the outcome `invalid` and what to ask or do again, because what the provider passes to the model on an error status is not stated. Only a failed check of the provider's secret or the per-call value is refused outright.
 - **Errors and recovery.** A business "no" is an outcome the AI can explain. If an operation fails or times out, the AI says it could not complete that step and tries once more. If it fails again, the AI says that step could not be completed and offers a transfer or a callback where one is available (D3). **`confirm_order` is the exception:** once it has been sent, the AI never says that no order was placed unless it has received a final outcome that says so, and never says an order is being placed unless it has received `processing`. The wording for each situation is below. For `confirm_order`, the AI never tells the caller that an order was placed unless the outcome was `accepted`.
 - **If the call drops after `confirm_order` was received,** processing continues without the caller, for up to 120 seconds (data design D-28).
 - **The allergy question** is asked by the AI before `confirm_order`, and its answer is sent with `set_order_details`. `confirm_order` returns `incomplete` if it was never recorded (B7). That the AI never sends "no" for silence is a rule of its instructions, checked in the conversation tests (D9). The backend cannot tell silence from a spoken answer.
