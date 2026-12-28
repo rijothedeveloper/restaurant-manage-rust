@@ -19,6 +19,18 @@ The architecture was reviewed three times before closure: twice by the `architec
 | **Not stated** | Looked for in official documentation and not found. Treated as unknown |
 | **To confirm** | Read from official documentation, but not word for word. Re-read before it is relied on |
 
+## Engineering principles
+
+Set by the owner on 2026-12-27. They govern every later design decision, and are the reason for [ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md).
+
+- LogicShades is designed as a production-grade commercial SaaS platform, with established engineering practice, able to serve thousands of restaurants and to be taken on by a future engineering team.
+- Engineering standards are not lowered because of the size of the team today. Team size may change the order of work and the estimates. It does not change the standard for architecture, security, reliability, testing, maintainability or product quality.
+- Decisions are weighed against: security and tenant isolation; reliability and fault tolerance; scalability and performance; maintainability and extensibility; independent deployment and rollback; automated testing and delivery; observability and disaster recovery; the cost of infrastructure; and long-term product quality.
+- Proven technology and justified simplicity are preferred. Premature optimization and unnecessary complexity are avoided, and nothing on the list `AGENTS.md` names is introduced without a demonstrated requirement and the owner's approval.
+- A recommended compromise states its benefits, its risks, the alternatives and its long-term consequences.
+
+Where an earlier passage of this document, or an ADR, gives "one person must be able to run it" as a reason for a lower standard, this section governs. `AGENTS.md`'s technology direction was amended the same day, with the owner's authorization. Its "Simplicity" section is unchanged.
+
 ## Decisions
 
 | # | Decision | Status | Record |
@@ -29,13 +41,15 @@ The architecture was reviewed three times before closure: twice by the `architec
 | A-4 | No deployed Python service for M1 to M3 | **Approved** 2026-12-20 | ADR-0001 |
 | A-5 | Restaurant isolation in the application and in PostgreSQL row-level security | **Approved** 2026-12-20 | [ADR-0002](../adr/0002-restaurant-isolation-with-row-level-security.md) |
 | A-6 | Background jobs in PostgreSQL, run in-process, with Cloud Scheduler as a recovery mechanism | **Approved** 2026-12-20 | [ADR-0003](../adr/0003-background-jobs-in-postgresql-and-short-polling.md) |
-| A-7 | Short polling for the order screen | **Approved** 2026-12-20 | ADR-0003 |
-| A-8 | One React and TypeScript codebase, served by the Rust backend | **Approved** 2026-12-20 | ADR-0001 |
+| A-7 | Short polling for the order screen | **Approved** 2026-12-20. **Changed on 2026-12-27** by A-15: polling is the fallback, not the primary | ADR-0003, [ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md) |
+| A-8 | One React and TypeScript codebase, served by the Rust backend | **Approved** 2026-12-20. **Changed on 2026-12-27** by A-14: the backend serves the built pages locally only | ADR-0001, [ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md) |
 | A-9 | Sign-in for owners and administrators: Google Identity Platform, with sessions managed by LogicShades and an authenticator app as the second factor | **Approved provisionally** in Phase 2D (decision S-1), subject to the sign-in checks listed there | The [security and operations design](../security/security-and-operations.md) |
-| A-10 | Google Cloud hosting: Cloud Run, Cloud SQL Enterprise with high availability, a load balancer, in us-west1, with separate development and production projects | **Approved** 2026-12-20, with its clarifications | [ADR-0004](../adr/0004-hosting-on-google-cloud.md) |
+| A-10 | Google Cloud hosting: Cloud Run, Cloud SQL Enterprise with high availability, a load balancer, in us-west1, with separate development and production projects | **Approved** 2026-12-20, with its clarifications. **Changed on 2026-12-27** by A-14: the image no longer holds the web pages, and the load balancer is the entry for the API's own host name | [ADR-0004](../adr/0004-hosting-on-google-cloud.md) |
 | A-11 | The voice integration boundary. No provider is selected | **Approved** 2026-12-20 | [ADR-0005](../adr/0005-voice-ai-integration-boundary.md) |
 | A-12 | Structured logging and built-in monitoring. Tracing deferred | **Approved** 2026-12-20 | ADR-0004 |
 | A-13 | Rust, PostgreSQL 18, React, TypeScript, Google Cloud and Terraform confirmed. dbmate retained | **Approved** 2026-12-20 | ADR-0001, ADR-0004 |
+| A-14 | The frontend and the backend are independently built, tested, released and rolled back, in one repository. The frontend is served in production by Firebase Hosting as static files, and the backend is an API application on Cloud Run, on its own host name behind the load balancer and a serverless NEG, never reachable directly, with Cloud Armor attachable. Both are released under S-12, and infrastructure is Terraform. Locally each also runs by itself, with Vite's development server proxying the API | **Approved** 2026-12-27, as the target. Not built. Tasks M1-19 to M1-21 are Draft | [ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md) |
+| A-15 | A WebSocket carrying JSON is the primary means of live updates for the order screen, from M1-13. REST carries commands, the first load and recovery. Polling is a temporary fallback. PostgreSQL stays the authority, and a notice is raised only by a committed change | **Approved** 2026-12-27, as the target, subject to the feasibility checks of M1-20 | [ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md) |
 
 **The parts of Phase 2.** Each ends in the owner's review.
 
@@ -49,13 +63,13 @@ The architecture was reviewed three times before closure: twice by the `architec
 
 ## Overview
 
-One deployable application, one database, one frontend codebase.
+One backend application, one database, one frontend codebase. From 2026-12-27 the frontend is released separately from the backend ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)). How each is run, released and rolled back is in the [development and deployment architecture](../infrastructure/development-and-deployment.md), which is the one place that describes it.
 
 - **One backend**, written in Rust, deployed as a single service. It holds all business logic as separate modules that call each other in-process.
 - **One PostgreSQL database.** Every restaurant shares it, and every restaurant-owned row carries its restaurant.
-- **One React and TypeScript codebase** with three surfaces: the customer ordering page, the restaurant order screen, and the console for owners and the LogicShades administrator. The backend serves it.
+- **One React and TypeScript codebase** with three surfaces: the customer ordering page, the restaurant order screen, and the console for owners and the LogicShades administrator. In production Firebase Hosting serves it. Locally the backend can serve the built pages, and Vite's development server serves them during development.
 - **Providers at the edge.** Telephony, voice AI, texts and payments are outside services. Each is reached through one thin module inside the backend.
-- **No other moving parts.** No second service, message broker, cache, separate worker or Python service.
+- **No other moving parts.** No second service, message broker, cache, separate worker or Python service. From 2026-12-27 there is one more in the target: the hosting platform that serves the web pages (ADR-0006).
 
 Every ordering channel uses the same ordering logic (E10). The AI never decides prices, taxes, availability, payment outcomes or order acceptance: it can only call the ordering operations that the web checkout also calls.
 
@@ -87,13 +101,13 @@ flowchart LR
 | Core backend | Rust, with Axum, Tokio, SQLx and Serde | **Approved** |
 | Database | PostgreSQL 18 | **Approved** |
 | Migrations | dbmate, plain SQL files with a committed schema snapshot | **Approved** |
-| Frontend | React and TypeScript, one Vite project with three entry points | **Approved** |
+| Frontend | React and TypeScript, one Vite project with three entry points. Served in production by Firebase Hosting and its CDN | **Approved**. Hosting: 2026-12-27, target |
 | Python | No separately deployed service for M1 to M3. It may be introduced for specialized AI work or offline evaluation when a demonstrated need justifies it and the owner approves | **Approved** |
 | Cloud | Google Cloud, us-west1, defined with Terraform. Separate development and production projects | **Approved** |
-| Hosting | One Cloud Run service; Cloud SQL, Enterprise edition, with high availability; one global load balancer | **Approved** |
+| Hosting | One Cloud Run service, for the API, with restricted ingress; Cloud SQL, Enterprise edition, with high availability; one global load balancer, the entry for the API's own host name; Firebase Hosting for the web pages (ADR-0006) | **Approved** |
 | Background work | A job table in PostgreSQL, run inside the backend. One Cloud Scheduler job as a recovery mechanism | **Approved** |
-| Order screen updates | Short polling | **Approved** |
-| Delivery pipeline | GitHub Actions, building one container image | **Approved** with A-10 |
+| Order screen updates | A WebSocket carrying JSON, as the primary, with the state read by REST for loading and recovery, and polling as a fallback (2026-12-27). Short polling was the primary before | **Approved**, as the target, subject to the prototype |
+| Delivery pipeline | GitHub Actions, building one container image. From 2026-12-27 the target is two pipelines, one for each application | **Approved** with A-10. Two pipelines: target, not built |
 | Observability | Structured logs and Google Cloud's built-in monitoring | **Approved** |
 | Payment processor | Helcim, as a single purchase. Stripe deferred | **Approved** earlier (F5, F14) |
 | Money | Never floating point (AGENTS.md). The representation is proposed in 2B | **Approved** rule |
@@ -127,8 +141,8 @@ The business modules contain no HTTP and no provider code. The adapters contain 
 
 | Component | Responsibility | Technology | Runs | Communicates by | First needed |
 |---|---|---|---|---|---|
-| Customer ordering page | Menu, cart, checkout, confirmation and tracking | React, TypeScript | In the customer's browser. Served by the backend | HTTPS and JSON | M1 |
-| Order screen | Alerts, order actions, callbacks, rush controls | React, TypeScript | In the device's browser | HTTPS and JSON, polled | M1 basic, M2 full |
+| Customer ordering page | Menu, cart, checkout, confirmation and tracking | React, TypeScript | In the customer's browser. Served by the backend locally, and by Firebase Hosting in production | HTTPS and JSON | M1 |
+| Order screen | Alerts, order actions, callbacks, rush controls | React, TypeScript | In the device's browser | HTTPS and JSON, with a WebSocket for live updates and polling as the fallback (2026-12-27) | M1 basic, M2 full |
 | Console | Owner settings and menu, reports, administrator views | React, TypeScript | In the browser | HTTPS and JSON | M2 |
 | Web interface | Accepts requests, checks sign-in, calls the modules | Rust, Axum | Inside the main application | In-process calls | M1 |
 | Business modules | All rules: menus, prices, tax, orders, consent, payments, usage | Rust | Inside the main application | In-process calls. SQL through SQLx | M1, growing |
@@ -239,6 +253,7 @@ Clearing one of these never clears another. A reconnection or a device takeover 
 
 ## Order screen
 
+- **Changed on 2026-12-27** ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)). A WebSocket is the screen's primary means of live updates, from M1-13. The state read described here stays exactly as it is, for the first load, for recovery after a disconnection, as the device's heartbeat on a slower timer, and as the fallback when no WebSocket can be held. Everything below about readiness, synchronization, alerts and the safety pause is unchanged: each is worked out from the data, and none depends on a message arriving. The design is in the [development and deployment architecture](../infrastructure/development-and-deployment.md), section 13.
 - **Polling.** While it is in the foreground, the order screen asks for changes every two seconds. The interval is **provisional**. The objective that an accepted order is displayed within five seconds (plan I1) is measured on the real device, from acceptance to display, including the network and the drawing of the screen. It is not assumed.
 - **Three separate facts.** None is ever inferred from another.
 
@@ -539,6 +554,8 @@ The rest of the application depends only on an authenticated account, whichever 
 
 ## Deployment and cost
 
+**Changed on 2026-12-27.** This section describes the design approved on 2026-12-20: one image, behind one load balancer. [ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md) takes the web pages out of the image and releases them separately. The target, with its diagrams, is in the [development and deployment architecture](../infrastructure/development-and-deployment.md). The diagram and the costs below are left as they were approved on 2026-12-20. The current diagrams are in that document, and so is the recalculated cost, in its section 12.
+
 ```mermaid
 flowchart LR
     U["Browsers"]
@@ -562,7 +579,7 @@ flowchart LR
     GH -- "Migrations, run by the founder at release" --> SQL
 ```
 
-- **One container image** holds the backend and the built web pages. A deployment is one image and, when needed, one migration step before it. Migrations stay compatible with the running version, so a deployment needs no downtime.
+- **One container image** holds the backend and the built web pages. From 2026-12-27 the target image holds the backend only. A deployment is one image and, when needed, one migration step before it. Migrations stay compatible with the running version, so a deployment needs no downtime.
 - **Separate projects.** Development and production are separate Google Cloud projects, so that nothing in development can reach production data.
 
 **Clarifications to A-10,** approved by the owner on 2026-12-20.
@@ -616,7 +633,7 @@ flowchart LR
 | Development, in the cloud | The same application, billed by request, with a small shared-core database | About $16 |
 | Production | As itemized | About $179 |
 
-**Deferred until usage justifies it:** a second permanent instance; a content delivery network; a larger database; private networking for the database; tracing; a web application firewall beyond the application's own limits (X5); any separate process for voice.
+**Deferred until usage justifies it:** a second permanent instance; a content delivery network (**changed on 2026-12-27:** Firebase Hosting brings one for the web pages, by ADR-0006); a larger database; private networking for the database; tracing; a web application firewall beyond the application's own limits (X5) (**from 2026-12-27** one can be attached to the API's load balancer, and switching it on is decided with the first deployed environment); any separate process for voice.
 
 Nothing is provisioned, and no expenditure is authorized. Provisioning needs separate authorization.
 
@@ -651,7 +668,7 @@ All of these are pending. None has been performed. Each is assigned to the phase
 | The lifetime of a private tracking link, and how long infrastructure logs are kept | Settled in 2D |
 | Telnyx: where recordings are kept, whether tool request bodies are logged, the number of retries for voice notifications | 2D, from documentation. Otherwise the provider questions (plan J2) |
 | Row-level security with SQLx and the connection pool, and the isolation tests | M1, first development step |
-| The two-second polling interval and the five-second display objective, measured on the real device | M1 |
+| The two-second polling interval and the five-second display objective, measured on the real device. From 2026-12-27 the objective is measured over the WebSocket, and again on the polling fallback | M1 |
 | The order screen device while locked, hidden, muted, offline and reconnected | M1 device test (plan J2) |
 | Voice: authentication and binding of synchronous ordering operations | M1 voice evaluation, when authorized |
 | Voice: the effective time limit on an operation, actual performance, and what the caller hears | M1 voice evaluation, when authorized |
@@ -667,7 +684,7 @@ All of these are pending. None has been performed. Each is assigned to the phase
 | Trade-off or risk | Position |
 |---|---|
 | Row-level security adds discipline to every database operation | Accepted. Isolation failures are the defect the project can least afford |
-| Polling is not instant | Accepted. Two seconds is expected to meet the objective, and is measured |
+| Polling is not instant | Accepted. Two seconds is expected to meet the objective, and is measured. From 2026-12-27 this applies to the fallback only |
 | A single always-on instance | Accepted. Cloud Run replaces a failed instance, jobs wait in the database, and safety rules do not depend on jobs |
 | A point-in-time restore loses recent records | Accepted, with the recovery hold. High availability makes a restore rare |
 | One voice candidate needs a held connection | Open. Decided on evidence from the evaluation |

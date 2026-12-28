@@ -37,6 +37,8 @@ One backend serves six groups of callers. Each has its own path prefix, its own 
 
 One more path, `/internal/tick`, is called once a minute by Cloud Scheduler and by nothing else.
 
+**These are the backend application's contracts.** From 2026-12-27 ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)) the target separates the two in production: Firebase Hosting serves the pages and their files on the web host, and the backend answers on an API host of its own, behind a load balancer, and is never reachable directly. Everything this document states about a status, a body or a header is what the backend answers, on the same paths in every environment. What the web host answers for itself, such as its 404 page for an unknown address, is in the [development and deployment architecture](../infrastructure/development-and-deployment.md), section 3. The page addresses the backend by relative `/api/` addresses locally, and by a configured API origin in production. Three things are added to the backend when it is first deployed, in that document's section 5: answers to requests from an exact list of the site's own origins; an answer to a browser's preliminary OPTIONS request from such an origin, which changes the rule that OPTIONS is 404 on every address and needs the owner's decision in the task that builds it; and a mark on every answer that it is not to be stored.
+
 **The restaurant is never a value the caller is free to choose.** It comes only from one of three things: the public code in a path, which is then checked against the credential presented; a credential LogicShades issued, which begins with that code; or the telephone number a provider reports. These are the sources the data design allows (D-7), and every database transaction is then opened for that restaurant.
 
 ### Trust boundaries
@@ -137,7 +139,7 @@ The four answers, each with the header `X-Request-Id` holding the same identifie
                    "fields": [], "request_id": "0195c2e4-7a10-7b2e-9a4f-2f0d6f1c8e14" } }
 ```
 
-**Fixed for the menu page** (2E, decision P-8, approved by the owner on 2026-12-24 for task M1-04). The page is not under `/api/v1`. It is HTML, and its errors stay in the one shape above.
+**Fixed for the menu page** (2E, decision P-8, approved by the owner on 2026-12-24 for task M1-04). The page is not under `/api/v1`. It is HTML, and its errors stay in the one shape above. What follows is the backend serving the built page, which from 2026-12-27 is the local arrangement. In production the hosting platform serves the page and its files, with the same two headers, the content policy gaining one permitted connection for the API's origin, and a 404 for a malformed code ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)).
 
 - `GET /o/{code}` answers the ordering page for any code in the public code's form. It looks nothing up and uses no database, so it also answers for a code that no restaurant has, and the page then learns from C1 that there is none. A code that is malformed or cannot be decoded is 404 with `not_found`.
 - `GET /assets/{*path}` answers the page's own built files. A missing file, a directory, a path that leaves the directory and a value that cannot be decoded are each 404 with `not_found`. No redirect is ever issued.
@@ -172,7 +174,7 @@ The four answers, each with the header `X-Request-Id` holding the same identifie
 ### Versioning and compatibility
 
 - **Approved** (I-11): one version, `v1`, in the path. Within it, changes only add: a new field, a new outcome reason, a new endpoint. Nothing is renamed or removed.
-- The web pages ship in the same image as the backend, so they change together. Some callers do not, and are treated as outside contracts: an order screen left open on a device, the voice provider's stored tool definitions, and the addresses registered with providers.
+- The web pages were to ship in the same image as the backend, and so to change together. **From 2026-12-27** ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)) they are released separately, so a released page is an outside contract too: it must keep working against a newer backend. The rules that keep the two compatible are in the [development and deployment architecture](../infrastructure/development-and-deployment.md), "Compatibility rules". The other outside contracts are an order screen left open on a device, the voice provider's stored tool definitions, and the addresses registered with providers.
 - The order screen's poll carries the oldest page version the backend still supports. An older page asks staff to reload it. It does not reload itself, because a browser may then refuse to play sound until someone touches the screen. After a reload the audible readiness check is done again (ER3). This is part of the M1 device test.
 - The printed QR codes and published ordering addresses are a fourth outside contract. A location's public code never changes (data design).
 - A breaking change to an outside contract would be a `v2` path, run beside `v1`. None is expected in M1 to M3.
@@ -575,7 +577,7 @@ Every request is from a paired device, and acts only on that device's location.
 | S13 | `POST /screen/readiness-check` | Staff confirm they heard the alert (ER3) | M2 |
 | S14 | `POST /screen/callback-requests/{id}/open` and `.../outcome` | Mark a request seen, and record its outcome (C5) | M2 |
 
-**The poll.** The screen asks every two seconds while it is in front (data design D-18).
+**The poll.** The screen asks every two seconds while it is in front (data design D-18). **Changed on 2026-12-27** ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)): from M1-13 a WebSocket tells the screen that the counter has moved, and the screen then makes this same request. The request, its answer and every rule below are unchanged. It is also the screen's first load, its recovery after a disconnection, its heartbeat on a slower timer, and its fallback, at this two-second interval, when no WebSocket can be held. The WebSocket's address and its messages are fixed when M1-13 is reviewed (P-8). The design is in the [development and deployment architecture](../infrastructure/development-and-deployment.md), section 13.
 
 ```json
 GET /api/v1/screen/state        (headers: poll number 532, applied counter 1187)

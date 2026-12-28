@@ -122,7 +122,7 @@ M1-01 has no request limit, no body limit and no repeating interval. Those arriv
 |---|---|---|
 | `FRONTEND_DIR` | `../frontend/dist` | The directory that holds the built page and its files. The default is where the build writes when the program runs from `backend/`. The application starts whether or not it exists, and then answers the page and its files 404. Its value is never logged or printed |
 
-The address is the connection's own. No forwarded header is read in M1. How the caller's address is found behind a load balancer, and how a limit held in memory behaves on two instances, are decided with the first deployed environment (security design, section E). No Redis and no shared store is introduced for it.
+The address is the connection's own. No forwarded header is read in M1. How the caller's address is found behind a load balancer, and how a limit held in memory behaves on two instances, are decided with the first deployed environment (security design, section E). No Redis and no shared store is introduced for it. **Decided in principle on 2026-12-27** (ADR-0006): the caller's address is the entry the load balancer appends, and a limit across instances is layered. Both are built in M1-21.
 
 | Used by the commands and the tests, never read by the application | Value |
 |---|---|
@@ -174,7 +174,7 @@ The address is the connection's own. No forwarded header is read in M1. How the 
 
 ```
 AGENTS.md  CLAUDE.md  HANDOFF.md  README.md
-docs/                 design documents, as today
+docs/                 design documents, as today. docs/infrastructure/ holds how the two applications are run and released (2026-12-27)
 tasks/                one file for each task
 reviews/              only when a review needs a durable record
 backend/              one Cargo package: the application
@@ -241,7 +241,7 @@ Rules, from the architecture: a business module contains no HTTP and no provider
 | `make prepare` | From M1-02. Regenerates the query metadata in `backend/.sqlx/`, for the application and the tests, with `cargo sqlx prepare` against the migrated working database. It is the only command that writes the metadata. Added by the owner's decision of 2026-12-21 |
 | `make seed` | Loads the three demonstration restaurants |
 | `make run` | Starts the backend, serving the built frontend. From M1-04 it first installs the frontend's packages when they are not installed, and builds the frontend. From M1-07 it also calls the scheduled path at the start and then once a minute |
-| `make dev` | **Deferred by the owner on 2026-12-24.** It would start the backend and Vite's development server together. It is not built in M1-04, and is built when a task shows the need for it |
+| `make dev` | **Deferred by the owner on 2026-12-24.** It would start the backend and Vite's development server together. It is not built in M1-04, and is built when a task shows the need for it. **Decided by the owner on 2026-12-27** ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)): `make dev-frontend` starts Vite's development server on `127.0.0.1:5173`, proxying `/api/` to the backend; `make dev-backend` starts the backend on `127.0.0.1:8080` without building the frontend; `make dev` starts both. `make run` and `make check` are kept as they are. None is built yet. Task M1-19, Draft, builds them |
 | `make check` | Formatting, linting, the query check, and every backend and frontend test. This is what a task must pass, and it is run on the founder's computer. It only verifies: it never writes `db/schema.sql` or the query metadata |
 
 **How `make check` works.** It needs PostgreSQL running, and stops with a plain message when it is not. It never touches the working database or its seed data.
@@ -351,7 +351,7 @@ Not proposed: a state library, a component library, a styling framework, a brows
 
 ## 7. Build sequence
 
-Eighteen tasks. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
+Eighteen tasks of the local milestone, and three added as Draft on 2026-12-27: M1-19, and M1-20 and M1-21, which are outside the local milestone. **The sequence was revised by the owner on 2026-12-27:** after M1-04 comes M1-19, then M1-05, then M1-06 onward by the dependencies below. Identifiers are unchanged. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
 
 | # | Task | Depends on | Tables introduced | Requests |
 |---|---|---|---|---|
@@ -373,8 +373,11 @@ Eighteen tasks. A number names a task and does not give its place: M1-18 runs th
 | M1-15 | Call sessions | 06, 07 | `call_record`, `provider_event` | H1, H2 |
 | M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
 | M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
+| M1-19 | Independent local development. Added on 2026-12-27. By the owner's sequence of that day it runs next, before M1-05 | 04 | None | None |
+| M1-20 | Production architecture prototype. Added on 2026-12-27. Outside the local milestone. It needs the owner's authorization to provision | Nothing in the repository | None | None |
+| M1-21 | First deployed environment. Added on 2026-12-27. Outside the local milestone. It needs the owner's authorization to provision | 20. And 07, for the scheduled call's token | None | None new. Cross-origin answers and `no-store` on every answer |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Approved, by the owner on 2026-12-26, after its independent review and the decisions of that day. M1-06 to M1-17 are Draft.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Approved, by the owner on 2026-12-26, after its independent review and the decisions of that day. M1-06 to M1-17 are Draft. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13.
 
 **Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
@@ -488,7 +491,7 @@ Each deferred check, with the task that performs it or the reason it stays defer
 | Acceptance: concurrent confirmations, a superseded quote, a change racing acceptance, the lock order, deadlines read after the locks | M1-08 |
 | The 120-second limit, with a simulated callback | M1-09 |
 | A device reaches nothing at another location; a credential with another location's code finds nothing | M1-11 |
-| The 2-second poll and the 5-second display objective | M1-13 in a browser. On a real tablet: deferred, hardware |
+| The 2-second poll and the 5-second display objective | M1-13 in a browser. On a real tablet: deferred, hardware. **From 2026-12-27** the screen's primary is a WebSocket, so the objective is measured from acceptance to display over it, and again on the fallback |
 | Locked, hidden, muted, offline and reconnected devices; sound without a touch after a reload | Deferred, hardware |
 | Voice: operation times, what the provider passes to the model, the per-call value's transport, privacy settings, interruption and replay | Deferred, needs authorized provider testing |
 | The exit criteria's interruptions and ambiguous requests, which only a real conversation can show | Deferred, needs authorized provider testing |
@@ -496,6 +499,7 @@ Each deferred check, with the task that performs it or the reason it stays defer
 | **Technical debt, recorded by the owner on 2026-12-24: the hidden SQLx transaction constructor.** `begin` opens its transaction with `sqlx::Transaction::begin`, which the driver marks as hidden (M1-18's decision 16) | To be removed before the first production deployment. A replacement that uses only documented SQLx interfaces is evaluated then. It must preserve restaurant isolation, the classification of a failure to obtain a connection, the transaction's ownership and clean-up, cancellation safety, the behaviour of commit and rollback, and the existing regression tests. Until then decision 16 stands, with its rule that M1-18's test of an abandoned `begin` and M1-02's five clean-up tests pass before an SQLx upgrade is accepted. No application code changes for this now, M1-18 is not reopened, and no dependency is added |
 | The tax calculation and its rounding, compared with the restaurant's actual POS receipts to the cent (B2, B3) | Before the first restaurant pilot, with onboarding. M1-05 builds the one approved method: half up, once, on the order's taxable subtotal. Whether the first planned POS rounds half to even is unverified, and is checked against its official documentation then |
 | The tax requirements that apply to a pilot restaurant | Before the first restaurant pilot, verified separately, by the restaurant owner with professional advice. LogicShades makes no claim of compliance |
+| What the providers' documentation leaves unstated about the approved production architecture: cross-origin requests and cookies between the web host and the API host, the caller's address behind the load balancer, rate rules across instances, checking a revision before it takes traffic, and the hosting platform's headers, logs and releases | Task M1-20, the prototype, in a disposable project, before the first deployed environment is built. The list is in that task and in the [development and deployment architecture](../infrastructure/development-and-deployment.md), section 10 |
 | The checks workflow running on GitHub | Deferred. GitHub Actions is not run until the owner separately authorizes it (P-14, as revised on 2026-12-21). `make check` on the founder's computer is the gate. The workflow file is written, left uncommitted, and unproven until its first run |
 | The real size of a request log entry; the scheduled call's signed token; decision D-7's condition on Cloud SQL | Deferred, needs a cloud environment |
 
@@ -590,6 +594,7 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 - **Revised on 2026-12-24: Codex's working time for M1-03 is 8 to 12 hours, from 6.** The independent review of M1-03 judged 6 low against M1-18, which was planned at 6 to 8 with no migration, seed or new module, and the owner revised it. The founder's 16 hours for M1-03 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 68 and 70 to between 70 and 76.
 - **Revised on 2026-12-24: Codex's working time for M1-04 is 6 to 8 hours, from 3.** The independent review of M1-04 judged 3 low: the task adds a second toolchain, a crate, changes to two commands, tests on the built program and the first page. The founder's 8 hours for M1-04 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 70 and 76 to between 73 and 81.
 - **Revised on 2026-12-26: Codex's working time for M1-05 is 4 to 6 hours, from 2.** The independent review of M1-05 judged 2 low once the contract was written out: the worked amounts, seventeen deliberate faults, the lint check, the rule moved into `menu` and the tests over the seeded menu. The review itself is about 2 hours. The founder's 6 hours for M1-05 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 73 and 81 to between 75 and 85. The table's total row had still read 70 to 76 after the M1-04 revision, and is corrected here.
+- **Added on 2026-12-27, as Draft, and not in the totals above.** M1-19, independent local development: 3 founder hours and 2 to 3 Codex hours. M1-20, the production architecture prototype: 8 to 10 and 5 to 7, with the WebSocket checks. M1-21, the first deployed environment: 30 to 45 and 12 to 20, a planning figure until the prototype reports. The totals above stay those of the eighteen tasks of the local milestone. M1-20 and M1-21 are outside it (P-1), and none of the three is counted until the owner approves it.
 - **Codex's working time is not added to the founder's.** It is elapsed time in which code is being written and tests run, much of it unattended. The founder hours already assume that Codex writes the code.
 - **Independent review** by Claude Code is included in the founder hours as the time the owner spends starting a review, reading its findings and deciding. The review itself takes about an hour of elapsed time for a task, and that hour is not a founder hour and is not added. Review time is counted once.
 - **Not included:** real voice testing, the real-tablet test, a cloud environment, and anything in M2.
@@ -1089,3 +1094,61 @@ Codex runs the seven feasibility checks and implements only after they pass. No 
 | Before the first restaurant pilot | The tax calculation and rounding are compared with the restaurant's actual POS, and the applicable tax requirements are verified separately. Both are in section 8, "Deferred verification" |
 
 **Read consistency.** Pricing is pure, so the guarantee belongs to its callers. A quote priced while the menu changes may be read in a mixed state, and at worst that causes a reconfirmation, because nothing is accepted without the reprice under the location lock.
+
+### Architecture changed on 2026-12-27: the frontend and the backend are released independently
+
+**What the owner decided.** An engineering principle, recorded in the system architecture, and under it a new target: the frontend and the backend are built, tested, released and rolled back independently, in this one repository. The record is [ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md), and the one description is the [development and deployment architecture](../infrastructure/development-and-deployment.md). This is documentation only: no code, test, dependency, workflow, configuration or cloud resource changed. Three task specifications were added as Draft. No existing task's status changed.
+
+**How it was checked.** The providers' behaviour and prices were read in their current official documentation on 2026-12-27. The `architecture-reviewer` inspected three times: the proposed target, the first set of changed documents, and the owner's decisions below. The first review found that Firebase Hosting's own rewrites need the backend open to the internet, which the security design forbids. The owner kept the security rule and chose the route Google documents for a closed backend.
+
+**The owner's decisions of 2026-12-27.**
+
+| # | Subject | Decision |
+|---|---|---|
+| D1 | How the API is reached | Firebase Hosting and its CDN serve the React application. The API has a host name of its own on a global external Application Load Balancer, with a serverless NEG to Cloud Run, whose ingress is restricted, and with Cloud Armor attachable. Firebase Hosting's own rewrites are not used for API traffic. The page uses relative addresses locally, through Vite's proxy, and a configured API origin in production. The paths and contracts are the same. The host names in the documents are illustrations, and no DNS change is authorized |
+| D2 | Cookies | Not one shared name. A cookie for each purpose, host-only, secure, unreadable by the page and same-site, with explicit credentialed requests, an exact allowlist of origins, the forged-request checks, and authorization always on the server. A cookie's path is never an authorization boundary |
+| D3 | An unknown address on the web host | The hosting platform's 404 page is accepted, with the security headers and the approved wording. API errors stay the backend's |
+| D4 | The load balancer | It is the public entry for the API. Cloud Run cannot be reached directly. The scheduler is authenticated and does not pass through it. Internal-only addresses are refused there and still checked by the backend |
+| D5 | `AGENTS.md` | Its technology direction was amended, and nothing else in it |
+| D6 | Tasks | M1-19, M1-20 and M1-21 were created as Draft. None is approved |
+| D7 | Cost | Recalculated from current prices, for development, initial production, and 10, 100 and 1,000 restaurants. It is in the deployment document, section 12 |
+| D8 | Releases | Decision S-12 covers both applications: separate pipelines, one immutable artifact each, promotion without rebuilding, the commit and digest recorded, the founder's authorization, an audit history, a smoke test and separate rollback |
+| | Local development | `make dev-frontend`, `make dev-backend` and `make dev`, with `make run` and `make check` kept. It replaces the deferral of `make dev` of 2026-12-24 |
+| | Real-time updates | A WebSocket carrying JSON is the primary means of live updates for the kitchen order screen, from its first implementation in M1-13. No screen is built on polling first. REST carries what is asked for or done, the first load and recovery. Polling stays only as a temporary fallback. PostgreSQL is the authority: an order is committed before its notice, a disconnection never loses a committed order, and no message decides whether an order is accepted or acknowledged. Subject to the feasibility checks of M1-20, with any genuine blocker returned to the owner. It replaces ADR-0003's short polling as the primary |
+| | Sequence | M1-19 runs before M1-05. M1-05 stays Approved and unchanged. M1-19, M1-20 and M1-21 stay Draft |
+| | Infrastructure | Terraform is the standard: every supported resource in version-controlled configuration, a separate state for each environment, a remote state that locks, modules where justified, drift detection, reviewed plans, the owner's approval for production, and no secret value in configuration or Git |
+
+**The cost.** The planning baseline would move from about $196 a month to about $215, when the owner accepts it: production at about $180, unchanged, and development at about $35, which gains a load balancer so that it is built as production is. With a Cloud Armor policy in both it is about $235. With the order screen polling, at 100 restaurants the estimate is about $360 a month, and at 1,000 about $1,580, before Cloud Armor's charge for each request, which polling makes the largest single item at that size. With WebSocket updates it is about $350 and about $1,370, on assumptions that are not yet measured. Every traffic and sizing figure is an assumption.
+
+**Completed tasks.** No acceptance criterion of M1-01, M1-02, M1-18, M1-03 or M1-04 is invalidated, and no defect was found. Their criteria are about the local program, and all stand. M1-04's serving of the built page stays, for local use and for checking the built files. One rule M1-18 built will change when the backend is first deployed: a browser's permitted preliminary OPTIONS request must then be answered, where every OPTIONS request is 404 today. That change needs the owner's decision in M1-21, and is not made now.
+
+**M1-05** is unchanged: its scope, its approval and its branch. Pricing has no knowledge of hosting.
+
+**Upcoming tasks.** Nothing is changed in them now. Each settles these at its own review.
+
+| Task | What its review must take from the new architecture |
+|---|---|
+| M1-06 | The session cookie has a name of its own, and the attributes of D2. Whether a name bound to its host can be used over plain HTTP on the loopback address is settled here. The origin check compares against a configured list of the site's own origins, which locally holds `127.0.0.1:8080` and `127.0.0.1:5173`, and never against the request's host. Locally the page and the API share an origin, so a test must send another origin on purpose. A cookie is not tied to a port, so a session set through one local address is also sent to the other, which is harmless |
+| M1-07 | The local stand-in for the scheduler also runs under `make dev-backend` and `make dev`. M1-19 is built first, so M1-07 adds it |
+| M1-08 | Acceptance raises the notice of a new order in the same transaction that accepts it, so that it is delivered only on commit. The notice names the location's new counter and, at most, the kind of change. Acceptance never waits for a screen, and never depends on a notice being delivered |
+| M1-10 | Each new page address is a declared change in two places: the backend's file routes, for local use, and the hosting configuration, later. The page asks for credentials explicitly, and only where a call needs them |
+| M1-11 | The device credential's cookie has a name of its own, distinct from the customer's, with the same attributes. It is never told apart from the customer's by a path. The state read it builds stays as the interface design has it, and becomes the screen's first load, its recovery, its heartbeat and its fallback. Readiness is still read from it |
+| M1-12 | Every change of an order's status, and a cancellation, raises the same notice in its own transaction |
+| M1-13 | The order screen is built on a WebSocket from the start: it opens one, reads the state, reads again on each notice, reconnects with a delay that grows and a random part, shows when it is disconnected or reconnecting, and falls back to the timed read when no WebSocket can be held. Its task file still describes polling as the primary, and is rewritten at its review. The backend's WebSocket endpoint, its limits, its origin check and the distribution of a change to every instance are settled there. M1-13 is local work and does not wait for M1-20. Whether the prototype is run first is the owner's choice. The web framework's WebSocket feature adds a library and needs the owner's approval. Its estimate, 13 founder hours and 4 for Codex, was made for polling and is revised then. The screen is also a second page, and so one more explicit rule in each place that serves pages |
+| M1-16 | Unchanged |
+| M1-17 | Its recovery scenarios gain the WebSocket's: a lost connection, a restarted backend, a missed notice, a duplicate notice, an order accepted while a screen connects, and two screens at one location |
+| M1-19 | The proxy carries a WebSocket under `/api/`, so that M1-13 needs no change to it. Vite's own socket for hot module replacement stays separate |
+| M1-20 | The WebSocket design is proved on Cloud Run behind the load balancer, with the points the deployment document's section 13 lists as not stated |
+| M1-21 | The operational side: a secure WebSocket, the connection ceilings and the concurrency setting, closing connections when an instance is told to stop, one listening database connection for each instance, and a measure of connected devices |
+
+**The three Draft tasks.**
+
+| Task | What | Needs first | Estimate |
+|---|---|---|---|
+| [M1-19](../../tasks/M1-19-independent-local-development.md) | The three development commands and the Vite proxy. No application code | M1-04 | Founder 3 hours, Codex 2 to 3 |
+| [M1-20](../../tasks/M1-20-production-architecture-prototype.md) | A prototype of the approved architecture, in a disposable project, to prove what the documentation leaves unstated | The owner's authorization to provision | Founder 8 to 10 hours, Codex 5 to 7 |
+| [M1-21](../../tasks/M1-21-first-deployed-environment.md) | The development environment in the cloud, by Terraform, with both release pipelines | M1-20, and the owner's authorization to provision | Founder 30 to 45 hours, Codex 12 to 20 |
+
+M1-20 and M1-21 are outside the local milestone (P-1), and M1's exit criteria do not depend on them. M1-21 also takes the points already queued for the first deployed environment: the limiter's behaviour on two instances, the secure-transport header, the scheduled call's signed token, the proof of isolation on Cloud SQL, and the removal of the hidden SQLx constructor before production.
+
+**Still open.** Sixteen points, each with the task or the person that settles it, in the deployment document, section 10. Eight are the owner's: accepting the recalculated cost as the baseline; whether drift detection is run automatically, which decision S-11 does not allow today; amending the files outside this change that still describe polling as the screen's primary, which are `AGENTS.md`, ADR-0003, the data design's D-18 and pointers in M1-08, M1-12 and M1-17; approving the web framework's WebSocket feature, at M1-13's review; answering a permitted OPTIONS request, in M1-21; whether the prototype, M1-20, is run before M1-13 is built; and two that are needed first: whether "staging" in the Terraform instruction is the development environment under another name or a third environment, and the host names for each cloud environment, which the cookies need.
