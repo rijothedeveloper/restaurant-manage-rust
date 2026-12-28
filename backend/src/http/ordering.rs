@@ -121,16 +121,19 @@ pub fn money(cents: i64, addition: bool) -> String {
 fn visible(categories: &[menu::Category], day: NaiveDate) -> Vec<Value> {
     categories
         .iter()
-        .filter(|c| !c.is_archived)
         .filter_map(|c| {
-            let items: Vec<_> = c.items.iter().filter_map(|i| public_item(i, day)).collect();
+            let items: Vec<_> = c
+                .items
+                .iter()
+                .filter_map(|i| public_item(c, i, day))
+                .collect();
             (!items.is_empty()).then(|| json!({"id":c.id.to_string(),"name":c.name,"items":items}))
         })
         .collect()
 }
 
-fn public_item(i: &menu::Item, day: NaiveDate) -> Option<Value> {
-    if i.is_archived {
+fn public_item(category: &menu::Category, i: &menu::Item, day: NaiveDate) -> Option<Value> {
+    if !menu::orderable(category, i) {
         return None;
     }
     let mut cheapest: Option<i64> = None;
@@ -146,9 +149,6 @@ fn public_item(i: &menu::Item, day: NaiveDate) -> Option<Value> {
                 o.price_added_cents
             };
             options.push(json!({"id":o.id.to_string(),"name":o.name,"price_cents":price,"price_text":money(price,!g.is_size)}));
-        }
-        if options.len() < g.min_options as usize {
-            return None;
         }
         if options.is_empty() {
             continue;

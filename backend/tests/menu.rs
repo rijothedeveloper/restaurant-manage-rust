@@ -15,6 +15,8 @@ use copy::CopyDb;
 #[path = "support/menu.rs"]
 mod fixtures;
 use fixtures::*;
+#[path = "menu/pricing.rs"]
+mod pricing;
 #[path = "menu/tables.rs"]
 mod tables;
 #[path = "menu/time.rs"]
