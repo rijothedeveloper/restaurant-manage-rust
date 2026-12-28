@@ -15,10 +15,11 @@ Status: the owner approved this target on 2026-12-27 ([ADR-0006](../adr/0006-ind
 |---|---|---|---|
 | The frontend as its own project | `frontend/`, with its own packages, lint, type check, tests and build (M1-04) | The same | Done |
 | The backend as its own project | `backend/`, with its own build and tests (M1-01 onwards) | The same | Done |
-| How the page addresses the API | A relative `/api/` address (M1-04) | Relative locally. In production, an API origin read from the environment's configuration. The paths and the contracts are the same everywhere | M1-21 |
+| How the page addresses the API | A relative `/api/` address (M1-04) | Directly, at an API origin that one function in the frontend resolves, in every environment: `http://127.0.0.1:8080` in local development, the API host when deployed, and the page's own origin under `make run`. The paths and the contracts are the same everywhere | M1-19, then M1-21 |
 | The backend serves the built frontend | Yes, from `FRONTEND_DIR`, in the `local` environment (M1-04) | Kept for local verification of the built page and for the integration tests. Never in production | Done |
-| The frontend running by itself in development | No | Vite's development server on `127.0.0.1:5173`, proxying `/api/` to the backend | M1-19, Approved |
-| Separate development commands | `make run` and `make check` only | `make dev-frontend`, `make dev-backend`, `make dev`, with `make run` and `make check` kept | M1-19, Approved |
+| The frontend running by itself in development | No | Vite's development server on `127.0.0.1:5173`. The page calls the backend directly, with no proxy (owner, 2026-12-27) | M1-19, approved in its revised form. Codex is paused until the owner says it may resume |
+| Separate development commands | `make run` and `make check` only | `make dev-frontend`, `make dev-backend`, `make dev`, with `make run` and `make check` kept | M1-19 |
+| The backend's cross-origin policy | None. No answer carries a cross-origin header | An exact allowlist of origins, owned by the backend, in every environment | M1-19 for local development, then M1-21 |
 | The frontend in production | Nothing | Firebase Hosting and its CDN, serving static files only | M1-21, Draft |
 | The backend in production | Nothing. The application starts only as `local` | An API application on Cloud Run, closed to direct access, behind a load balancer on its own host name | M1-21, Draft |
 | Infrastructure | Nothing | Terraform, for every resource it supports | M1-21, Draft |
@@ -33,7 +34,7 @@ Two ways of running locally, for two purposes.
 | Command | `make dev`, or `make dev-frontend` and `make dev-backend` in two terminals | `make run` |
 | Frontend | Vite's development server, `http://127.0.0.1:5173`, with hot module replacement | Built once by `make run`, then served by the backend |
 | Backend | `http://127.0.0.1:8080`, the JSON API only. A page or a file there is 404, and an older built page is never served | `http://127.0.0.1:8080`, the API and the built page |
-| How the page reaches the API | A relative `/api/` address, which Vite proxies to the backend | A relative `/api/` address, on the same server |
+| How the page reaches the API | Directly, at `http://127.0.0.1:8080`, which allows exactly the origin `http://127.0.0.1:5173` | A relative `/api/` address, on the same server, with no cross-origin rule involved |
 | Database | PostgreSQL 18 in Docker, from `make db-up` | The same |
 | Use it for | Writing frontend and backend code. A frontend change needs no backend restart, and a backend change needs no frontend build | Checking the built files under the backend's copy of the content policy: the headers, the file routes, the checkpoints |
 
@@ -49,9 +50,8 @@ flowchart LR
         D["frontend/dist"]
     end
     PG[("PostgreSQL 18<br/>Docker, loopback")]
-    B -- "pages, scripts, styles" --> V
-    B -- "/api/ (relative)" --> V
-    V -- "proxies /api/" --> R1
+    B -- "pages, scripts, styles,<br/>hot module replacement" --> V
+    B -- "API calls, direct,<br/>allowed for this one origin" --> R1
     R1 --> PG
     B -. "page and /api/" .-> R2
     R2 -. "reads" .-> D
@@ -62,15 +62,17 @@ flowchart LR
 
 - Both servers listen on the loopback address only. Nothing is reachable from another machine.
 - `make dev-frontend` needs no backend, no database and no local settings file, and the development server inherits no database address.
-- The page never names a backend host in its source. The proxy's target is local configuration, in the Vite configuration, and is not read by the built page.
-- Vite proxies `/api/` and nothing else. The backend is still reachable directly, for `curl` and for `/health`.
+- **Direct calls, as when deployed** (owner, 2026-12-27, replacing the proxy decided earlier that day). The page calls the backend at its own origin. There is no proxy in the development server, for the API or for an application WebSocket.
+- One function in the frontend resolves the API's origin, from a configuration read when the page starts and checked before it is used. The configuration is data, a small JSON file, and never script, so the page's content policy does not change. No component names a backend address, and one build serves every environment.
+- The backend decides who may read its answers. In local development it allows exactly `http://127.0.0.1:5173`: not another name for the loopback address, not another port, never a wildcard and never whatever origin a request names. The contract is in [task M1-19](../../tasks/M1-19-independent-local-development.md).
+- The development server grants nothing to any other origin: its own cross-origin setting is off. That is a different thing from the backend's policy.
 - `make check` stays the complete gate, and `make run` stays the check of the built page. Neither changes.
-- No new package is expected: the proxy is part of Vite. A tool that restarts the backend when its source changes would be a new tool, and needs the owner's approval.
+- No new package or tool is needed. A tool that restarts the backend when its source changes would be a new tool, and needs the owner's approval.
 - Under `make dev`, if either process fails or ends, the other is stopped and the command fails, saying which ended. The exact requirements are in task M1-19.
 - From M1-07 the local stand-in for the scheduler runs with the backend, under `make run`, `make dev-backend` and `make dev`.
-- The proxy must be able to carry a WebSocket under `/api/`, for the order screen's live updates from M1-13 (section 13). Vite's own socket for hot module replacement is a separate connection on its own path, and stays independent of any application socket. **Verified:** Vite proxies a WebSocket when the rule says so, and "does not check the origin of WebSocket requests before proxying", so the backend's own origin check is the one that counts locally too.
+- From M1-13 the order screen's WebSocket connects directly to the backend too (section 13). Vite's own socket for hot module replacement is a separate connection, and stays independent of it. A browser applies no cross-origin rule to a WebSocket, so the backend's own check of the origin is what protects it, locally as when deployed.
 
-**Where local differs from production.** Locally the page and the API share one origin. In production they are two origins on one site. So the rules for a request from another origin, in section 5, are never exercised by ordinary local use. They are proved by tests that send an origin on purpose, and by the prototype.
+**Where local differs from production.** In local development the page and the API are two origins on one site, as in production, so the rules of section 5 are exercised every time the page loads. Under `make run` they share one origin, and no cross-origin rule is involved. What local development still cannot show is everything that depends on HTTPS and on real host names: secure cookies and a name bound to its host, the secure-transport header, a secure WebSocket, two host names counted as one site, the content policy with the API on another origin, because the development server sends no policy, credentials across origins from end to end, and a preliminary request passing through the load balancer. Those are verified in a deployed environment, in M1-20 and M1-21. One more difference matters from M1-06: two ports on one host do not separate cookies, so a cookie the backend sets for `127.0.0.1` is also sent to the development server on port 5173, where in production the two host names keep them apart.
 
 **Where the development server differs from a release.** These are differences of the tool, and are the reason `make run` is kept.
 
@@ -78,7 +80,7 @@ flowchart LR
 |---|---|---|
 | The content policy and the no-framing header | Not sent. Hot module replacement needs an inline script and a socket, which the policy forbids | Sent on the page and on every file |
 | An address that is not a page | Answered with the page, with status 200 | 404 |
-| The page's origin | `http://127.0.0.1:5173` | The backend's, or the public web host |
+| The page's origin | `http://127.0.0.1:5173`, with the API on another origin | The backend's own under `make run`. The public web host when deployed |
 | The files | Unbundled modules | Hashed files under `/assets/` |
 
 ## 3. Production
@@ -175,7 +177,7 @@ The security design is the [security and operations design](../security/security
 
 ### A request from the web host's origin
 
-The page and the API are on different hosts, so a browser applies its cross-origin rules to every API call.
+The page and the API are on different origins, so a browser applies its cross-origin rules to every API call. From 2026-12-27 that is true in local development as well, where the same rules are built first, in M1-19, with an allowlist of one. The exact contract, with what each kind of request is answered, is in that task.
 
 | Rule | Design |
 |---|---|
@@ -183,11 +185,13 @@ The page and the API are on different hosts, so a browser applies its cross-orig
 | By caller group | Each group of addresses allows only the origins of its own pages. The console's addresses allow only the console's origin |
 | Credentials | Allowed only for the groups that use a cookie, and only together with an exact origin. The public profile and menu are read without credentials |
 | The preliminary request | A browser first sends an OPTIONS request for any call that carries one of our headers. The backend answers it, for an allowed origin and a real address, with what is permitted, and with nothing for anyone else |
-| Headers | The permitted request headers are listed by name: the content type and the `X-LS-` headers the plan's section 2 lists. The answer's headers the page may read are listed by name too: `X-Request-Id`, and any `X-LS-` header an answer carries |
-| How long a browser keeps the permission | Stated in the answer, for as long as browsers honour, so that a preliminary request is not repeated before each call. Without it a browser asks again every few seconds, and the order screen's poll would nearly double its requests. The prototype measures the repeat rate |
+| Headers | A request header is approved by name, by the task that first needs it. M1-19 approves none, because no feature sends one yet. The same holds for a method, where M1-19 approves GET, and for an answer's headers the page may read, where M1-19 needs none |
+| How long a browser keeps the permission | Stated in the answer, so that a preliminary request is not repeated before each call. It is 600 seconds, which is inside every browser's own ceiling (owner, 2026-12-27). Without it a browser asks again every few seconds, and the order screen's poll would nearly double its requests. The prototype measures the repeat rate |
 | Storing | Every answer of the backend is marked `no-store`, `/health` included |
 
-**This changes one approved rule, when it is built.** M1-18 answers OPTIONS with 404 on every address, because no address takes that method. A permitted preliminary request must be answered instead. Everything else stays: any other OPTIONS is still 404, no `Allow` header is ever sent, and a limited address still counts every request. The change is a decision for the owner in the task that builds it.
+**This changes one approved rule.** M1-18 answers OPTIONS with 404 on every address, because no address takes that method. A permitted preliminary request is answered instead. Everything else stays: any other OPTIONS is still 404, no `Allow` header is ever sent, and a limited address still counts every request. The owner directed this narrow exception on 2026-12-27 and approved its specification, in M1-19, the same day. With no allowlist set, nothing changes at all.
+
+**It is not a substitute for anything.** The cross-origin headers say who may read an answer. They never decide whether a request is processed. Authentication, authorization, the restaurant's isolation, the forged-request checks, device and session validation and the limiter do not depend on them.
 
 ### Session cookies
 
@@ -197,11 +201,12 @@ The owner decided on 2026-12-27 that sessions are not given one shared name. API
 |---|---|
 | One cookie for one purpose | The customer's ordering session, the device credential, the owner's session and the administrator's session each have a cookie of their own name. Staff act through the device credential. Individual staff accounts are not designed |
 | Host-only | Set by the API host, with no `Domain` attribute, so no other host receives it |
-| `Secure` and `HttpOnly` | Always. The page cannot read a credential |
+| `Secure` and `HttpOnly` | Always when deployed. The page cannot read a credential. Whether a browser accepts a secure cookie from `http://127.0.0.1` is not established: the documented exception names `localhost` only, and one browser does not have it. M1-06 settles what local development does |
 | `SameSite` | `Strict` is the target. The page and the API are the same site, so the page's own calls carry the cookie, and another site's never do |
 | One site | The web host and the API host must share a registrable domain. If they did not, the cookie would be a third-party cookie, which browsers block. A site's default `web.app` address is another site, so no session works there, and each cloud environment needs host names of its own. Every host under a registrable domain is the same site, so `SameSite` gives no protection against a sibling host: the allowlist of origins and the required header do. Development's host names are therefore on a different registrable domain from production's |
 | Sending | The page asks for credentials explicitly, and only on calls that need them |
 | A name bound to its host | The `__Host-` prefix is the target, because it makes a browser refuse the cookie unless it is secure and host-only. Whether a browser accepts it over plain HTTP on the loopback address decides whether local development can use the same name. M1-06's review and the prototype settle it |
+| Ports | Two ports on one host do not separate cookies. Locally a cookie set by the backend is also sent to the development server. Only different host names separate them, which is what production has |
 | Forged requests | Four layers, as designed for M1-06: `SameSite`, the required header `X-LS-Request`, a check of the request's origin against the allowlist, and the browser's preliminary request |
 | Authorization | Always on the server, from the credential, for every request. A cookie's name or path is never an authorization boundary, and the restaurant always comes from the credential or the public code, never from a caller's choice |
 | Expiry and revocation | As the security design's section B has them: only a hash is stored, the backend decides expiry, and revoking is immediate |
@@ -212,7 +217,7 @@ The owner decided on 2026-12-27 that sessions are not given one shared name. API
 
 | | Value |
 |---|---|
-| Locally, as M1-04 built it | `default-src 'self'; frame-ancestors 'none'`. That it permits a WebSocket to the page's own origin is assumed, and is checked when M1-13 is built |
+| Locally, as M1-04 built it | `default-src 'self'; frame-ancestors 'none'`. **Verified:** `'self'` does not cover a WebSocket in every browser, and never covers another port. So when M1-13 adds one, the policy must name the WebSocket's origin, locally as when deployed |
 | In production, on the web host | The same, with one addition: connections are allowed to the environment's API origin, over HTTPS and over a secure WebSocket, and to nothing else. Scripts, styles, images and framing are unchanged |
 
 Hosting sends the policy and `X-Frame-Options: DENY` on every address it serves, the root, `/index.html` and its 404 page included. The policy then has two sources, the backend for local use and the hosting configuration, and M1-21 adds a check that they agree apart from that one addition.
@@ -360,12 +365,11 @@ The owner's decisions of 2026-12-27 settled the routing, the cookies, the 404 pa
 | Point | Settled by |
 |---|---|
 | Whether "staging" is the development environment under another name, or a third environment | The owner |
-| Answering a permitted OPTIONS request, which changes M1-18's rule | The owner, in the task that builds it |
-| How the built page reads its API origin without a build for each environment | M1-20, then M1-21 |
+| How a deployed environment is given its API origin, with the mechanism M1-19 builds | M1-20, then M1-21 |
 | Whether a Cloud Armor policy is on from the first production release | M1-21, with the cost table |
 | Host names for each cloud environment, which cookies need | The owner, before M1-21 |
 | The console's API host name | The console's design, in M2 |
-| The `__Host-` prefix on the loopback address | M1-06's review, and M1-20 |
+| A secure cookie, and the `__Host-` prefix, on the loopback address over plain HTTP | M1-06's review, and M1-20 |
 | How a revision is checked before it takes traffic | M1-20 |
 | Whether the WebSocket design holds on Cloud Run behind the load balancer: the points listed in section 13 | M1-20. A genuine blocker goes back to the owner before the decision changes |
 | How a change is distributed to every backend instance, and the WebSocket's address and messages | M1-13's review. M1-13 is local work and does not wait for M1-20 (owner, 2026-12-27) |
@@ -377,11 +381,11 @@ The owner's decisions of 2026-12-27 settled the routing, the cookies, the 404 pa
 
 ## 11. Work this needs
 
-Three task specifications were added on 2026-12-27. M1-19 was approved by the owner that day. M1-20 and M1-21 are Draft, and each needs the owner's approval before any work.
+Three task specifications were added on 2026-12-27. M1-19 was approved by the owner that day, paused for the revision to direct calls, and approved again in its revised form. M1-20 and M1-21 are Draft, and each needs the owner's approval before any work.
 
 | Task | What | Needs first |
 |---|---|---|
-| [M1-19](../../tasks/M1-19-independent-local-development.md) | The three development commands and the Vite proxy | M1-04. By the owner's sequence of 2026-12-27 it runs next, before M1-05 |
+| [M1-19](../../tasks/M1-19-independent-local-development.md) | The three development commands, direct calls from the page to the backend, the backend's cross-origin policy for local development, and the frontend's one API origin | M1-04. It runs next, before M1-05. The owner approved its revised specification on 2026-12-27. Codex is paused until the owner says it may resume |
 | [M1-20](../../tasks/M1-20-production-architecture-prototype.md) | A prototype of this architecture in a disposable project, to prove what the documentation leaves unstated | The owner's authorization to provision |
 | [M1-21](../../tasks/M1-21-first-deployed-environment.md) | The development environment, built as sections 3 to 7 describe | M1-20, and the owner's authorization to provision |
 

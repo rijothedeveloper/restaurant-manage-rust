@@ -5,7 +5,7 @@ Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
 | | |
 |---|---|
 | Depends on | M1-20, reported and accepted. The order screen's WebSocket is released to a deployed environment only after M1-20's WebSocket checks have succeeded (owner, 2026-12-27). M1-07, for the scheduled path, whose token this task checks: if M1-07 is not yet built, that item waits for it. The owner's authorization to provision. The owner's host names for the environment. It also takes the points already queued for the first deployed environment, listed under "Scope". It does not block M1-05 to M1-19, and M1's local exit criteria do not depend on it (P-1) |
-| Owner's decisions | Decided on 2026-12-27 ([ADR-0006](../docs/adr/0006-independently-deployable-frontend-and-backend.md)): the architecture, the release controls and Terraform. Still the owner's: answering a permitted OPTIONS request, which changes a rule M1-18 built; whether a Cloud Armor policy is on from the first release; and the name of this environment |
+| Owner's decisions | Decided on 2026-12-27 ([ADR-0006](../docs/adr/0006-independently-deployable-frontend-and-backend.md)): the architecture, the release controls and Terraform. Still the owner's: whether a Cloud Armor policy is on from the first release; and the name of this environment. The answer to a permitted OPTIONS request is M1-19's, from 2026-12-27 |
 | Checkpoint | To be set when the task is completed for approval: the owner loads the menu page from the deployed web host |
 | Branch | `task/M1-21-first-deployed-environment` |
 | Estimate | A planning figure until M1-20 reports: founder 30 to 45 hours, Codex 12 to 20 hours. Outside M1's totals. The delivery plan allowed 22 founder hours for deployment before any of this was designed |
@@ -29,7 +29,7 @@ Build the development environment in the cloud as the approved architecture desc
 
 - A container image that holds the backend only: no frontend file and no Node.js.
 - A second supported value of `APP_ENV`, with listening beyond loopback only under it.
-- Answers to requests from an exact allowlist of origins, by caller group, including the preliminary OPTIONS request. This changes M1-18's rule for OPTIONS, and needs the owner's decision before it is built.
+- The cross-origin contract that M1-19 builds for local development, extended to this environment's own origins over HTTPS, and by caller group. The narrow exception to M1-18's rule for OPTIONS is M1-19's.
 - `Cache-Control: no-store` on every answer, `/health` included.
 - The caller's address taken from the entry the load balancer appends, and from nothing else.
 - The scheduled call's signed token, checked, once M1-07 has built the scheduled path.
@@ -39,7 +39,7 @@ Build the development environment in the cloud as the approved architecture desc
 
 **The frontend, as a static site.**
 
-- One build that names no environment. The page reads its API origin when it starts, from the environment's configuration, and uses relative addresses when there is none, as locally.
+- One build that names no environment. The page reads its API origin when it starts, by the mechanism M1-19 builds, and this environment is given its own value.
 - The hosting configuration: the page's addresses by explicit rule, no catch-all, the custom 404 page, the security headers on every address, and the caching rules.
 - A check that the page's addresses, the public code's form and the content policy agree between the backend and the hosting configuration.
 
@@ -51,7 +51,7 @@ Build the development environment in the cloud as the approved architecture desc
 - Sessions, carts and orders beyond what M1's merged tasks provide when this is built.
 - The console and its host names (M2).
 - A second region, private networking for the database, tracing.
-- Any change to an approved API contract other than the OPTIONS rule named above.
+- Any change to an approved API contract.
 
 ## Database changes
 
@@ -59,7 +59,7 @@ None expected. The existing migrations are applied by dbmate under the migration
 
 ## Interface
 
-No new address. Two additions to every answer: the cross-origin headers for an allowed origin, and `no-store`. One changed rule: a permitted preliminary OPTIONS request is answered. Each is added to the interface design when approved.
+No new address. One addition to every answer: `no-store`. The cross-origin headers and the answer to a permitted preliminary OPTIONS request are M1-19's, and this task gives them this environment's origins. Each is added to the interface design when approved.
 
 ## Acceptance criteria
 
@@ -74,7 +74,7 @@ To be made exact after M1-20. At the least:
 7. A forged forwarding header does not move a limit's count. With a firewall policy on, a limit by address holds across two instances. Without one, the task states what each instance's own limit then allows.
 8. A 404 from the API is not stored anywhere.
 9. `/internal/` is refused before the backend, by the mechanism M1-20 proved, and the scheduled call succeeds only with a valid token.
-10. Every earlier test still passes locally, with no assertion changed except those the OPTIONS decision names.
+10. Every earlier test still passes locally, with no assertion changed.
 11. The page's addresses, the public code's form and the content policy agree between the two places that hold them, by a check that fails when they differ.
 12. No release to production is possible from automation. A release is made from a stored artifact whose digest or checksum is recorded with its commit.
 13. Terraform shows no change on a second plan, and its state holds no secret value.

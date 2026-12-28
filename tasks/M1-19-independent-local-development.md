@@ -1,43 +1,64 @@
 # M1-19: Independent local development
 
-Status: Approved by the owner on 2026-12-27. Authorized for implementation by Codex, within this scope, after the feasibility checks. Created on 2026-12-27 by the owner's direction, with ADR-0006. Independently reviewed on 2026-12-27, against M1-04 as merged, and rewritten with the owner's decisions of that day.
+Status: Approved by the owner on 2026-12-27, in this revised form. The owner first approved an earlier specification that day, paused its implementation, replaced the Vite API proxy with direct calls from the page to the backend, and then approved this revision with decisions A to F and five safeguards. **Codex remains paused until the owner says that it may resume.** Created on 2026-12-27, with ADR-0006. Independently reviewed twice that day: before the first approval, and again, for security, for the cross-origin design.
 
 | | |
 |---|---|
-| Depends on | M1-04, completed and merged. Nothing else. A number names a task and does not place it: by the owner's sequence of 2026-12-27 this one runs next, before M1-05 |
-| Owner's decisions | Decided on 2026-12-27: the three commands, the two addresses and that `make run` and `make check` are preserved ([ADR-0006](../docs/adr/0006-independently-deployable-frontend-and-backend.md), decision 8), and the decisions below, made after the independent review. It replaces the deferral of `make dev` of 2026-12-24 |
+| Depends on | M1-04, completed and merged. M1-18, whose rule for OPTIONS this task amends narrowly. Nothing else. By the owner's sequence of 2026-12-27 it runs next, before M1-05 |
+| Owner's decisions | Decided on 2026-12-27. Recorded below: what was kept, what the revised direction changed, decisions A to F, and five safeguards |
 | Checkpoint | None |
-| Branch | `task/M1-19-independent-local-development` |
-| Estimate | Founder 3 hours. Codex 4 to 6 hours of working time. Review about 2 hours. Codex's and the review's time are not founder hours and are not added |
+| Branch | `task/M1-19-independent-local-development`, which holds Codex's paused work, uncommitted |
+| Estimate | Approved by the owner: founder 5 hours. Codex 10 to 14 hours of working time in all, of which about 4 are done and kept. Review about 3 hours. Codex's and the review's time are not founder hours and are not added |
 
 ## Objective
 
-Let the frontend and the backend be run and changed independently on the founder's computer: the React application through Vite's development server, with hot module replacement, and the Rust backend by itself as an API, with PostgreSQL in Docker as now. A frontend change must not need the backend restarted, and a backend change must not need the frontend built.
+Let the frontend and the backend be run and changed independently on the founder's computer, talking to each other exactly as they will when deployed: the page on one origin, calling the backend on another, directly, with the backend deciding which origin may read its answers. A frontend change must not need the backend restarted, and a backend change must not need the frontend built.
 
 ## References
 
-- [Development and deployment architecture](../docs/infrastructure/development-and-deployment.md), section 2, and section 13 for the WebSocket the proxy will later carry
-- [M1 implementation plan](../docs/planning/m1-implementation-plan.md): section 5, the commands; section 13, "Architecture changed on 2026-12-27"
-- The merged code: `dev/local.sh`, `Makefile`, `frontend/vite.config.js`, `frontend/package.json`, `backend/src/config.rs` for the setting `FRONTEND_DIR`
+- [Development and deployment architecture](../docs/infrastructure/development-and-deployment.md), sections 2 and 5, and section 13 for the WebSocket
+- [ADR-0006](../docs/adr/0006-independently-deployable-frontend-and-backend.md), decisions 5 and 8 and their amendment of 2026-12-27
+- [Interface design](../docs/api/interface-design.md), section 1, "Errors" and the paragraph on the backend's contracts
+- [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 13
+- `tasks/M1-18-http-foundation-and-reliability.md`: the error table, the rule for a method a path does not take, the limiter and the request log
+- The merged code: `backend/src/http.rs`, `backend/src/http/limit.rs`, `backend/src/config.rs`, `frontend/src/api.ts`, `frontend/src/App.tsx`, `frontend/index.html`, `dev/local.sh`
 
 ## The owner's decisions
 
-Decided on 2026-12-27, after the independent review. The plan's section 13 records the review. The owner approved this task the same day, with decisions 1 to 11, the 28 acceptance criteria, the 9 failure scenarios, the 8 feasibility checks and the first 8 demonstrations below. Decision 12 and the ninth demonstration were added by the owner after Codex's feasibility checks, all eight of which succeeded. The task stays Approved.
+**Kept from the first approval:** the three commands; `make run` and `make check` preserved; the frontend on `127.0.0.1:5173` and the backend on `127.0.0.1:8080`, fixed for these commands only; the backend as an API only under `make dev-backend`; the frontend starting with no backend, Docker, database or settings file, and inheriting no credential; the servers' own error messages, with the command saying which process ended; supervision under `make dev`, stopping within 5 seconds, touching no other process; POSIX `sh`; macOS as the required verification platform, with Linux pending; `cors: false` for the Vite development server; the tests as a minimum; the latitude given to Codex.
+
+**Changed by the owner on 2026-12-27:**
 
 | # | Subject | Decision |
 |---|---|---|
-| 1 | `make dev-backend` | The backend runs as an API only. `/health` and every API route answer as they do today. A request for a page or for a file under `/assets/` is 404. An older `frontend/dist` is never served. Neither Node.js, npm nor a frontend build is needed. It is done with the existing setting, `FRONTEND_DIR`. If it could be done only by changing Rust code, Codex stops and the smallest change comes back to the owner before any file is added to this task |
-| 2 | `make dev-frontend` | Vite starts by itself. It needs no backend, no Docker, no PostgreSQL and no local settings file. It inherits no database credential or connection string. That is tested with made-up values, and a real credential is never printed |
-| 3 | Errors | The servers' existing messages are kept as they are. When a process fails, its own message stays on the screen and the command says which process ended. No separate check of whether a port is free is added. Neither server's messages are erased. The Node version message names the command that was run |
-| 4 | `make dev` | If either process fails to start or ends unexpectedly, the other is stopped and the command exits with a failure. Ctrl+C and a termination signal are handled. Every process the command started, and their descendants, are stopped. No other process is touched, and a process that already held a port is left running. It is proved over at least three cycles. Stopping is complete within 5 seconds, a limit that covers every process the command started and all their descendants |
-| 5 | Tooling | POSIX `sh` stays the target. Codex chooses the technique. If dependable supervision needs another tool or a feature outside POSIX, the finding comes back to the owner. More widely: if dependable supervision, or running `make check` beside `make dev`, needs a change of design, Codex reports the evidence and the alternatives before going further. The stop conditions of V5 and V8 are not passed |
-| 6 | Platform | macOS is the required verification platform for this task. Nothing is described as verified until Codex's runtime verification has been completed and reported. Nothing is written that is known not to be portable. Verification on Linux's `dash` is pending, to be done before the checks workflow is adopted or anyone uses the commands on Linux, and no Linux compatibility is claimed |
-| 7 | Addresses and the Vite settings | The frontend on `127.0.0.1:5173` and the backend on `127.0.0.1:8080`, with the requirements under "The Vite settings". Port 8080 is fixed for these three development commands only. `make run`, the tests and a later deployment keep their configurable port |
-| 8 | WebSockets | The proxy must be able to carry a later application WebSocket, without disturbing hot module replacement. That is proved with a disposable listener, with no production endpoint and no new package. No WebSocket dependency is authorized for this task |
-| 9 | Tests | The 92 backend and 30 frontend tests are a minimum, not a ceiling. Further automated tests are allowed where they mean something |
-| 10 | Estimate | Founder 3 hours, Codex 4 to 6, review about 2 |
-| 11 | Latitude | Acceptance criteria, safety boundaries and stop conditions are fixed. The script's technique, the form of each demonstration and how tests are organised are Codex's to choose, and each equivalent technique is reported |
-| 12 | Vite's own cross-origin headers | Added after the feasibility checks. Codex showed that Vite 8.4.6 answers a request from a loopback origin with a cross-origin header of its own by default: a request with `Origin: http://localhost:4000` through the development server received `Access-Control-Allow-Origin`, where the backend's own answer has none. The development server is therefore set with `cors: false`, explicitly, so that it adds no cross-origin response header. Criterion 20 is kept as it is and is not weakened. Nothing is stripped from an answer by code of ours, no WebSocket origin is rewritten, no Rust code changes, no package is added, and the cross-origin rules for production are untouched |
+| 13 | How the page reaches the API | Directly. The page on `http://127.0.0.1:5173` calls the backend on `http://127.0.0.1:8080`, as the page on the web host will call the API host when deployed. There is no Vite proxy for the API, and none for an application WebSocket. Vite keeps its own socket for hot module replacement |
+| 14 | Who decides cross-origin access | The Rust backend, and only it. Locally it allows exactly `http://127.0.0.1:5173`. It never trusts another name for the loopback address, another port, a wildcard or whatever origin a request names |
+| 15 | The frontend's API origin | One place in the frontend resolves it. No backend address is scattered through components. One build serves every environment, and its configuration is read when the page starts, checked before it is used, and holds no secret |
+| 16 | M1-18's rule for OPTIONS | A narrow exception for a browser's legitimate preliminary request. Everything else about a method a path does not take is unchanged |
+| 17 | The Vite development server | It grants no other origin anything: `cors: false` stays. Its policy and the backend's are separate things |
+| 18 | WebSockets | A later application WebSocket connects directly to the backend. The proxy check is replaced by a direct-connection check, with nothing of M1-13 built |
+| 19 | The build | It no longer has to be byte for byte the build of `main`, because the frontend's source changes on purpose. It must be the same every time for the same source and tools |
+
+**Approved by the owner on 2026-12-27, with the revised specification.**
+
+| | Decision |
+|---|---|
+| A | The backend's allowlist is one setting, `CORS_ALLOWED_ORIGINS`: exact origins, separated by commas, empty by default. With it empty the backend behaves exactly as today, which is what `make run` and every existing test use. The development commands turn it on, explicitly |
+| B | The frontend has one runtime configuration, read when the page starts, so that one build is promoted through every environment unchanged. It is data and never script: a small JSON file, `/assets/config.json`, which holds the API's origin or says "the page's own origin". The build ships it saying "own origin". The development server serves another saying `http://127.0.0.1:8080`. A deployed environment replaces that one file. It holds no secret, it is strictly checked before use, and the page's content policy stays exactly as it is |
+| C | No request header beyond those a browser always allows is approved in this task, and no credentials across origins. No header is introduced only to make a browser send a preliminary request |
+| D | A permitted preliminary request is answered 204, with `Access-Control-Max-Age: 600` |
+| E | The cross-origin behaviour is a small, narrow layer of our own in `http`. The `cors` feature of `tower-http` is not enabled, and no dependency is added. It was evaluated from its source for version 0.7.1: it answers every OPTIONS request itself, with 200, and never calls the application, which this contract forbids |
+| F | In the `local` environment an allowlist entry must be `http://127.0.0.1` with an explicit, valid port, in the form a browser writes. Nothing else can be listed. The development commands list exactly `http://127.0.0.1:5173` |
+
+**Safeguards the owner added with the approval.**
+
+| # | Safeguard |
+|---|---|
+| 1 | `Vary: Origin` is on every answer that depends on the request's `Origin`. It is added to whatever `Vary` an answer already has, and never replaces it |
+| 2 | The frontend's runtime configuration is data that is parsed, never code that is run, with a strict check of the origin and no secret. The existing content policy is preserved |
+| 3 | A permitted preliminary request is demonstrated with an HTTP client, under the approved contract. A real browser shows three things: an allowed direct GET, an origin that is refused, and a preliminary request that is refused. No request header is added only to obtain a permitted preliminary request from a browser |
+| 4 | Whether a browser accepts a secure cookie from `http://127.0.0.1` is deferred to M1-06, where it is a required feasibility check before any credentialed browser communication is built |
+| 5 | M1-06 must keep three things apart in its own text: what this policy lets an origin read; the server's refusal of a forged request; and authorization |
 
 ## Scope
 
@@ -45,174 +66,258 @@ Decided on 2026-12-27, after the independent review. The plan's section 13 recor
 
 | Command | What it does |
 |---|---|
-| `make dev-frontend` | Checks the Node version. Installs the frontend's packages from the lock file when they are missing or older than it, as `make run` does. Starts Vite's development server on `http://127.0.0.1:5173`. It reads no local settings file and passes none of its values on |
-| `make dev-backend` | Starts the backend on `http://127.0.0.1:8080`, as an API only, with `FRONTEND_DIR` set by the command to a location that can hold no files. It needs the local settings file and the database setup that `make run` needs, and nothing of Node or npm |
+| `make dev-frontend` | Checks the Node version. Installs the frontend's packages from the lock file when they are missing or older than it. Starts Vite's development server on `http://127.0.0.1:5173`. It reads no local settings file and passes none of its values on |
+| `make dev-backend` | Starts the backend on `http://127.0.0.1:8080`, as an API only, with `FRONTEND_DIR` set to a location that can hold no files and with the allowlist set to exactly `http://127.0.0.1:5173`. It needs the local settings file and the database setup that `make run` needs, and nothing of Node or npm |
 | `make dev` | Does everything each of the two does before starting, then starts both, and supervises them as "Supervision" says |
 
-- The backend listens on 8080 under these commands whatever `PORT` holds in the caller's environment, because the proxy names that port. That holds for these three commands only: `make run`, the tests and the setting itself are unchanged.
-- The page keeps addressing the API by relative `/api/` addresses. No backend address is written into the frontend's source, and none reaches the built files.
-- `make run`, `make check`, `make db-up`, `make db-down`, `make migrate`, `make prepare`, `make seed` and the script's internal actions for test databases are unchanged, in behaviour and in every message.
+`make run`, `make check`, the database commands and the script's internal actions for test databases are unchanged, in behaviour and in every message. `make run` sets no allowlist: the built page and the API share one origin there, as they do today.
 
 ### The Vite settings
 
-**Set:** the host `127.0.0.1`, because the default may listen elsewhere; the port 5173; strict port, so that a taken port is a failure; one proxy rule that matches a path beginning with `/api/`, sends it to `http://127.0.0.1:8080`, and also carries a WebSocket; and `cors: false`, so that the development server adds no cross-origin response header of its own (decision 12).
+**Set:** the host `127.0.0.1`; the port 5173; strict port; `cors: false`; no clearing of the terminal; and whatever serves the development configuration file of decision B.
 
-**Not set:** anything that rewrites a proxied path, changes its origin or host, or rewrites a WebSocket's origin; any cross-origin setting other than `cors: false`; anything that removes or changes a header of an answer; any list of allowed hosts; and any change to Vite's own socket for hot module replacement. The request's `Origin` reaches the backend untouched, because M1-06's check will read it.
+**Not set:** any proxy; any other cross-origin setting; anything that changes a header of an answer; any list of allowed hosts; any change to Vite's own socket for hot module replacement.
 
-The rule is narrow on purpose: `/api/v1/...` is proxied, and `/apix`, `/api` and `/health` are not. No WebSocket endpoint, protocol or client is built here.
+### The frontend's API origin
+
+- **One function, in `frontend/src/api.ts`,** gives the API's origin. Every request the page makes is built from it. No component names a backend address.
+- **The configuration** is a single value: the API's origin, or "the page's own origin". It is a JSON file, read as data by the page's entry before the application is shown. It is parsed and checked. It is never run, and nothing in it is ever treated as code or markup.
+- **Checked before use.** An origin is accepted only exactly as a browser writes one: a scheme and a host, with a port if it has one, and no path, query, fragment or credentials. `https` is accepted for any host. `http` is accepted only for `127.0.0.1`. Anything else is invalid.
+- **"The page's own origin" means relative addresses,** exactly as the page sends them today.
+- **Missing or invalid configuration fails predictably:** the page shows its existing "cannot reach" state, sends no request to any API, and says nothing else.
+- **No secret** is ever in it. It is public.
+- **The application's own requests are unchanged.** The configuration is read once by the page's entry, before the application. The application then sends its two requests in the order it does today, so the existing tests, which exercise the application, stand with no assertion changed. Under `make run` the page therefore makes one more request than before, for the configuration file, to its own origin.
+- **The content policy is unchanged.** The file is on the page's own origin, which the policy already allows, and no script is added to the page.
+- **`make run` is unchanged for a customer:** the built page uses its own origin, and loads with no console message, as M1-04 accepted.
+
+### The backend's cross-origin contract
+
+It applies only when the allowlist is not empty, and only to addresses that begin with `/api/`. `/health`, the pages and their files are outside it.
+
+**The allowlist.** Exact origins, compared as text with the request's `Origin`, with no pattern and no wildcard. An entry must be an origin exactly as a browser writes one: a lowercase scheme and host, a port unless it is the scheme's own, and nothing after it, not even a slash. Entries are not trimmed, and an empty entry is invalid. At start an entry that is not in that form, or is `*` or `null`, stops the program, as an invalid setting does today. A request that carries more than one `Origin` is not on the allowlist. In the `local` environment an entry must also be `http://127.0.0.1` with an explicit port from 1 to 65535: no other scheme, no other name for the loopback address, and no entry without a port. The setting is passed by the development commands only. It is not read from, or suggested for, the local settings file. The application still starts only as `local`, and nothing here adds another environment.
+
+**An ordinary request.**
+
+| The request's `Origin` | The answer |
+|---|---|
+| On the allowlist | Exactly what it would have been, with `Access-Control-Allow-Origin` naming that origin, and `Vary: Origin`. This holds for every answer under `/api/`: every status, 404, 429, 500 and 503 included, the 404 of an address that is not a route, and a refused OPTIONS request. So the page can always read the backend's own error |
+| Not on the allowlist, `null`, or not an origin | Exactly what it would have been, with `Vary: Origin` and no `Access-Control-` header. The browser then refuses to let the page read it |
+| Absent, as from `curl`, a provider, an uptime check or a page on the same origin | Exactly what it is today, with `Vary: Origin` and no `Access-Control-` header |
+
+**A preliminary request** is an OPTIONS request that names an `Origin` and an `Access-Control-Request-Method`. It is **permitted** only when all of these hold: the origin is on the allowlist; the address is a registered API route; the method it asks for is one that route takes and is approved; and every header it asks for is approved.
+
+| | Approved in this task |
+|---|---|
+| Methods | GET |
+| Request headers | None (decision C) |
+| Credentials | Never. `Access-Control-Allow-Credentials` is not sent. M1-06 decides it for the session's addresses |
+| Headers the page may read | None beyond what a browser always allows. The page reads the request identifier from the error's body |
+
+A permitted preliminary request is answered 204 with no body, with `Access-Control-Allow-Origin` naming the origin, `Access-Control-Allow-Methods` naming only what is approved, `Access-Control-Allow-Headers` naming only what is approved and left out while nothing is, `Access-Control-Max-Age: 600`, and `Vary` naming `Origin` and the two request headers.
+
+**Every other OPTIONS request is refused as it is today:** 404 with `not_found` in the one error shape. That covers an origin not on the allowlist, a method or a header that is not approved, an address that is not a route, an OPTIONS request with no `Access-Control-Request-Method`, and one with no `Origin`. A refused OPTIONS request never carries `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers` or `Access-Control-Max-Age`. Like any other answer under `/api/`, it carries `Vary: Origin`, and `Access-Control-Allow-Origin` only when its origin is on the allowlist. A browser treats any answer that is not a success as a refusal, so nothing is granted by it.
+
+**`Vary`.** `Origin` is added to the `Vary` an answer already has, as one more name. An existing value is never replaced or lost, and `Origin` is never listed twice.
+
+**What never happens.** No answer carries `Access-Control-Allow-Origin: *`. No answer names an origin that is not on the allowlist. No answer carries an `Allow` header. No route gains a method.
+
+**With the rest of M1-18.**
+
+- **The request log:** every request still has exactly one `request` line, with its route's pattern. A permitted preliminary request is logged like any other, with status 204.
+- **The limiter:** every request to a limited address is still counted, whatever its method, a preliminary request included. Past the limit the answer is 429, and for an allowed origin it carries the cross-origin header, so the page reads it as 429.
+- **The error shape:** unchanged. A status with no row is still 500, with its one failure line.
+- **Where it sits.** Two parts, and placing them is the whole of the change to M1-18's layers. The headers are added outside the request layer, because the errors it shapes, the limiter's 429 and the 404 of an unknown address are all made inside it. A permitted preliminary request is answered inside the limited group, so that it is counted and has its request line with its route's pattern.
+- **Nothing is bypassed.** The cross-origin headers are added to an answer. They never decide whether a request is processed. Authentication, authorization, the restaurant's isolation, the forged-request checks of M1-06 and the limiter do not depend on them.
 
 ### Supervision, for `make dev`
 
+Unchanged from the first approval.
+
 - **Before anything starts:** the Node check, the local settings check and the package install all finish. A failure there starts nothing.
-- **Starting:** both are started. Neither waits for the other: the page's own "Try again" covers the time the backend takes to compile.
-- **A failure to start, or an unexpected end, of either:** the other is stopped, the command exits with a failure, and one line says which process ended. The failed process's own message is still on the screen above it.
-- **Ctrl+C, or a termination signal to the command:** both are stopped.
-- **Stopping** is complete within 5 seconds of the signal or of the failure: nothing the command started is still running, and nothing listens on 5173 or 8080 that the command started.
-- **Only its own processes.** The command signals the processes it started and their descendants, and nothing else. A process that already held port 5173 or 8080 is still running, and still listening, after the command has failed.
-- **No port is tested beforehand.** A taken port is reported by the server that could not have it.
+- **Starting:** both are started. Neither waits for the other.
+- **A failure to start, or an unexpected end, of either:** the other is stopped, the command exits with a failure, and one line says which process ended.
+- **Ctrl+C, or a termination signal:** both are stopped.
+- **Stopping** is complete within 5 seconds, for every process the command started and all their descendants.
+- **Only its own processes.** A process that already held port 5173 or 8080 is still running, and still listening, after the command has failed.
+- **No port is tested beforehand.**
 
 ### Messages
 
-- The Node check is the one `make check` makes. Its message names the command that was run. `make check`'s own message does not change by a byte.
-- With no local settings file, `make dev-backend` and `make dev` give the existing message that says to run `make db-up`, and start nothing.
-- The backend's message when it cannot listen is its existing one. Vite's is Vite's own.
-- Neither server clears the terminal or erases the other's output.
+Unchanged from the first approval: the Node message names the command that was run, and `make check`'s own does not change by a byte; with no local settings file the backend commands give the existing `make db-up` message; each server's own message is kept; nothing is erased.
 
 ## Files this task may change
 
-| File | Change |
-|---|---|
-| `dev/local.sh` | The three commands. Nothing in an existing command changes |
-| `Makefile` | Their targets |
-| `frontend/vite.config.js` | The development server's settings |
-| `frontend/package.json` | A script for the development server, only if Codex uses one. No package is added, removed or changed |
-| A new file under `frontend/tests/` | Optional. A test of the development server's settings, if Codex judges one meaningful |
+| File | Change | Why it is needed |
+|---|---|---|
+| `dev/local.sh` | The three commands | As first approved. One line more: the allowlist for the development backend |
+| `Makefile` | Their targets | As first approved |
+| `frontend/vite.config.js` | The development server's settings, with no proxy | As first approved, less the proxy |
+| `frontend/tests/dev-server.test.js` | New. The test of those settings | Codex's own, kept and revised |
+| `frontend/src/api.ts` | The one function that gives the API's origin, the check of the configuration, and its use in every request | Decision 15 |
+| `frontend/src/App.tsx` | Builds its two addresses from that function | The addresses are written there today |
+| `frontend/src/main.tsx` | Reads and checks the configuration before the application is shown, and shows the failure state when it is missing or invalid | Decision B. `frontend/index.html` does not change |
+| Two small JSON files under `frontend/`, outside `src/` | New. The configuration for the build, and the one the development server serves | Decision B |
+| A new test file under `frontend/tests/`, and a set-up file only if one is needed | New. The function, the check, and the failure state | The existing tests are not edited |
+| `backend/src/config.rs` | The allowlist setting, with its validation and its unit tests | Decision 14 |
+| `backend/src/http.rs`, and a new file `backend/src/http/cors.rs` if Codex wants one | The cross-origin layer and its place among the others | The contract above |
+| `backend/tests/foundation/cors.rs` | New. The contract's tests | They need the program started as the other foundation tests start it |
+| `backend/tests/foundation.rs` | One declaration of the new test module | As M1-04 did for its file |
+| `backend/tests/support/mod.rs` | Only if a new helper is needed to start the program with the allowlist. Nothing existing changes | |
 
-Nothing else. In particular: nothing under `backend/`, no other frontend source or test, `frontend/package-lock.json`, no migration, and no workflow. `README.md` is updated by Claude Code from Codex's report.
+Nothing else. In particular: no migration, nothing under `db/`, no other backend module, no existing test or assertion, no package for the frontend, `frontend/package-lock.json`, `backend/Cargo.toml`, `backend/Cargo.lock`, `.env.example`, and no workflow. `README.md` is updated by Claude Code from Codex's report.
 
 ## Out of scope
 
-- Any change to an existing command or to any of its messages.
-- Any application code, and any change to an existing test or assertion.
-- A tool that restarts the backend when its source changes, a readiness wait, a prefix on each server's output, and a separate check of a port. Each would be a new tool or a new behaviour, and needs the owner's approval.
-- Any package, and any WebSocket endpoint, message, client or dependency. The order screen's WebSocket is M1-13.
-- Sending the content policy from the development server. Hot module replacement needs what the policy forbids, and `make run` remains the check of the built page.
-- Anything about a deployed environment, and any claim about Linux.
-
-## Database changes
-
-None.
-
-## Interface
-
-None. The API's paths and contracts are unchanged.
+- Any other environment than `local`, any deployed origin, and any cross-origin rule for production. M1-21 extends the same contract.
+- Credentials across origins, cookies, sessions, and the forged-request checks. They are M1-06's.
+- Any method but GET, and any request header, until a task that needs one is approved.
+- Any WebSocket endpoint, message, client or dependency. That is M1-13.
+- Any proxy, any tool that restarts the backend, any readiness wait, and any check of a port beforehand.
+- Sending the content policy from the development server.
+- Any change to an existing command, message, test or assertion.
 
 ## Acceptance criteria
 
-**The frontend by itself**
+**Direct communication**
 
-1. With no local settings file, Docker stopped and no backend running, `make dev-frontend` starts the development server on `127.0.0.1:5173` and serves the page. It starts nothing else.
-2. A change to a frontend source file appears in the browser without the backend restarting, without a build and without a manual reload. A change to a component keeps the page's state where React Fast Refresh keeps it.
-3. The development server's environment holds none of `SETUP_DATABASE_URL`, `MIGRATION_DATABASE_URL` and `DATABASE_URL`, and nothing else from the local settings file, under `make dev-frontend` and under `make dev`. It is shown with made-up values in a disposable settings file. No real value is printed anywhere in the report.
-4. The frontend's lint, type check, tests and build still run by themselves from `frontend/`, with no backend and no database.
+1. With `make dev` running, a real browser at `http://127.0.0.1:5173/o/all-hours` shows the seeded restaurant. Its two requests go straight to `http://127.0.0.1:8080`, as the browser's own network record shows, and none goes to port 5173.
+2. The development server has no proxy: an address under `/api/` requested from port 5173 is not answered by the backend, and the backend's log shows no request for it.
+3. Every address the page requests is built from the one function. No other frontend source names a backend address.
 
-**The backend by itself**
+**The backend's cross-origin contract**
 
-5. `make dev-backend` starts the backend on `127.0.0.1:8080` without running `node` or `npm`, with Node absent from the path.
-6. Under it, `/health` and the API routes answer as under `make run`. A request for `/o/all-hours`, and for a file under `/assets/`, is 404. That holds with no `frontend/dist`, and with a `frontend/dist` left by an earlier `make run`.
-7. A change to backend code needs only the backend restarted. No frontend install or build runs.
+4. A request from `http://127.0.0.1:5173` to an API route is answered with `Access-Control-Allow-Origin: http://127.0.0.1:5173` and `Vary: Origin`, and the page reads it. Where an answer already has a `Vary`, `Origin` is added to it and the existing names are still there.
+5. The same holds for the backend's errors. In a real browser, with the page on port 5173: an unknown restaurant shows the page's not-found state from the backend's 404; past the request limit the page shows the backend's 429 as an error it can read; with the database stopped it shows the backend's 503 message and reference. None of them appears as "cannot reach".
+6. A request from each of these gets no `Access-Control-` header: `http://localhost:5173`; `http://127.0.0.1:5174`; `http://127.0.0.1:51730`; `https://127.0.0.1:5173`; `http://127.0.0.1:5173.example.com`; `http://x127.0.0.1:5173`; `http://127.0.0.1:5173/`; `HTTP://127.0.0.1:5173`; `null`; a value that is not an origin; and two `Origin` values. In a real browser, a page served from another origin cannot read an API answer, and the browser says why.
+7. A request with no `Origin` is answered exactly as on `main`, with `Vary: Origin` added and nothing else.
+8. A permitted preliminary request is answered 204 as "A preliminary request" says, with each header at its exact value. It is shown by the automated tests and, by hand, with an HTTP client. No header is added to any request in order to make a browser send one.
+9. Each of these OPTIONS requests is 404 with `not_found`, and carries none of `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers` and `Access-Control-Max-Age`: an origin not on the allowlist; a method other than GET; a header that is not approved; an address under `/api/` that is not a route; no `Access-Control-Request-Method`; no `Origin`; and OPTIONS on `/health`, on a page and on a file. Those under `/api/` carry `Access-Control-Allow-Origin` only when the origin is on the allowlist. Those outside `/api/` carry no `Access-Control-` header and no added `Vary`.
+10. In a real browser, a request from the page that carries a header which is not approved is stopped by the browser before it is sent.
+11. No answer anywhere carries `Access-Control-Allow-Origin: *`, an origin that is not on the allowlist, `Access-Control-Allow-Credentials`, or `Allow`.
+12. With the allowlist empty, every answer is byte for byte what it is on `main`, OPTIONS included. This is what `make run` and the existing tests use.
+13. A setting that holds any of these stops the program at start with the setting's name, as an invalid setting does today: `*`; `null`; an origin with a path or a trailing slash; `http://localhost:5173`; `https://127.0.0.1:5173`; `http://127.0.0.1` with no port; a port of 0 or above 65535; an empty entry; an entry with a space around it.
+14. A preliminary request is counted by the limiter, and has exactly one `request` line with its route's pattern.
 
-**Both together**
+**The frontend's configuration**
 
-8. `make dev` starts both. `http://127.0.0.1:5173/o/all-hours` shows the seeded restaurant, with its profile and menu read through the proxy by relative addresses.
-9. Neither server accepts a connection on an address other than the loopback address.
-10. After Ctrl+C, and after a termination signal to the command, nothing the command started is running and nothing listens on 5173 or 8080, within 5 seconds. Shown for both, with the process list and the listening ports.
-11. If the frontend fails to start, or the backend does, the other is stopped within 5 seconds, the command exits with a failure, the failed server's own message is on the screen, and one line names which ended.
-12. If either process is ended from outside while both run, the same happens.
-13. With another process already holding 5173, and separately 8080, the command fails as criterion 11 says, and that other process is still running and still listening afterwards.
-14. Three cycles in a row of starting `make dev`, loading the page and stopping it each leave nothing behind, and the third starts as cleanly as the first.
-15. Neither server's messages are erased from the terminal by the other.
+15. One build is used in every case: its files are the same whichever configuration it is later given.
+16. With the configuration missing, not JSON, and with each invalid value, the page shows its "cannot reach" state and sends no API request. Invalid values include: an origin with a path; one with credentials; `http` for a host other than `127.0.0.1`; and a value that is not text. Nothing in the file is ever run or written into the page as markup.
+17. The configuration holds nothing but the API's origin. The page's content policy is exactly what it is on `main`, and `frontend/index.html` is unchanged.
 
-**The proxy**
+**The frontend and the backend by themselves**
 
-16. Through 5173, `/api/v1/o/all-hours` is the backend's answer, byte for byte, with its `X-Request-Id`. An unknown address under `/api/` is the backend's JSON 404.
-17. Through 5173, `/apix`, `/api` and `/health` are not proxied: the backend's log shows no request for them.
-18. With the backend stopped, an address under `/api/` through 5173 is answered with an error status and is not HTML. The status is recorded, not prescribed. The page shows its existing "cannot reach" state, and recovers with "Try again" once the backend is running.
-19. A WebSocket opened to an address under `/api/` through 5173 reaches whatever listens on 8080: against the backend it is answered as any unknown address is, with a line in the backend's log, and against a disposable listener it is established and carries a message each way. Hot module replacement works throughout. The listener is made for the test with Node's standard library, is kept outside the repository, and is removed.
-20. The development server sends no cross-origin header of its own on a proxied answer, and no setting listed under "Not set" is present. It is shown with a request that carries `Origin: http://localhost:4000`: through 5173 the answer has no `Access-Control-` header, on a proxied API address and on a page of the development server's own, exactly as the backend's direct answer has none. The proxy, hot module replacement, React Fast Refresh and the WebSocket of criterion 19 all still work with the setting.
+18. With no local settings file, Docker stopped and no backend running, `make dev-frontend` starts and serves the page, which shows its "cannot reach" state. When the backend is then started, "Try again" shows the restaurant, with no restart of the development server.
+19. The development server's environment holds none of `SETUP_DATABASE_URL`, `MIGRATION_DATABASE_URL` and `DATABASE_URL`, and nothing else from the local settings file. The step that installs the frontend's packages holds none of the three either, under `make dev-frontend` and under `make dev`. Shown with made-up values. No real value is printed.
+20. A change to a frontend source file appears in the browser without the backend restarting, without a build and without a manual reload.
+21. `make dev-backend` starts the backend on `127.0.0.1:8080` with Node absent from the path. `/health` and the API routes answer. A page and a file under `/assets/` are 404, with and without an older `frontend/dist`.
+22. The backend is restarted while the page is open: the page shows "cannot reach" while it is down and recovers with "Try again".
+23. Neither server accepts a connection on an address other than the loopback address.
+
+**The Vite development server**
+
+24. It adds no `Access-Control-` header to any answer of its own, for a request that carries `Origin: http://localhost:4000` or any other origin.
+25. The frontend's lint, type check, tests and build still run by themselves from `frontend/`.
+
+**Supervision**
+
+26. After Ctrl+C, and after a termination signal, nothing the command started is running and nothing listens on 5173 or 8080, within 5 seconds.
+27. If either process fails to start, or is ended from outside, the other is stopped within 5 seconds, the command exits with a failure, the failed server's own message is on the screen, and one line names which ended.
+28. With another process already holding 5173, and separately 8080, the command fails as criterion 27 says, and that other process is still running and listening afterwards.
+29. Three cycles in a row of starting, loading the page and stopping each leave nothing behind.
+30. `make check` run while `make dev` is active passes, and afterwards the page still renders, an edit still appears, the page still reads the API, and both processes are still running.
 
 **Messages**
 
-21. With Node missing, and with another major version, `make dev-frontend` and `make dev` give the Node message naming that command, and start nothing. `make dev-backend` starts.
-22. With no local settings file, `make dev-backend` and `make dev` give the existing `make db-up` message, and start nothing.
-23. With the database stopped and the settings file present, the backend starts and answers 503 where it does today, and the page shows its error state.
+31. With Node missing or of another major version, `make dev-frontend` and `make dev` give the Node message naming that command, and start nothing. `make dev-backend` starts.
+32. With no local settings file, `make dev-backend` and `make dev` give the existing `make db-up` message, and start nothing.
 
 **Nothing else changed**
 
-24. `make run` and `make check` behave exactly as before, and so do the database commands. Every message of an existing command is unchanged by a byte, the Node message of `make check` included.
-25. All 92 backend tests and all 30 frontend tests that pass on `main` are present by name and pass, with no assertion changed. Any test this task adds is in addition.
-26. The built files under `frontend/dist` have the same names and the same checksums as a build of `main`, made with the same Node, the same lock file and a clean install. They contain neither `5173` nor `8080`.
-27. `frontend/package-lock.json` is unchanged, and no package is added, removed or changed.
-28. `make check` run while `make dev` is active passes, and afterwards the page still renders, a change to a disposable source file still appears, the proxy still works, and both processes are still running. If this cannot be met without widening the task, Codex stops at feasibility check V8 and reports the alternatives. The requirement is not weakened without the owner.
+33. `make run` behaves as before: the built page is served by the backend on one origin, loads the three seeded restaurants with no console message, and carries the content policy and the no-framing header at their exact values. `make check` and the database commands behave as before, with every message unchanged.
+34. All 92 backend tests and all 30 frontend tests that pass on `main` are present by name and pass, with no assertion changed. What this task adds is in addition.
+35. Two builds of this task's source, each from a clean install with the same Node and lock file, give the same file names and the same checksums. The built files contain neither `5173` nor `8080`.
+36. `frontend/package-lock.json` is unchanged, and no frontend package is added, removed or changed. No crate is added.
 
 ## Failure scenarios
 
-1. **The backend is not running** while the development server is. Criterion 18.
-2. **Node is missing or is another major version.** Criterion 21.
-3. **A port is taken.** The server that could not have it says so in its own words: the backend's existing message, or Vite's. Under `make dev` the other process is stopped and one line names which ended. The process that held the port is untouched.
-4. **`make dev` is interrupted, or told to stop.** Both end. A second `make dev` starts cleanly.
-5. **One process dies while the other runs.** Criterion 12. Nothing is left serving half of a pair.
-6. **The database is down, or was never set up.** Criteria 22 and 23.
-7. **The packages are missing.** `make dev-frontend` installs them from the lock file. With no network and no packages it fails with npm's own message, and starts nothing.
-8. **An older built page exists.** `make dev-backend` does not serve it.
-9. **`make check` runs in the same checkout while `make dev` is up.** Criterion 28.
+1. **The backend is not running.** The browser cannot connect, and the page shows "cannot reach". Criterion 18.
+2. **The backend is restarted.** Criterion 22.
+3. **The allowlist is missing from the development backend.** The page's requests are processed, and the browser refuses to let the page read them. The page shows "cannot reach", and the browser's console says a cross-origin rule stopped it. This is the failure the definition of done demonstrates.
+4. **The page is opened as `http://localhost:5173`.** That origin is not on the allowlist. The page cannot read the API, and nothing is loosened to make it work.
+5. **A cross-origin setting names the wrong origin, a wildcard, or something that is not an origin.** Criteria 6 and 13.
+6. **A port is taken, a process dies, the command is interrupted, the database is down or was never set up, the packages are missing, an older built page exists, `make check` runs beside `make dev`.** As first approved: criteria 21 and 26 to 32.
+7. **The configuration file is missing or wrong.** Criterion 16.
 
 ## Feasibility checks
 
-Codex runs these before implementing, in disposable copies, and removes them afterwards. A check that meets its stop condition stops the work and is reported.
+Codex ran V1 to V8 under the first specification, and all eight succeeded. Their evidence is kept wherever the thing tested did not change. A check that meets its stop condition stops the work and is reported.
 
-| # | Check | Expected | Stop if |
+| # | Status | Check now | Expected | Stop if |
+|---|---|---|---|---|
+| V1 | Replaced | Direct calls: the page on 5173 reads the API on 8080 in a real browser, with the allowlist set | The restaurant is shown, and the network record shows both requests going to 8080 | It works only with a proxy, a wildcard or a reflected origin |
+| V2 | To be run again | The backend stopped, then started, with the page open | "Cannot reach", then recovery with "Try again" | The page hangs, or needs the development server restarted |
+| V3 | Kept | The listener and strict port | As found: only `127.0.0.1:5173`, and a failure when the port is taken | Removing the proxy changes it |
+| V4 | To be run again, with a new meaning | Build this task's source twice from a clean install | The same names and checksums both times | Two builds of the same source differ |
+| V5 | Kept | Supervision. Twelve cycles were recorded, the slowest stop 1.703 seconds | One more run of three cycles after the changes, to show nothing regressed | A process is left behind |
+| V6 | Replaced | A WebSocket opened by the page on 5173 directly to a disposable listener on 8080, written with Node's standard library and kept outside the repository | Established, with a message each way. The listener sees `Origin: http://127.0.0.1:5173` and refuses a connection that names another origin. Hot module replacement works throughout. The backend itself answers an upgrade request as any unknown address. The listener and the backend cannot both hold port 8080, so the two halves are run one after the other | It needs an endpoint, a package or a change to Vite's own socket |
+| V7 | Kept | The backend as an API only | As found, with and without an older build | The allowlist setting changes it |
+| V8 | To be run again | `make check` beside `make dev` | As first approved, with the page reading the API directly afterwards | Any of the proofs fails |
+| V9 | New | The two parts placed among M1-18's layers as "Where it sits" says, tried against every row of the contract: the header on the limiter's 429, on a shaped 404, 500 and 503 and on the 404 of an unknown address under `/api/`; a permitted preliminary request counted and logged; nothing added outside `/api/`; and every answer unchanged with the allowlist empty | Every row holds, with no crate and no feature added | It needs a change to M1-18's request layer, error table or limiter beyond placing the two parts, or a dependency |
+| V10 | New | The frontend's configuration: a JSON file read by the page's entry before the application, with no script added, the content policy unchanged, and no console message under `make run` | The 30 existing tests pass with no assertion changed. `make run` loads cleanly, with one more request to its own origin | An existing assertion would have to change, the content policy would have to change, or `make run` gains a console message |
+| V11 | New | Enforcement in a real browser: an allowed direct GET is read; a page on an origin that is not allowed cannot read; a request that needs a preliminary request is refused. A permitted preliminary request is shown with an HTTP client | Each is shown, with the browser's own message for the two refusals | A refusal cannot be shown in a browser |
+
+## Codex's existing work
+
+Codex's changes are uncommitted on the task branch. Nothing here was edited by this revision.
+
+| File | Keep | Change | Remove |
 |---|---|---|---|
-| V1 | The proxy rule's match: request `/apix`, `/api`, `/health` and an unknown address under `/api/v1/` through 5173 | The first three are answered by Vite with no backend request. The fourth is the backend's JSON 404 | The narrow match needs code of our own or a package |
-| V2 | With the backend stopped, request an API address through 5173 | An error status, not HTML. The development server keeps running | The page is returned, or the development server exits |
-| V3 | The listener and strict port | Only `127.0.0.1:5173` listens. With the port taken, the server exits with a failure and does not move | It listens on another address, or takes another port |
-| V4 | Build `main` twice, then build with the new settings, each from a clean install | The same names and checksums all three times. Lint and tests pass with port 5173 occupied by something else | Any difference between the three, which would mean the settings reach the build or the build is not repeatable. Reported with which |
-| V5 | Supervision: the process trees of the backend's command and of Vite's; Ctrl+C, a termination signal, and each child ended from outside, three cycles each | The command knows what it started, and every path leaves nothing running and nothing listening, within 5 seconds, in POSIX `sh` on macOS | A path leaves a process behind, or needs a feature outside POSIX or another tool |
-| V6 | A WebSocket through the proxy: an upgrade request to an unknown address under `/api/` against the backend, and a full connection against a disposable listener written with Node's standard library | The backend answers 404 and logs the request. The listener's connection is established and carries a message each way. Hot module replacement works while both are tried | It needs a production endpoint, a package, or a change to Vite's own socket |
-| V7 | The backend as an API only: start it with `FRONTEND_DIR` set to a location that can hold no files, with no `frontend/dist` and with one | It starts. `/health` and an API route answer. A page and a file under `/assets/` are 404 both times | It needs a change to Rust code. The smallest change is reported, and nothing under `backend/` is touched |
-| V8 | `make check` while `make dev` runs in the same checkout. `make check` reinstalls the frontend's packages | `make check` passes. Then the page renders, an edit to a disposable source file appears, the proxy works, both processes are healthy, and the installed packages are complete | Any of these fails. The alternatives are reported: for example that the two must not run together, or that they need separate checkouts. The owner decides |
+| `Makefile` | All of it | | |
+| `dev/local.sh` | The Node check with the command's name; the install; the isolated start of the development server; the backend as an API only on port 8080; the whole of the supervision | One addition: the development backend is started with the allowlist set to `http://127.0.0.1:5173` | |
+| `frontend/vite.config.js` | The host, the port, strict port, `cors: false`, no clearing of the terminal | Add whatever serves the development server's JSON configuration | The `proxy` block |
+| `frontend/tests/dev-server.test.js` | The test's shape, and its comparison of the whole of the server's settings, so that a setting nobody approved fails it | The expected settings, which no longer hold a proxy | The proxy's expectation |
+
+Everything in "Files this task may change" beyond these four is new work.
 
 ## Required tests
 
-- **The existing suites,** unchanged, are the proof that nothing else moved.
-- **Recorded demonstrations,** by hand, for every criterion and failure scenario: the exact command, its real output, the process list and the listening ports where a criterion names them. A credential is never shown, and criterion 3 uses made-up values only.
-- **Automated tests** may be added where they mean something, for example one that reads the development server's settings and asserts the host, the port, strict port, that `cors` is `false`, the proxy's match, and that nothing under "Not set" is present.
-- **No automated test of process supervision is required.** The demonstrations are its proof.
+- **Backend, automated,** against the program as the foundation tests start it: every row of the contract, each with its control. An allowed origin beside one that is not. A permitted preliminary request beside each refused one. The allowlist empty beside the allowlist set. From an allowed origin, on the API's own routes: the limiter's 429, the unknown restaurant's 404, the 404 of an address under `/api/` that is not a route, which is made elsewhere in the program, the outage's 503 and a 500. Each named near-miss of criterion 6. The setting's validation.
+- **Frontend, automated:** the function and its check, with each valid and invalid value; the failure state; and that the page's requests are built from it.
+- **A real browser,** recorded: criteria 1, 5, 6, 10, 18, 20 and 22. Three are required by the owner by name: an allowed direct GET, an origin that is refused, and a preliminary request that is refused. An HTTP client shows what the backend sends, a permitted preliminary request included. Only a browser shows that the rule is enforced.
+- **By hand,** recorded: supervision, the messages, and the listening addresses, as first approved.
 
 ## Verification
 
-`make check`, on a freshly migrated database, then each criterion as it describes. The report gives the commands and their real output, the result of each feasibility check, each equivalent technique used, the count of tests by program, and the version of macOS and of its `sh`. It states plainly that Linux was not verified.
+`make check`, on a freshly migrated database, then each criterion as it describes. The report gives the commands and their real output, the browser and its version, the result of each feasibility check with its status above, each equivalent technique used, the count of tests by program, and the version of macOS and of its `sh`. It states plainly that Linux was not verified.
 
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full. In addition, each fault below is shown, in a disposable copy with that one change, to break a named criterion. None is committed.
 
-1. The proxy rule removed: the page cannot read the API (criterion 8).
-2. The rule widened to `/api`: `/apix` reaches the backend (criterion 17).
-3. The host set to every address: a second listening address appears (criterion 9).
-4. Strict port turned off: the server moves to another port (criterion 13).
-5. The WebSocket setting removed from the rule: the disposable listener's connection fails (criterion 19).
-6. The cleanup removed: a process is left after the command stops (criterion 10).
-7. The credentials passed on: a made-up value appears in the development server's environment (criterion 3).
-8. `FRONTEND_DIR` left at its default: an older built page is served on 8080 (criterion 6).
-9. `cors: false` removed: with Vite 8.4.6, a request carrying `Origin: http://localhost:4000` is answered through 5173 with `Access-Control-Allow-Origin` (criterion 20).
+1. The cross-origin layer removed from the backend: the page on 5173 cannot read the API (criteria 1 and 4).
+2. The allowlist made a wildcard: the test for criterion 11 fails.
+3. The request's own origin sent back, whatever it is: the near-miss origins of criterion 6 are allowed.
+4. The allowlist set to `http://127.0.0.1:5174`: the page on `127.0.0.1:5173` cannot read the API (criterion 4).
+5. Every OPTIONS request answered as a preliminary request: an ordinary OPTIONS is no longer 404 (criterion 9).
+6. The preliminary request answered before the limiter: it is not counted (criterion 14).
+7. The cross-origin header left off errors: the page shows "cannot reach" for a 503 (criterion 5).
+8. `cors: false` removed from the Vite settings: Vite 8.4.6 answers `Origin: http://localhost:4000` with a permission of its own (criterion 24).
+9. A proxy added back: a request under `/api/` on port 5173 reaches the backend (criterion 2).
+10. The configuration's check removed: an invalid value is used (criterion 16).
+11. The host set to every address: a second listening address appears (criterion 23).
+12. Strict port turned off: the server moves to another port (criterion 28).
+13. The cleanup removed: a process is left after the command stops (criterion 26).
+14. The credentials passed on: a made-up value appears in the development server's environment (criterion 19).
+15. `FRONTEND_DIR` left at its default: an older built page is served on 8080 (criterion 21).
 
 ## Pending after this task
 
-- **Linux.** macOS is the required verification platform for this task. The commands are verified under `dash` before the checks workflow is adopted, or anyone uses them on Linux.
+- **Linux.** macOS is the required verification platform. The commands are verified under `dash` before the checks workflow is adopted, or anyone uses them on Linux.
+- **M1-06** adds credentials to the contract for the session's addresses, approves the headers and methods it needs, and settles cookies. It makes a changing request from an origin that is not allowed refused, where this task only leaves it unreadable. It decides which origins a changing request may name when the allowlist is empty, as under `make run`, and what a changing request with no `Origin` gets: an empty allowlist never means the check is skipped. Two ports on one host do not separate cookies: a cookie the backend sets for `127.0.0.1` is also sent to the development server on port 5173. Whether a browser accepts a secure cookie, or a name bound to its host, from `http://127.0.0.1` is not established: the documented exception names `localhost` only, and one browser does not have it. By the owner's decision this is a required feasibility check of M1-06, run before any credentialed browser communication is built. And M1-06 states separately what this policy lets an origin read, how the server refuses a forged request, and how it authorizes: the first is never offered as either of the others.
 - **M1-07** adds the local stand-in for the scheduler to `make dev-backend` and `make dev`.
-- **M1-13** proves the proxy again with the order screen's real WebSocket.
+- **M1-13** builds the WebSocket, which connects directly to the backend, with its own check of the origin.
+- **M1-21** extends the allowlist to deployed origins, which must be HTTPS, and verifies in a deployed environment what local HTTP cannot show: secure cookies, the secure-transport header, the two hosts as one site, the content policy with the API on another origin, credentials across origins from end to end, and a preliminary request through the load balancer. The configuration file is not named by its content, so it must never be cached as the hashed files are.
 
 ## How this task moves
 
-As the plan's section 11 sets out, and with the owner's existing review, verification and closing procedures. The owner approved this task on 2026-12-27. Codex runs the feasibility checks, implements on the branch above and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.
+The owner approved this revised specification on 2026-12-27. Codex is still paused. When the owner says that Codex may resume, Codex runs the feasibility checks marked to be run again, replaced or new, implements on the branch above, and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.
