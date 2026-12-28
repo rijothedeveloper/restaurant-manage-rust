@@ -1,6 +1,6 @@
 # M1-08: Confirmation and acceptance
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "M1-05 reviewed on 2026-12-26", records what this task's own review must settle about pricing. Nothing in this task has changed for it.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "M1-05 reviewed on 2026-12-26", records what this task's own review must settle about pricing. Nothing in this task has changed for it. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the WebSocket decision: acceptance raises the notice of a new order in the transaction that accepts it, never waits for a screen, and never depends on a notice being delivered. Nothing in this task has changed for it.
 
 | | |
 |---|---|

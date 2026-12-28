@@ -17,8 +17,8 @@ Status: the owner approved this target on 2026-12-27 ([ADR-0006](../adr/0006-ind
 | The backend as its own project | `backend/`, with its own build and tests (M1-01 onwards) | The same | Done |
 | How the page addresses the API | A relative `/api/` address (M1-04) | Relative locally. In production, an API origin read from the environment's configuration. The paths and the contracts are the same everywhere | M1-21 |
 | The backend serves the built frontend | Yes, from `FRONTEND_DIR`, in the `local` environment (M1-04) | Kept for local verification of the built page and for the integration tests. Never in production | Done |
-| The frontend running by itself in development | No | Vite's development server on `127.0.0.1:5173`, proxying `/api/` to the backend | M1-19, Draft |
-| Separate development commands | `make run` and `make check` only | `make dev-frontend`, `make dev-backend`, `make dev`, with `make run` and `make check` kept | M1-19, Draft |
+| The frontend running by itself in development | No | Vite's development server on `127.0.0.1:5173`, proxying `/api/` to the backend | M1-19, Approved |
+| Separate development commands | `make run` and `make check` only | `make dev-frontend`, `make dev-backend`, `make dev`, with `make run` and `make check` kept | M1-19, Approved |
 | The frontend in production | Nothing | Firebase Hosting and its CDN, serving static files only | M1-21, Draft |
 | The backend in production | Nothing. The application starts only as `local` | An API application on Cloud Run, closed to direct access, behind a load balancer on its own host name | M1-21, Draft |
 | Infrastructure | Nothing | Terraform, for every resource it supports | M1-21, Draft |
@@ -32,7 +32,7 @@ Two ways of running locally, for two purposes.
 |---|---|---|
 | Command | `make dev`, or `make dev-frontend` and `make dev-backend` in two terminals | `make run` |
 | Frontend | Vite's development server, `http://127.0.0.1:5173`, with hot module replacement | Built once by `make run`, then served by the backend |
-| Backend | `http://127.0.0.1:8080`, the JSON API | `http://127.0.0.1:8080`, the API and the built page |
+| Backend | `http://127.0.0.1:8080`, the JSON API only. A page or a file there is 404, and an older built page is never served | `http://127.0.0.1:8080`, the API and the built page |
 | How the page reaches the API | A relative `/api/` address, which Vite proxies to the backend | A relative `/api/` address, on the same server |
 | Database | PostgreSQL 18 in Docker, from `make db-up` | The same |
 | Use it for | Writing frontend and backend code. A frontend change needs no backend restart, and a backend change needs no frontend build | Checking the built files under the backend's copy of the content policy: the headers, the file routes, the checkpoints |
@@ -61,10 +61,12 @@ flowchart LR
 **Rules.**
 
 - Both servers listen on the loopback address only. Nothing is reachable from another machine.
+- `make dev-frontend` needs no backend, no database and no local settings file, and the development server inherits no database address.
 - The page never names a backend host in its source. The proxy's target is local configuration, in the Vite configuration, and is not read by the built page.
 - Vite proxies `/api/` and nothing else. The backend is still reachable directly, for `curl` and for `/health`.
 - `make check` stays the complete gate, and `make run` stays the check of the built page. Neither changes.
 - No new package is expected: the proxy is part of Vite. A tool that restarts the backend when its source changes would be a new tool, and needs the owner's approval.
+- Under `make dev`, if either process fails or ends, the other is stopped and the command fails, saying which ended. The exact requirements are in task M1-19.
 - From M1-07 the local stand-in for the scheduler runs with the backend, under `make run`, `make dev-backend` and `make dev`.
 - The proxy must be able to carry a WebSocket under `/api/`, for the order screen's live updates from M1-13 (section 13). Vite's own socket for hot module replacement is a separate connection on its own path, and stays independent of any application socket. **Verified:** Vite proxies a WebSocket when the rule says so, and "does not check the origin of WebSocket requests before proxying", so the backend's own origin check is the one that counts locally too.
 
@@ -366,17 +368,16 @@ The owner's decisions of 2026-12-27 settled the routing, the cookies, the 404 pa
 | The `__Host-` prefix on the loopback address | M1-06's review, and M1-20 |
 | How a revision is checked before it takes traffic | M1-20 |
 | Whether the WebSocket design holds on Cloud Run behind the load balancer: the points listed in section 13 | M1-20. A genuine blocker goes back to the owner before the decision changes |
-| How a change is distributed to every backend instance, and the WebSocket's address and messages | M1-13's review. M1-13 is local work and does not wait for M1-20 |
-| Whether the prototype, M1-20, is run before M1-13 is built. If it is not, M1-13 is built on a design whose behaviour on Cloud Run is not yet proved | The owner |
-| Turning on the web framework's WebSocket feature, which adds a library | The owner, at M1-13's review |
-| Files outside this change that still describe polling as the screen's primary: `AGENTS.md`'s technology direction; ADR-0003's header and text; the data design's reasoning for the two-second interval (D-18); and tasks M1-08, M1-12 and M1-17, which have no pointer yet to what this decision asks of them. M1-13's body is rewritten at its review | The owner's approval to amend each |
+| How a change is distributed to every backend instance, and the WebSocket's address and messages | M1-13's review. M1-13 is local work and does not wait for M1-20 (owner, 2026-12-27) |
+| Turning on the web framework's WebSocket feature, which adds a library and others beneath it | The owner. It is evaluated, with what it brings in and the revised estimate, at M1-13's pre-implementation review. Nothing of it is authorized before then |
+| The development commands on Linux's `dash`. M1-19 is verified on macOS only | Before the checks workflow, or anyone, uses them on Linux |
 | Where the frontend's archive is kept, the release tool, and where the hosting configuration's values for an environment come from | M1-21 |
 | Whether drift detection is run automatically, which needs an identity and a service S-11 does not allow today | The owner |
 | Accepting the recalculated cost as the planning baseline | The owner |
 
 ## 11. Work this needs
 
-Three task specifications exist as Draft. None is approved, and each needs the owner's approval before any work.
+Three task specifications were added on 2026-12-27. M1-19 was approved by the owner that day. M1-20 and M1-21 are Draft, and each needs the owner's approval before any work.
 
 | Task | What | Needs first |
 |---|---|---|
@@ -491,7 +492,7 @@ Recalculated on 2026-12-27 from Google's and Firebase's published prices for us-
 
 ## 13. Real-time updates for the order screen
 
-Decided by the owner on 2026-12-27. A WebSocket carrying JSON is the primary means of live updates for the kitchen order screen, from its first implementation in M1-13. No screen is built on polling first with the intention of replacing it. This replaces the part of [ADR-0003](../adr/0003-background-jobs-in-postgresql-and-short-polling.md) that made short polling the screen's primary, and keeps the rest of it. It is a target, subject to the feasibility checks of M1-20. If one finds a genuine blocker, it goes back to the owner before anything changes.
+Decided by the owner on 2026-12-27. A WebSocket carrying JSON is the primary means of live updates for the kitchen order screen, from its first implementation in M1-13. No screen is built on polling first with the intention of replacing it. This replaces the part of [ADR-0003](../adr/0003-background-jobs-in-postgresql-and-short-polling.md) that made short polling the screen's primary, and keeps the rest of it. It is a target, subject to the feasibility checks of M1-20. If one finds a genuine blocker, it goes back to the owner before anything changes. M1-13 builds it locally and does not wait for the prototype. Releasing the WebSocket-based order screen to production does: it needs the prototype's checks to have succeeded (owner, 2026-12-27).
 
 ### What travels how
 

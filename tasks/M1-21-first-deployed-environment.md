@@ -4,7 +4,7 @@ Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
 
 | | |
 |---|---|
-| Depends on | M1-20, reported and accepted. M1-07, for the scheduled path, whose token this task checks: if M1-07 is not yet built, that item waits for it. The owner's authorization to provision. The owner's host names for the environment. It also takes the points already queued for the first deployed environment, listed under "Scope". It does not block M1-05 to M1-19, and M1's local exit criteria do not depend on it (P-1) |
+| Depends on | M1-20, reported and accepted. The order screen's WebSocket is released to a deployed environment only after M1-20's WebSocket checks have succeeded (owner, 2026-12-27). M1-07, for the scheduled path, whose token this task checks: if M1-07 is not yet built, that item waits for it. The owner's authorization to provision. The owner's host names for the environment. It also takes the points already queued for the first deployed environment, listed under "Scope". It does not block M1-05 to M1-19, and M1's local exit criteria do not depend on it (P-1) |
 | Owner's decisions | Decided on 2026-12-27 ([ADR-0006](../docs/adr/0006-independently-deployable-frontend-and-backend.md)): the architecture, the release controls and Terraform. Still the owner's: answering a permitted OPTIONS request, which changes a rule M1-18 built; whether a Cloud Armor policy is on from the first release; and the name of this environment |
 | Checkpoint | To be set when the task is completed for approval: the owner loads the menu page from the deployed web host |
 | Branch | `task/M1-21-first-deployed-environment` |

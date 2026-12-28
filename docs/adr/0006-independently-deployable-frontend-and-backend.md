@@ -87,7 +87,7 @@ A Hosting rollback releases an earlier version of the files. A Cloud Run rollbac
 
 ## Open points
 
-None reopens a decision above. Each is listed in the deployment document, section 10, with the task or the person that settles it, and the list there is the complete one: the feasibility of the WebSocket design on Cloud Run; how a change is distributed to every instance; the name of the environment before production; the change to M1-18's OPTIONS rule; how the page reads its API origin; whether a firewall policy is on from the first release; the host names; the console's API host; a cookie prefix on the loopback address; checking a revision before it takes traffic; and where the frontend's artifact is kept.
+None reopens a decision above. Each is listed in the deployment document, section 10, with the task or the person that settles it, and the list there is the complete one: the feasibility of the WebSocket design on Cloud Run; how a change is distributed to every instance; the development commands on Linux; the name of the environment before production; the change to M1-18's OPTIONS rule; how the page reads its API origin; whether a firewall policy is on from the first release; the host names; the console's API host; a cookie prefix on the loopback address; checking a revision before it takes traffic; and where the frontend's artifact is kept.
 
 ## Risks
 
@@ -102,6 +102,6 @@ None reopens a decision above. Each is listed in the deployment document, sectio
 - [Development and deployment architecture](../infrastructure/development-and-deployment.md), the canonical description
 - [System architecture](../architecture/system-architecture.md), "Engineering principles" and "Deployment and cost"
 - [Security and operations](../security/security-and-operations.md), sections B, E and I
-- [ADR-0001](0001-one-rust-application-one-postgresql-database.md), [ADR-0003](0003-background-jobs-in-postgresql-and-short-polling.md), [ADR-0004](0004-hosting-on-google-cloud.md). ADR-0003's own header does not yet carry the note that it is superseded in part: that file was outside what the owner authorized to change, and the note waits for the owner's approval
-- Tasks M1-19, M1-20 and M1-21, all Draft
+- [ADR-0001](0001-one-rust-application-one-postgresql-database.md), [ADR-0003](0003-background-jobs-in-postgresql-and-short-polling.md), [ADR-0004](0004-hosting-on-google-cloud.md). ADR-0003 carries dated notes of what this record replaces in it
+- Tasks M1-19, approved on 2026-12-27, and M1-20 and M1-21, both Draft
 - `AGENTS.md`, "Technology direction"
