@@ -1,6 +1,6 @@
 # M1-12: Order lifecycle and sold-out
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the WebSocket decision: every change of an order's status, and a cancellation, raises a notice in its own transaction. Nothing in this task has changed for it.
 
 | | |
 |---|---|

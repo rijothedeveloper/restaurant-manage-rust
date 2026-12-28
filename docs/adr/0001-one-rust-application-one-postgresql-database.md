@@ -4,7 +4,7 @@
 - Status: Accepted
 - Owner approval: Approved by the owner on 2026-12-20 (decisions A-2, A-3, A-4, A-8 and A-13)
 - Supersedes: None
-- Superseded by: None
+- Superseded by: In part, by [ADR-0006](0006-independently-deployable-frontend-and-backend.md), on 2026-12-27: where the web pages are built into and served from. Every other decision here stands
 
 ## Context
 
@@ -31,6 +31,7 @@ LogicShades is built and operated by one founder. An AI coding agent writes the 
 - **Libraries:** Axum on Tokio, SQLx with hand-written SQL, and Serde. Queries are written with SQLx's checked macros, which are the only ones checked against the schema at build time. The pipeline verifies the stored query metadata against a freshly migrated database.
 - **One PostgreSQL database,** version 18. dbmate remains the only way the schema changes.
 - **One React and TypeScript codebase,** built with Vite as three entry points: the customer ordering page, the order screen and the console. The built files ship in the backend's container and are served by it.
+  - Note, 2026-12-27: [ADR-0006](0006-independently-deployable-frontend-and-backend.md) replaces that last sentence. The frontend and the backend are released independently, and in production the pages are served by Firebase Hosting. The backend still serves the built pages locally. The one codebase and its entry points stand.
 - **No separately deployed Python service for M1 to M3.** Rust owns all authoritative business logic and transactional operations. Python may be introduced for specialized AI work or offline evaluation when a demonstrated technical need justifies it and the owner approves it.
 - Rust, PostgreSQL, React and TypeScript are confirmed.
 

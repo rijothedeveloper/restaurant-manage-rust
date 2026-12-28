@@ -37,6 +37,17 @@ One backend serves six groups of callers. Each has its own path prefix, its own 
 
 One more path, `/internal/tick`, is called once a minute by Cloud Scheduler and by nothing else.
 
+**These are the backend application's contracts.** From 2026-12-27 ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)) the target separates the two in production: Firebase Hosting serves the pages and their files on the web host, and the backend answers on an API host of its own, behind a load balancer, and is never reachable directly. Everything this document states about a status, a body or a header is what the backend answers, on the same paths in every environment. What the web host answers for itself, such as its 404 page for an unknown address, is in the [development and deployment architecture](../infrastructure/development-and-deployment.md), section 3. The page addresses the backend directly, at an API origin the frontend resolves in one place: the backend's own address in local development, the API host when deployed, and the page's own origin only when the backend serves the built page. Two things are added to the backend for it, first in task M1-19, for local development, by the owner's direction of 2026-12-27: answers that an exact list of the site's own origins may read; and an answer to a browser's permitted preliminary OPTIONS request from such an origin, which is a narrow exception to the rule that OPTIONS is 404 on every address. With no list configured the backend answers exactly as before. A third, a mark on every answer that it is not to be stored, comes with the first deployment.
+
+**Fixed for cross-origin requests** (2E, decision P-8, approved by the owner on 2026-12-27 for task M1-19). The exact rows, with their tests, are in [task M1-19](../../tasks/M1-19-independent-local-development.md).
+
+- **The allowlist** is the setting `CORS_ALLOWED_ORIGINS`: exact origins, compared as text, empty by default. With it empty no answer changes. In the `local` environment an entry must be `http://127.0.0.1` with an explicit port. No wildcard, no `null`, no pattern, and never the request's own origin sent back.
+- **It applies to addresses that begin with `/api/`,** and to nothing else.
+- **An origin on the allowlist** gets `Access-Control-Allow-Origin` naming it, on every answer, the errors included. Any other origin, and a request with none, gets no such header, and is otherwise answered as before. `Vary: Origin` is added to every answer under `/api/`, beside whatever `Vary` it had.
+- **OPTIONS.** A permitted preliminary request, which names an allowed origin, a registered route, an approved method and only approved headers, is answered 204 with `Access-Control-Allow-Methods` and `Access-Control-Max-Age: 600`. Every other OPTIONS request is 404 with `not_found`, as before. No `Allow` header is ever sent.
+- **Approved so far:** the method GET. No request header, no credentials, and no answer header for the page to read. Each later task approves what it needs.
+- **It is not access control.** The request log, the limiter and the error shape are unchanged, a preliminary request is counted and logged like any other, and nothing about authentication, authorization or the restaurant's isolation depends on these headers.
+
 **The restaurant is never a value the caller is free to choose.** It comes only from one of three things: the public code in a path, which is then checked against the credential presented; a credential LogicShades issued, which begins with that code; or the telephone number a provider reports. These are the sources the data design allows (D-7), and every database transaction is then opened for that restaurant.
 
 ### Trust boundaries
@@ -91,7 +102,7 @@ Errors are for requests that are wrong, not for answers that are "no". Every err
 
 | Status | Meaning | Examples |
 |---|---|---|
-| 400 | The request is malformed or fails validation | A missing field, a quantity of zero, an option that does not belong to the item |
+| 400 | The request is malformed or fails validation | A missing field, a quantity of zero, an option that does not belong to the item, an option named twice in one line |
 | 401 | The caller is not authenticated | No session, an expired device credential, a bad signature |
 | 403 | The caller is authenticated and not allowed | A device attempting a refund |
 | 404 | The thing does not exist for this caller | Also returned for another restaurant's data, so that nothing reveals its existence |
@@ -137,7 +148,7 @@ The four answers, each with the header `X-Request-Id` holding the same identifie
                    "fields": [], "request_id": "0195c2e4-7a10-7b2e-9a4f-2f0d6f1c8e14" } }
 ```
 
-**Fixed for the menu page** (2E, decision P-8, approved by the owner on 2026-12-24 for task M1-04). The page is not under `/api/v1`. It is HTML, and its errors stay in the one shape above.
+**Fixed for the menu page** (2E, decision P-8, approved by the owner on 2026-12-24 for task M1-04). The page is not under `/api/v1`. It is HTML, and its errors stay in the one shape above. What follows is the backend serving the built page, which from 2026-12-27 is the local arrangement. In production the hosting platform serves the page and its files, with the same two headers, the content policy gaining one permitted connection for the API's origin, and a 404 for a malformed code ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)).
 
 - `GET /o/{code}` answers the ordering page for any code in the public code's form. It looks nothing up and uses no database, so it also answers for a code that no restaurant has, and the page then learns from C1 that there is none. A code that is malformed or cannot be decoded is 404 with `not_found`.
 - `GET /assets/{*path}` answers the page's own built files. A missing file, a directory, a path that leaves the directory and a value that cannot be decoded are each 404 with `not_found`. No redirect is ever issued.
@@ -172,7 +183,7 @@ The four answers, each with the header `X-Request-Id` holding the same identifie
 ### Versioning and compatibility
 
 - **Approved** (I-11): one version, `v1`, in the path. Within it, changes only add: a new field, a new outcome reason, a new endpoint. Nothing is renamed or removed.
-- The web pages ship in the same image as the backend, so they change together. Some callers do not, and are treated as outside contracts: an order screen left open on a device, the voice provider's stored tool definitions, and the addresses registered with providers.
+- The web pages were to ship in the same image as the backend, and so to change together. **From 2026-12-27** ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)) they are released separately, so a released page is an outside contract too: it must keep working against a newer backend. The rules that keep the two compatible are in the [development and deployment architecture](../infrastructure/development-and-deployment.md), "Compatibility rules". The other outside contracts are an order screen left open on a device, the voice provider's stored tool definitions, and the addresses registered with providers.
 - The order screen's poll carries the oldest page version the backend still supports. An older page asks staff to reload it. It does not reload itself, because a browser may then refuse to play sound until someone touches the screen. After a reload the audible readiness check is done again (ER3). This is part of the M1 device test.
 - The printed QR codes and published ordering addresses are a fourth outside contract. A location's public code never changes (data design).
 - A breaking change to an outside contract would be a `v2` path, run beside `v1`. None is expected in M1 to M3.
@@ -472,10 +483,29 @@ PUT /api/v1/o/spice-garden/session/cart
 
 - **The quote holds every line the customer asked for.** Nothing is dropped.
 - `problems` lists what stops this cart being ordered as it is. Each is one of two kinds:
-  - **The customer must change the cart:** an item that is sold out, with alternatives; a category not offered at the pickup time; a required choice not made (B5, B4). A revision with a problem of this kind cannot be confirmed. Confirming it returns `incomplete`.
+  - **The customer must change the cart:** an item that is sold out, with alternatives; an item that is no longer offered, with alternatives; a chosen option that is no longer offered; a category not offered at the pickup time; a required choice not made, or more options chosen than a group allows; more of one item on a line than is allowed (B5, B4). A revision with a problem of this kind cannot be confirmed. Confirming it returns `incomplete`.
   - **Staff must decide:** an item marked as needing staff (B3). The line stays on the quote, and confirming it returns `needs_staff`. The order is never accepted without it.
 - When the same cart is priced again and nothing has changed, the current revision is returned and no new one is issued, while that revision is still usable. A second tab therefore does not force a needless reconfirmation. The full rule is under "Stale, repeated and out-of-order requests".
-- On the web, an unknown item, or an option that does not belong to its item, is a 400. A sold-out item is a problem, not an error.
+- On the web, an unknown item, an option that does not belong to its item, an option named twice in one line, or a quantity below one, is a 400. A sold-out item, an item or an option that is no longer offered, and a quantity above the most for one line are problems, not errors.
+
+**Fixed for pricing** (2E, decision P-8, approved by the owner on 2026-12-26 for task M1-05). The exact rules, with their precedence and worked amounts, are in [task M1-05](../../tasks/M1-05-pricing-and-tax.md).
+
+| Kind of problem | Who must act | When | Carries |
+|---|---|---|---|
+| `unavailable` | The customer | The item is archived, its category is archived, or a required group has too few options left | The line, and alternatives |
+| `sold_out` | The customer | The item is sold out for the business day | The line, and alternatives |
+| `option_unavailable` | The customer | A chosen option is archived, on an item that can still be ordered | The line, the group and the option |
+| `choice_required` | The customer | Fewer options of a group than its least. Never given where no valid choice exists | The line and the group |
+| `too_many_options` | The customer | More options of a group than its most | The line and the group |
+| `quantity` | The customer | More of one item on a line than the most, which is 50 | The line |
+| `needs_staff` | Staff | The item is marked as needing staff | The line |
+
+- **An item-level problem, `unavailable` or `sold_out`, is its line's only problem.** Problems are listed by line, and within a line in the table's order.
+- **Alternatives** are up to three items of the same category, in the menu's order, that can be ordered, are not sold out, are not marked as needing staff, and are not the item itself. Each is an identifier and a name. The list may be empty.
+- **A malformed cart is refused whole, and nothing is priced.** The answer names the first defect, by line and then in this order: a quantity below one, at `lines[i].quantity`; an item that is not on this location's menu, at `lines[i].item_id`; an option that is not one of that item's, or that was already named in the line, at `lines[i].option_ids[j]`. An identifier of another location or another restaurant is answered exactly as one that never existed. A defect of the cart as a whole is at `lines`.
+- **An empty cart is priced,** with no lines and zero amounts. It cannot be confirmed (P-10).
+- **A cart with a problem is priced provisionally.** Every line is kept and priced exactly as it was sent, an archived option and a quantity above the most included, and every line counts in the subtotal, the tax and the total. Nothing is substituted, assumed or dropped. A quote with a problem the customer must change cannot be confirmed.
+- **The amounts.** One unit is the item's base price plus what each chosen option adds, a size included, with nothing counted twice. Tax is calculated once, on the order's taxable subtotal, and rounded half up to the cent. An option is taxed as its item is.
 - **Once an order is accepted, or while a payment is started or unknown,** C4, C5 and C12 change nothing and answer with the outcome `locked` and the reason. The page then shows the session's state from C7.
 - **One thing is never lost to `locked`.** An allergy answer of yes or uncertain that arrives after the order was accepted, from the web or through `set_order_details`, raises the allergy warning on the accepted order, as an allergy disclosed after acceptance (B7). The answer is still `locked`, and it says that the restaurant has been alerted and has not confirmed any accommodation.
 
@@ -556,7 +586,7 @@ Every request is from a paired device, and acts only on that device's location.
 | S13 | `POST /screen/readiness-check` | Staff confirm they heard the alert (ER3) | M2 |
 | S14 | `POST /screen/callback-requests/{id}/open` and `.../outcome` | Mark a request seen, and record its outcome (C5) | M2 |
 
-**The poll.** The screen asks every two seconds while it is in front (data design D-18).
+**The poll.** The screen asks every two seconds while it is in front (data design D-18). **Changed on 2026-12-27** ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)): from M1-13 a WebSocket tells the screen that the counter has moved, and the screen then makes this same request. The request, its answer and every rule below are unchanged. It is also the screen's first load, its recovery after a disconnection, its heartbeat on a slower timer, and its fallback, at this two-second interval, when no WebSocket can be held. The WebSocket's address and its messages are fixed when M1-13 is reviewed (P-8). The design is in the [development and deployment architecture](../infrastructure/development-and-deployment.md), section 13.
 
 ```json
 GET /api/v1/screen/state        (headers: poll number 532, applied counter 1187)
@@ -741,7 +771,7 @@ What the AI does not get: any operation to change or cancel an order, to take a 
 | `get_order_status` | The order number and a contact number | The status and pickup time, or "cannot be confirmed" | Both must match exactly one active order at this location. See "Telephone order status" below | 0.7 s | Yes. It reads only |
 
 - **The target times are provisional.** **Documented:** Telnyx recommends a tool time limit of one to five seconds. The tools would be configured with five. Real times are measured in the M1 voice evaluation.
-- **A wrong input from the AI is an outcome too.** On the web a malformed request is a 400. On the voice interface, an unknown item, an option that does not belong to its item, or a missing value is answered successfully with the outcome `invalid` and what to ask or do again, because what the provider passes to the model on an error status is not stated. Only a failed check of the provider's secret or the per-call value is refused outright.
+- **A wrong input from the AI is an outcome too.** On the web a malformed request is a 400. On the voice interface, an unknown item, an option that does not belong to its item, an option named twice in one line, a quantity below one, or a missing value is answered successfully with the outcome `invalid` and what to ask or do again, because what the provider passes to the model on an error status is not stated. Only a failed check of the provider's secret or the per-call value is refused outright.
 - **Errors and recovery.** A business "no" is an outcome the AI can explain. If an operation fails or times out, the AI says it could not complete that step and tries once more. If it fails again, the AI says that step could not be completed and offers a transfer or a callback where one is available (D3). **`confirm_order` is the exception:** once it has been sent, the AI never says that no order was placed unless it has received a final outcome that says so, and never says an order is being placed unless it has received `processing`. The wording for each situation is below. For `confirm_order`, the AI never tells the caller that an order was placed unless the outcome was `accepted`.
 - **If the call drops after `confirm_order` was received,** processing continues without the caller, for up to 120 seconds (data design D-28).
 - **The allergy question** is asked by the AI before `confirm_order`, and its answer is sent with `set_order_details`. `confirm_order` returns `incomplete` if it was never recorded (B7). That the AI never sends "no" for silence is a rule of its instructions, checked in the conversation tests (D9). The backend cannot tell silence from a spoken answer.

@@ -1267,3 +1267,6 @@ mod public_ordering;
 
 #[path = "foundation/files.rs"]
 mod files;
+
+#[path = "foundation/cors.rs"]
+mod cors;

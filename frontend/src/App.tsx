@@ -40,9 +40,14 @@ function Panel({title, message, reference, retry, status, nested}: PanelProps) {
   </section>
 }
 
-export function App() {
+export function Offline({ retry }: { retry: () => void }) {
+  return <Panel title="We cannot reach this restaurant's page right now."
+    message="Check your connection and try again." retry={retry}/>
+}
+
+export function App({ origin = '' }: { origin?: string }) {
   const code = publicCode(window.location.pathname)
-  const url = '/api/v1/o/' + code
+  const url = origin + '/api/v1/o/' + code
   const [profile, setProfile] = useState<Result<Profile>>()
   const [menu, setMenu] = useState<Result<Menu>>()
   const attempt = useRef(0)
@@ -72,8 +77,7 @@ export function App() {
   if (!code || profile?.kind === 'missing') return <Panel title="We could not find this restaurant."
     message="Check the address and try again." retry={code ? load : undefined}/>
   if (!profile) return <Panel status title="Loading the menu…"/>
-  if (profile.kind === 'offline') return <Panel title="We cannot reach this restaurant's page right now."
-    message="Check your connection and try again." retry={load}/>
+  if (profile.kind === 'offline') return <Offline retry={load}/>
   if (profile.kind !== 'ok') return <Panel title="Something went wrong."
     message={profile.message} reference={profile.id} retry={load}/>
 

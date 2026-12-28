@@ -1,6 +1,6 @@
 # M1-10: Web ordering flow and the confirmation page
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the independently released frontend and backend. Nothing in this task has changed for it.
 
 | | |
 |---|---|

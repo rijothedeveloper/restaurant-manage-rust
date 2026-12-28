@@ -1,3 +1,17 @@
+export function apiOrigin(value: unknown): string | null {
+  if (value === 'self') return ''
+  if (typeof value !== 'string') return null
+  try {
+    const url = new URL(value)
+    // Comparing the serialized origin also rejects credentials and normalized spellings.
+    if (url.origin !== value) return null
+    return url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === '127.0.0.1')
+      ? value : null
+  } catch {
+    return null
+  }
+}
+
 export interface Period {
   weekday: number
   opens_minute: number

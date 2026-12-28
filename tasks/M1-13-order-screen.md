@@ -1,6 +1,6 @@
 # M1-13: Order screen
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the independently released frontend and backend. Nothing in this task has changed for it. Where the body below describes polling as the screen's primary means of updates, the owner's decision of 2026-12-27 replaces it with a WebSocket, with polling as the fallback. The body is rewritten when this task is reviewed.
 
 | | |
 |---|---|
