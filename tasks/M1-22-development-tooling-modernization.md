@@ -323,7 +323,7 @@ Cargo xtask is the owner's choice. This records what each alternative would and 
 19. The integration tests still reach the four internal actions, with the name check and `disable`'s output unchanged, and their own environment still holds no setup credential.
 20. The backend tests' elapsed time in the gate is within a quarter of its time before this task, measured on the same machine.
 21. `make check` leaves `db/schema.sql` and `backend/.sqlx/` unchanged, leaves no test database behind after a pass, and removes those left by a run that was killed.
-22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 98 and 59 on 2026-12-28, and more after M1-05 and M1-06. The feasibility report records it.
+22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, and more after M1-06. The feasibility report records it.
 
 **The built site**
 

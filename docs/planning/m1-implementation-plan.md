@@ -382,7 +382,7 @@ Eighteen tasks of the local milestone, three added on 2026-12-27, and one added 
 | M1-21 | First deployed environment. Added on 2026-12-27. Outside the local milestone. It needs the owner's authorization to provision | 20. And 07, for the scheduled call's token | None | None new. Cross-origin answers and `no-store` on every answer |
 | M1-22 | Development tooling modernization. Added on 2026-12-28. By the owner's sequence of that day it runs after M1-06 and before M1-07 | 06 | None | None |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Approved, by the owner on 2026-12-26, after its independent review and the decisions of that day. M1-06 to M1-17 are Draft. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13. M1-19 is Completed, accepted by the owner on 2026-12-28. It was approved on 2026-12-27, revised that day for direct calls, and built before M1-05, which is next. M1-22 was added as Draft on 2026-12-28.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Completed, accepted by the owner on 2026-12-28. M1-06 to M1-17 are Draft. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13. M1-19 is Completed, accepted by the owner on 2026-12-28. It was approved on 2026-12-27, revised that day for direct calls, and built before M1-05, which is next. M1-22 was added as Draft on 2026-12-28.
 
 **Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. From 2026-12-28, M1-22 runs between 06 and 07, so it is on this path. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
@@ -1235,7 +1235,7 @@ M1-20 and M1-21 are outside the local milestone (P-1), and M1's exit criteria do
 
 **Closed on 2026-12-28.** Codex implemented M1-19. A static review found no required finding and three optional ones. Codex corrected the first, a test of OPTIONS on a file that asked for a missing file, and a recheck closed it. Codex's runtime verification passed all 36 criteria, the 7 failure scenarios, the 11 feasibility checks and the 15 deliberate faults, with 98 backend and 59 frontend tests in each of two gates. A clean checkout of the implementation commit, `47c46455b97214b5ff5a69b1ca0bf3a71b8a323a`, then passed the same 157 tests by name, and the browser, cross-origin, `make dev`, `make run` and clean-up checks. The owner accepted M1-19 on 2026-12-28, and accepted Codex's sandbox method for criterion 18 as equivalent to stopping Docker. The task's "Completion" holds the record. With the owner's authorization the branch was pushed, with the five documentation commits beneath it, and pull request 4 was opened into `main`. The owner merged it on 2026-12-28 as merge commit `a3df0485cfa4eed2e4008f8bbec39d14ad4b92ef`, which keeps the seven commits and whose content is identical to the closure record's, `35a17ab6d87baab40797a120ef95f87102405339`. No workflow ran and no tag was added.
 
-**The regression baseline is now 98 backend and 59 frontend tests, 157 in all,** by the owner's decision. A later task inherits these by name, with no assertion changed. M1-05's specification names them in its criterion 33 and its checks V2 and V4, and is otherwise unchanged and still Approved.
+**The regression baseline is now 98 backend and 59 frontend tests, 157 in all,** by the owner's decision. A later task inherits these by name, with no assertion changed. M1-05's specification names them in its criterion 33 and its checks V2 and V4. M1-05's own closure then raised the baseline, as "M1-05 closed on 2026-12-28" records.
 
 **Deferred by the owner, with when each returns.**
 
@@ -1311,4 +1311,19 @@ The owner added five requirements, which the task carries as R1 to R5: database 
 | M1-21 and the checks workflow | The gate is one command, so a workflow calls what a developer calls. A native Linux run is required before the workflow is adopted, and it and the workflow's first run need the owner's authorization. M1-21 also decides whether the backend refuses PostgreSQL's client variables itself |
 | Every task after M1-22 | Its regression baseline includes the tool's own tests, beside the backend's and the frontend's |
 
-M1-05 is Approved and unchanged. It runs before M1-22, so its two references to `dev/local.sh` stay correct.
+M1-05 ran before M1-22, so its two references to `dev/local.sh` stay correct.
+
+### M1-05 closed on 2026-12-28
+
+**Closed on 2026-12-28.** Codex implemented M1-05. A static review found no required finding and two advisory ones, which need no change. Codex's runtime verification passed all 35 criteria, the 9 failure scenarios, the 5 feasibility checks and the 17 deliberate faults, with 112 backend and 59 frontend tests in each of two gates. A clean checkout of the implementation commit, `a9ebdc6ffa2b5fe00d4a2c0d65a0fba149921ee6`, then passed the same 171 tests by name. Beside the commit beneath it, on one database, it gave the same public menu byte for byte, and left the schema snapshot and the query metadata unchanged. The owner accepted M1-05 on 2026-12-28. The task's "Completion" holds the record. The owner authorized pushing the branch, with the documentation commit `4f2001e3011d9fadfd628925e8e61a4aba38637f` beneath it, and opening a pull request into `main`. The merge is the owner's separate decision.
+
+**The regression baseline is now 112 backend and 59 frontend tests, 171 in all,** by the owner's decision. A later task inherits these by name, with no assertion changed. M1-22 still takes whatever `main` holds when it starts.
+
+**Deferred by the owner, with when each returns.**
+
+| Finding | What it is | Returns |
+|---|---|---|
+| O1 | The overflow check on the taxable subtotal cannot fail by itself. The taxable subtotal is never larger than the subtotal, so the subtotal's own check, in the same pass, catches the same overflow. The check is correct and stays | If a price or an addition can ever be negative, if the order in which the two sums are built changes, or if each check must be shown to fail independently |
+| O2 | The ban on written floating-point types is a scan of the one file's bytes, under the lint step only. It refuses those characters anywhere in the file, a comment included, and it covers only the file it names | Before `backend/src/pricing.rs` is split into a folder or gains a second file, and whenever a harmless spelling is refused |
+
+**What M1-05 fixes for later tasks.** An amount is calculated by `pricing::price` and nowhere else. It is pure: the caller reads the menu, the business day and the rate, and passes them. Whether an item can be ordered is `menu::orderable`, which the public menu and pricing both call. The names of the kinds of problem, the reasons and the field paths are what M1-06 and M1-16 send. M1-03's deferred finding about the menu filter is taken up in its filter half, and the read of the current moment stays where it is.
