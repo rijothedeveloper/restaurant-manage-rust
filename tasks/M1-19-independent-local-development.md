@@ -338,7 +338,7 @@ The owner approved this revised specification on 2026-12-27. Codex then resumed,
   - **Afterwards** only the checkout's own container, volume and network were removed, and the containers, volumes and networks that existed before were unchanged.
 - **The 15 deliberate faults were not repeated in the clean checkout,** by the owner's decision, because the committed inputs are identical to the ones Codex ran them on.
 - **The regression baseline for later tasks,** by the owner's decision: 98 backend and 59 frontend tests, 157 in all. Criterion 34 above names the 92 and 30 that this task inherited.
-- **Publication.** On 2026-12-28 the owner authorized pushing this branch, with the five documentation commits beneath it, and opening a pull request into `main`. The merge needs the owner's separate decision, and is recorded when it has happened.
+- **Closure commit and merge,** recorded on 2026-12-28 after the merge: `35a17ab6d87baab40797a120ef95f87102405339`, "docs: close M1-19, record owner acceptance and verification". With the owner's authorization the branch was pushed, with the five documentation commits beneath it, and pull request 4 was opened into `main`. The owner merged it on 2026-12-28 as merge commit `a3df0485cfa4eed2e4008f8bbec39d14ad4b92ef`, which keeps the seven commits. The merge commit's content is identical to the closure commit's. No workflow ran and no tag was added.
 
 ### Deferred, and when each returns
 

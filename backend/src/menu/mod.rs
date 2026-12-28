@@ -47,6 +47,14 @@ pub struct Choice {
     pub is_archived: bool,
 }
 
+pub fn orderable(category: &Category, item: &Item) -> bool {
+    !category.is_archived
+        && !item.is_archived
+        && item.groups.iter().all(|group| {
+            group.options.iter().filter(|o| !o.is_archived).count() >= group.min_options as usize
+        })
+}
+
 pub async fn whole_menu(tx: &mut RestaurantTx) -> Result<Vec<Category>, sqlx::Error> {
     let restaurant = tx.restaurant_id();
     let location = tx.location_id();

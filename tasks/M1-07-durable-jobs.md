@@ -1,10 +1,10 @@
 # M1-07: Durable jobs
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the new development commands. Nothing in this task has changed for it.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the new development commands. Nothing in this task has changed for it. The plan's section 13, "M1-22 added on 2026-12-28", records what this task's own review must take from the replacement of the development script: by the owner's sequence this task follows M1-22, builds the scheduler's local stand-in and the generated secret in that tooling, and does not bring `dev/local.sh` back. Nothing in this task has changed for it.
 
 | | |
 |---|---|
-| Depends on | M1-02 |
+| Depends on | M1-02. By the owner's sequence of 2026-12-28 it follows M1-22 |
 | Owner's decisions | P-1 approved. P-8 pending for this task. It is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
 | Checkpoint | None |
 | Estimate | Founder 8 hours. Codex about 3 hours of working time. Review about 1 hour, more for a correction round. The founder's hours already include approving the task and reading the review. Codex's and the review's time are not founder hours and are not added |

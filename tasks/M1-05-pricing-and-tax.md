@@ -1,6 +1,6 @@
 # M1-05: Pricing and tax
 
-Status: Approved by the owner on 2026-12-26. Authorized for implementation by Codex, within this scope, after the feasibility checks. Independently reviewed on 2026-12-26, against M1-03 and M1-04 as merged, and rewritten with the owner's decisions of that day.
+Status: Completed. Accepted by the owner on 2026-12-28. It was approved by the owner on 2026-12-26 and implemented by Codex within this scope. "Completion", at the end, records the outcome. Independently reviewed on 2026-12-26, against M1-03 and M1-04 as merged, and rewritten with the owner's decisions of that day.
 
 | | |
 |---|---|
@@ -412,3 +412,38 @@ Recorded by the owner on 2026-12-26. None is built here. The plan's section 13 h
 ## How this task moves
 
 As the plan's section 11 sets out, and with the owner's existing review, verification and closing procedures. The owner approved this task on 2026-12-26. Codex runs the feasibility checks, implements on the branch above and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-28.** This section records the outcome. When the task was closed, nothing above it was changed except the status line. Criterion 33 and checks V2 and V4 had been changed once before, on 2026-12-28, from 92 and 30 tests to 98 and 59, when M1-19 closed.
+
+- **Specification commit:** `a48cc79d920ebb5e8cfdb7c3f9334d9f4571f1bd`, "docs: approve M1-05 pricing and tax specification". It was published and merged with M1-19, through pull request 4.
+- **Implementation commit:** `a9ebdc6ffa2b5fe00d4a2c0d65a0fba149921ee6`, "feat(backend): add pricing and tax calculation (M1-05)", on the branch `task/M1-05-pricing-and-tax`. Six paths: 2 new files and 4 changed files. This is the commit that was verified.
+- **What was built.** `backend/src/pricing.rs` holds the module, with one public function, `price`, which takes the five inputs and returns a priced result or one of two refusals: malformed, or cannot be priced. `menu::orderable`, in `backend/src/menu/mod.rs`, is the one rule for whether an item can be ordered, and the public menu's `visible` and `public_item` call it. Ten unit tests are in the module, and four tests over the seeded menu are in `backend/tests/menu/pricing.rs`. No crate, crate feature, migration, seed or frontend file changed, and there is no `backend/clippy.toml`.
+- **M1-03's deferred finding O1.** Its filter half is taken up: the rule now lives in `menu`. The read of the current moment stays in `backend/src/http/ordering.rs`.
+- **Equivalent techniques, under decision 13.**
+  - Written floating-point types are refused by a scan of the file's own bytes, which runs under the lint step only, beside four lints for a literal with no written type, a cast, an operation and unchecked arithmetic. This kept the ban inside the module, with no package-wide setting.
+  - The tax's product is held in a signed 64-bit number, with a checked multiplication and a checked addition of the rounding term. No wider type is used. A product or a sum that does not fit is returned as `overflow`.
+- **Feasibility checks.** All five passed, V5 included, so the lint against unchecked arithmetic is on. Each of V1's four probes failed the lint step, and the file without a probe passed.
+- **Independent review:** Claude Code's static review with the `architecture-reviewer`, on 2026-12-28. It found no required finding. Two advisory findings, O1 and O2, need no change and are deferred below. The committed files are byte for byte the ones reviewed. The review report is not kept in the repository.
+- **Runtime verification by Codex,** on 2026-12-28 from 23:18 to 23:23 UTC: on a copy of the reviewed files, 86 build inputs, with its own database. All 35 acceptance criteria, the 9 failure scenarios, the 5 feasibility checks and the 17 deliberate faults passed. `make check` passed twice, each time with 112 backend tests (39 in the library, 44 in the foundation tests, 13 in the isolation tests and 16 in the menu tests) and 59 frontend tests, none failed, ignored, skipped or filtered. All 157 tests inherited from the earlier tasks passed by name, with no assertion changed. One step failed first and was a fault of the verification harness: it left a restrictive file mask in place, so the regenerated query metadata files were readable by their owner alone. A fresh copy with the mask restored kept their normal permissions, and their contents were identical throughout. The report is kept outside the repository.
+- **Clean checkout by Claude Code, 2026-12-28:** in an export of the implementation commit, with its own database, volume and port, a cleared environment and a build from nothing. Its 86 build inputs were compared first: the six changed files had the reviewed fingerprints, and the other 80 were those of the commit beneath. `make db-up`, `make migrate`, `make seed` and `make check` then passed, with the same 112 backend and 59 frontend tests by name as Codex's gate. The seed wrote 105 rows. The schema snapshot and the twelve query metadata files were byte for byte the same afterwards.
+  - **The public answers.** The commit beneath was started beside the implementation, on the same database. For the three seeded restaurants the menu route answered byte for byte the same from both. The profile route answered the same apart from the time of the answer, and an unknown code answered 404 the same apart from the request identifier.
+  - **Afterwards** only the checkout's own container, volume and network were removed, and the containers, volumes and networks that existed before were unchanged.
+- **The 17 deliberate faults were not repeated in the clean checkout,** by the owner's decision, because the committed inputs are identical to the ones Codex ran them on. Fault 10 was shown on the line total's multiplication.
+- **The regression baseline for later tasks,** by the owner's decision: 112 backend and 59 frontend tests, 171 in all. Criterion 33 above names the 98 and 59 that this task inherited.
+- **Publication.** On 2026-12-28 the owner authorized pushing this branch, with the documentation commit `4f2001e3011d9fadfd628925e8e61a4aba38637f` beneath it, and opening a pull request into `main`. The merge needs the owner's separate decision, and is recorded when it has happened.
+
+### Deferred, and when each returns
+
+| Finding | What it is | Returns |
+|---|---|---|
+| O1 | The overflow check on the taxable subtotal cannot fail by itself. The taxable subtotal is never larger than the subtotal, so the subtotal's own check, in the same pass, catches the same overflow. The check is correct and stays | If a price or an addition can ever be negative, if the order in which the two sums are built changes, or if each check must be shown to fail independently |
+| O2 | The ban on written floating-point types is a scan of the one file's bytes, under the lint step only. It refuses those characters anywhere in the file, a comment included, and it covers only the file it names | Before `backend/src/pricing.rs` is split into a folder or gains a second file, and whenever a harmless spelling is refused |
+
+### What later tasks rely on
+
+- **M1-06** calls `pricing::price` with what `menu::whole_menu` returns, the business day that `menu::availability` gives, the location's tax rate and 50. It stores the priced lines as the quote's snapshot, answers a malformed cart with 400 and `validation_failed`, and answers "cannot be priced" as an unexpected failure. It adds no pricing rule of its own.
+- **M1-08** prices the cart again at confirmation, compares the total with the automatic acceptance limit, and answers `incomplete` for an empty cart or a problem the customer must change.
+- **A second file in the pricing module** needs its own guard against floating point, or a package-wide setting, which is the owner's decision (O2).
+- "For later reviews", above, still holds.
