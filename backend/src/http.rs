@@ -148,6 +148,7 @@ async fn request(req: Request, next: Next) -> Response {
     response
 }
 
+mod cors;
 mod files;
 mod limit;
 pub mod ordering;
@@ -236,8 +237,13 @@ async fn not_found() -> StatusCode {
 
 pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Config) -> Router {
     let limit = Arc::new(limit::Limit::from(cfg));
+    let mut ordering = ordering::routes().method_not_allowed_fallback(not_found);
+    if !cfg.cors_allowed_origins.is_empty() {
+        // These routes all take GET. Count OPTIONS before answering it.
+        ordering = ordering.layer(middleware::from_fn(cors::preflight));
+    }
     let public = limited
-        .merge(ordering::routes())
+        .merge(ordering)
         .method_not_allowed_fallback(not_found)
         .layer(middleware::from_fn_with_state(limit, limit::check));
     let app = Router::new()
@@ -249,6 +255,14 @@ pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Conf
         .fallback(not_found)
         .method_not_allowed_fallback(not_found)
         .layer(middleware::from_fn(request));
+    let app = if cfg.cors_allowed_origins.is_empty() {
+        app
+    } else {
+        app.layer(middleware::from_fn_with_state(
+            Arc::new(cfg.cors_allowed_origins.clone()),
+            cors::headers,
+        ))
+    };
     // MethodRouter can add Allow after the request layer has returned.
     Router::new()
         .fallback_service(app)

@@ -10,6 +10,7 @@ use std::{
 pub struct Invalid(pub &'static str);
 
 pub struct Config {
+    pub cors_allowed_origins: Vec<String>,
     pub frontend_dir: std::path::PathBuf,
     pub database: PgConnectOptions,
     pub port: u16,
@@ -60,7 +61,23 @@ impl Config {
                 Ok(n)
             }
         };
+        let origins = get("CORS_ALLOWED_ORIGINS")?.unwrap_or_default();
+        let mut cors_allowed_origins = Vec::new();
+        if !origins.is_empty() {
+            for origin in origins.split(',') {
+                let port = origin
+                    .strip_prefix("http://127.0.0.1:")
+                    .and_then(|s| s.parse::<u16>().ok())
+                    .ok_or(Invalid("CORS_ALLOWED_ORIGINS"))?;
+                // Browsers omit HTTP's default port, but local entries require an explicit port.
+                if matches!(port, 0 | 80) || origin != format!("http://127.0.0.1:{port}") {
+                    return Err(Invalid("CORS_ALLOWED_ORIGINS"));
+                }
+                cors_allowed_origins.push(origin.to_owned());
+            }
+        }
         Ok(Self {
+            cors_allowed_origins,
             frontend_dir: get("FRONTEND_DIR")?
                 .unwrap_or_else(|| "../frontend/dist".into())
                 .into(),
@@ -100,6 +117,50 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn local_cors_origins() {
+        let parse = |origins: Option<&str>| {
+            Config::parse(|name| {
+                Ok(match name {
+                    "APP_ENV" => Some("local"),
+                    "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example"),
+                    "CORS_ALLOWED_ORIGINS" => origins,
+                    _ => None,
+                }
+                .map(str::to_owned))
+            })
+        };
+        for empty in [None, Some("")] {
+            assert!(parse(empty).unwrap().cors_allowed_origins.is_empty());
+        }
+        let pair = "http://127.0.0.1:1,http://127.0.0.1:65535";
+        assert_eq!(
+            parse(Some(pair)).unwrap().cors_allowed_origins.join(","),
+            pair
+        );
+        for bad in [
+            "*",
+            "null",
+            "http://127.0.0.1",
+            "http://localhost:5173",
+            "https://127.0.0.1:5173",
+            "http://127.0.0.1:0",
+            "http://127.0.0.1:80",
+            "http://127.0.0.1:65536",
+            "http://127.0.0.1:05173",
+            "http://127.0.0.1:+5173",
+            "http://127.0.0.1:5173/",
+            "http://127.0.0.1:5173/path",
+            "http://127.0.0.1:5173,",
+            ",http://127.0.0.1:5173",
+            " http://127.0.0.1:5173",
+            "http://127.0.0.1:5173 ",
+            "http://127.0.0.1:5173,*",
+        ] {
+            assert_eq!(parse(Some(bad)).err().unwrap().0, "CORS_ALLOWED_ORIGINS");
+        }
+    }
+
     #[test]
     fn default_frontend_directory() {
         let config = Config::parse(|name| {

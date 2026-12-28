@@ -20,9 +20,32 @@ EOF
     )
 fi
 
-if [ "$1" = check ] && ! node -e 'process.exit(process.versions.node.split(".")[0] === "26" ? 0 : 1)' 2>/dev/null; then
-    echo 'Node.js 26 is required. Install Node.js 26 and run make check again.' >&2
-    exit 1
+case "$1" in
+check|dev|dev-frontend)
+    if ! node -e 'process.exit(process.versions.node.split(".")[0] === "26" ? 0 : 1)' 2>/dev/null; then
+        echo "Node.js 26 is required. Install Node.js 26 and run make $1 again." >&2
+        exit 1
+    fi ;;
+esac
+
+install_frontend() {
+    unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL DATABASE_URL
+    cd frontend
+    if [ ! -x node_modules/.bin/vite ] || [ ! -f node_modules/.package-lock.json ] ||
+        [ -n "$(find package-lock.json -newer node_modules/.package-lock.json -print)" ]; then
+        exec npm ci
+    fi
+}
+
+start_frontend() {
+    cd frontend
+    # Keep the development server independent of caller and database settings.
+    exec env -i PATH="$PATH" HOME="$HOME" node node_modules/vite/bin/vite.js
+}
+
+if [ "$1" = dev-frontend ]; then
+    (install_frontend)
+    start_frontend
 fi
 
 offline() { echo 'Local PostgreSQL is not running or not reachable. Run make db-up.' >&2; exit 1; }
@@ -53,7 +76,57 @@ migrate() {
     fi
 }
 
+start_backend() {
+    unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL
+    cd backend
+    CORS_ALLOWED_ORIGINS=http://127.0.0.1:5173 PORT=8080 FRONTEND_DIR=/dev/null SQLX_OFFLINE=true exec cargo run --locked
+}
+
+stop_dev() {
+    trap '' INT TERM HUP
+    for group do
+        kill -TERM -- "-$group" 2>/dev/null || :
+    done
+    # Bound shutdown even if a compiler or server ignores TERM.
+    sleep 1
+    for group do
+        kill -KILL -- "-$group" 2>/dev/null || :
+    done
+    wait
+    exit 1
+}
+
 case "$1" in
+dev-backend) start_backend ;;
+dev)
+    # Monitor mode gives each command its own group, including descendants.
+    # Defer cleanup across each launch until we have the group ID.
+    interrupted=no
+    trap 'interrupted=yes' INT TERM HUP
+    set -m
+    install_frontend </dev/null &
+    installer=$!
+    trap 'stop_dev "$installer"' INT TERM HUP
+    [ "$interrupted" = no ] || stop_dev "$installer"
+    wait "$installer"
+
+    trap 'interrupted=yes' INT TERM HUP
+    start_frontend </dev/null &
+    frontend=$!
+    start_backend </dev/null &
+    backend=$!
+    set +m
+    trap 'stop_dev "$frontend" "$backend"' INT TERM HUP
+    [ "$interrupted" = no ] || stop_dev "$frontend" "$backend"
+    while kill -0 "$frontend" 2>/dev/null && kill -0 "$backend" 2>/dev/null; do
+        sleep 1
+    done
+    if kill -0 "$frontend" 2>/dev/null; then
+        echo 'Backend ended.' >&2
+    else
+        echo 'Frontend ended.' >&2
+    fi
+    stop_dev "$frontend" "$backend" ;;
 db-up)
     compose up -d --wait
     APP_PASSWORD="$(secret "$DATABASE_URL")" MIGRATION_PASSWORD="$(secret "$MIGRATION_DATABASE_URL")" \
