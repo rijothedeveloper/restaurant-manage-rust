@@ -70,6 +70,7 @@ flowchart LR
 - No new package or tool is needed. A tool that restarts the backend when its source changes would be a new tool, and needs the owner's approval.
 - Under `make dev`, if either process fails or ends, the other is stopped and the command fails, saying which ended. The exact requirements are in task M1-19.
 - From M1-07 the local stand-in for the scheduler runs with the backend, under `make run`, `make dev-backend` and `make dev`.
+- **Planned, and not built.** These commands are run today by a shell script, `dev/local.sh`. By the owner's decision of 2026-12-28, task M1-22, Draft, replaces it with a small Rust program run by Cargo, and keeps every command and every guarantee of this section. `make dev-frontend` stays free of Rust, and `make dev-backend` of Node.
 - From M1-13 the order screen's WebSocket connects directly to the backend too (section 13). Vite's own socket for hot module replacement is a separate connection, and stays independent of it. A browser applies no cross-origin rule to a WebSocket, so the backend's own check of the origin is what protects it, locally as when deployed.
 
 **Where local differs from production.** In local development the page and the API are two origins on one site, as in production, so the rules of section 5 are exercised every time the page loads. Under `make run` they share one origin, and no cross-origin rule is involved. What local development still cannot show is everything that depends on HTTPS and on real host names: secure cookies and a name bound to its host, the secure-transport header, a secure WebSocket, two host names counted as one site, the content policy with the API on another origin, because the development server sends no policy, credentials across origins from end to end, and a preliminary request passing through the load balancer. Those are verified in a deployed environment, in M1-20 and M1-21. One more difference matters from M1-06: two ports on one host do not separate cookies, so a cookie the backend sets for `127.0.0.1` is also sent to the development server on port 5173, where in production the two host names keep them apart.
@@ -374,20 +375,21 @@ The owner's decisions of 2026-12-27 settled the routing, the cookies, the 404 pa
 | Whether the WebSocket design holds on Cloud Run behind the load balancer: the points listed in section 13 | M1-20. A genuine blocker goes back to the owner before the decision changes |
 | How a change is distributed to every backend instance, and the WebSocket's address and messages | M1-13's review. M1-13 is local work and does not wait for M1-20 (owner, 2026-12-27) |
 | Turning on the web framework's WebSocket feature, which adds a library and others beneath it | The owner. It is evaluated, with what it brings in and the revised estimate, at M1-13's pre-implementation review. Nothing of it is authorized before then |
-| The development commands on Linux's `dash`. M1-19 is verified on macOS only | Before the checks workflow, or anyone, uses them on Linux |
+| The development commands on Linux. M1-19 is verified on macOS only, and its supervision depends on the shell. M1-22, Draft, moves supervision out of the shell and verifies it in a Linux container on the founder's computer, as the owner decided on 2026-12-28. A native Linux run is still required before the checks workflow is adopted | Before the checks workflow, or anyone, uses them on Linux |
 | Where the frontend's archive is kept, the release tool, and where the hosting configuration's values for an environment come from | M1-21 |
 | Whether drift detection is run automatically, which needs an identity and a service S-11 does not allow today | The owner |
 | Accepting the recalculated cost as the planning baseline | The owner |
 
 ## 11. Work this needs
 
-Three task specifications were added on 2026-12-27. M1-19 was approved by the owner that day, revised for direct calls, built, and accepted by the owner on 2026-12-28. Its work is on its task branch until the owner merges its pull request into `main`. M1-20 and M1-21 are Draft, and each needs the owner's approval before any work.
+Three task specifications were added on 2026-12-27. M1-19 was approved by the owner that day, revised for direct calls, built, and accepted by the owner on 2026-12-28. The owner merged it into `main` on 2026-12-28, by pull request 4. M1-20 and M1-21 are Draft, and each needs the owner's approval before any work. A fourth, M1-22, was added on 2026-12-28 and is Draft.
 
 | Task | What | Needs first |
 |---|---|---|
 | [M1-19](../../tasks/M1-19-independent-local-development.md) | The three development commands, direct calls from the page to the backend, the backend's cross-origin policy for local development, and the frontend's one API origin | M1-04. Completed: the owner accepted it on 2026-12-28 |
 | [M1-20](../../tasks/M1-20-production-architecture-prototype.md) | A prototype of this architecture in a disposable project, to prove what the documentation leaves unstated | The owner's authorization to provision |
 | [M1-21](../../tasks/M1-21-first-deployed-environment.md) | The development environment, built as sections 3 to 7 describe | M1-20, and the owner's authorization to provision |
+| [M1-22](../../tasks/M1-22-development-tooling-modernization.md) | The development commands moved from a shell script to a Rust program run by Cargo, with every command kept | M1-06, by the owner's sequence. It runs before M1-07 |
 
 ## 12. Cost
 

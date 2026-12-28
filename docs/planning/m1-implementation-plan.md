@@ -92,7 +92,7 @@ The approved documents leave some M1 details open, or state them in two places w
 | The poll's `ordering` in M1 | `state` is `automatic`. `rush` is `normal`. `banner` is null, or `screen_not_ready` when `ready` is false |
 | The `say` field of a voice answer | The outcome's own name, except `still_placing_order` for `processing`, as the interface design shows, and `allergy_alert` when `set-order-details` is `locked` with `allergy_alert` true. A key, not wording |
 | A call's outcome, of the nine in requirement X2 | `order_accepted` when the call's session has an accepted order. Otherwise `customer_abandoned`. In M1 it is worked out when read, so an order accepted after the caller hung up is counted. The stored field and the other outcomes are M2 |
-| The scheduled call, locally | `make run`, and `make dev` if it is later built, call the scheduled path when the application has started and then once a minute. The path accepts the secret only in the `local` environment, which is the only one M1 supports. Any environment added later refuses every call until the check of Google's signed token is built with it. Section 5, "Background jobs on the founder's computer", explains it |
+| The scheduled call, locally | `make run`, `make dev-backend` and `make dev` call the scheduled path when the application has started and then once a minute. The path accepts the secret only in the `local` environment, which is the only one M1 supports. Any environment added later refuses every call until the check of Google's signed token is built with it. Section 5, "Background jobs on the founder's computer", explains it |
 
 **Settings fixed for M1-01** (P-8, approved for M1-01 on 2026-12-21, with the owner's rule for `APP_ENV`). The names and defaults the first task needs.
 
@@ -193,6 +193,8 @@ Makefile              the handful of commands below
 
 Nothing is created until a task needs it. `frontend/` appears with the first page, and `dev/` grows as tasks add to it.
 
+**Planned, and not built.** Task M1-22, Draft, adds `xtask/`, a separate Cargo package that holds the development commands, and `.cargo/config.toml` with one alias, and removes `dev/local.sh`. Until it is merged, the `Makefile` runs `dev/local.sh`.
+
 ## 4. The Cargo package and its modules
 
 **One package: a library and a thin binary. No workspace.**
@@ -244,6 +246,8 @@ Rules, from the architecture: a business module contains no HTTP and no provider
 | `make dev` | **Deferred by the owner on 2026-12-24.** It would start the backend and Vite's development server together. It is not built in M1-04, and is built when a task shows the need for it. **Decided by the owner on 2026-12-27** ([ADR-0006](../adr/0006-independently-deployable-frontend-and-backend.md)): `make dev-frontend` starts Vite's development server on `127.0.0.1:5173`, proxying `/api/` to the backend (**changed later on 2026-12-27:** there is no proxy, and the page calls the backend directly, under the backend's own cross-origin allowlist); `make dev-backend` starts the backend on `127.0.0.1:8080` without building the frontend, as an API only that serves no page; `make dev` starts both. `make run` and `make check` are kept as they are. None is built yet. Task M1-19, Draft, builds them |
 | `make check` | Formatting, linting, the query check, and every backend and frontend test. This is what a task must pass, and it is run on the founder's computer. It only verifies: it never writes `db/schema.sql` or the query metadata |
 
+**What runs the commands.** Today the `Makefile` runs `dev/local.sh`, a POSIX shell script. **Decided by the owner on 2026-12-28:** task M1-22 replaces the script with a small Rust program run by Cargo, by the Cargo xtask convention. Every command above is kept, with its behaviour and its guarantees, and `make dev-frontend` stays free of Rust. M1-22 is Draft, and nothing of it is built. Section 13, "M1-22 added on 2026-12-28", records it.
+
 **How `make check` works.** It needs PostgreSQL running, and stops with a plain message when it is not. It never touches the working database or its seed data.
 
 1. It builds a fresh template database with the setup credential, owned by the migration role, and runs dbmate on it as the migration role. With no migration file, the template is an empty database.
@@ -264,7 +268,7 @@ Linting and the test build compile from the committed metadata, without asking a
 
 **Background jobs on the founder's computer.** The approved rule is that an instance runs due background work only while it holds a call from the scheduler made in the last five minutes (security design, section I). M1 keeps the rule and supplies the call locally.
 
-- From M1-07, `make run`, and `make dev` if it is later built, call the scheduled path, `POST /internal/tick`, as soon as the application answers and then once a minute. That call is the local stand-in for Cloud Scheduler. Without it the runner wakes, does no work and still reports healthy, exactly as a version deployed without traffic would.
+- From M1-07, `make run`, `make dev-backend` and `make dev` call the scheduled path, `POST /internal/tick`, as soon as the application answers and then once a minute. By the owner's sequence of 2026-12-28, M1-07 builds this in the tooling that M1-22 leaves, and does not bring `dev/local.sh` back. That call is the local stand-in for Cloud Scheduler. Without it the runner wakes, does no work and still reports healthy, exactly as a version deployed without traffic would.
 - The call carries a local secret, generated into the untracked settings file. There is no built-in value. With no secret configured, the path refuses every call.
 - **The production rule is unchanged.** The path accepts the secret only in the `local` environment, and the application starts in no other environment in M1. When the first deployed environment is added, the path refuses every call there, so the runner does nothing, until the check of Google's signed token is built. The secret is compared in constant time and is never logged.
 - An order does not wait for the runner. A confirmation attempts acceptance in the request itself. The job is what finishes it if the application stops in between.
@@ -351,7 +355,7 @@ Not proposed: a state library, a component library, a styling framework, a brows
 
 ## 7. Build sequence
 
-Eighteen tasks of the local milestone, and three added on 2026-12-27: M1-19, which the owner approved that day, and M1-20 and M1-21, which are Draft and outside the local milestone. **The sequence was revised by the owner on 2026-12-27:** after M1-04 comes M1-19, then M1-05, then M1-06 onward by the dependencies below. Identifiers are unchanged. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
+Eighteen tasks of the local milestone, three added on 2026-12-27, and one added on 2026-12-28: M1-19, which the owner approved on 2026-12-27; M1-20 and M1-21, which are Draft and outside the local milestone; and M1-22, which is Draft. **The sequence was revised again by the owner on 2026-12-28:** M1-22 runs after M1-06 and before M1-07, so the order is M1-05, M1-06, M1-22, M1-07, M1-08. **The sequence was revised by the owner on 2026-12-27:** after M1-04 comes M1-19, then M1-05, then M1-06 onward by the dependencies below. Identifiers are unchanged. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
 
 | # | Task | Depends on | Tables introduced | Requests |
 |---|---|---|---|---|
@@ -362,7 +366,7 @@ Eighteen tasks of the local milestone, and three added on 2026-12-27: M1-19, whi
 | M1-04 | Frontend shell and the menu page | 03 | None | |
 | M1-05 | Pricing and tax | 03 | None | |
 | M1-06 | Ordering session, cart and details | 05 | `ordering_session`, `quote`, `quote_line` | C3, C4, C5, C7 |
-| M1-07 | Durable jobs | 02 | `job` | H6 |
+| M1-07 | Durable jobs. By the owner's sequence of 2026-12-28 it follows M1-22, and uses its tooling | 02 | `job` | H6 |
 | M1-08 | Confirmation and acceptance | 06, 07 | `customer_order`, `order_line`, `order_event`, `location_ordering_state` | C6 |
 | M1-09 | Completing a confirmation: the job and the 120-second limit | 08 | None | C6 `processing`, `expired` |
 | M1-10 | Web ordering flow and the confirmation page | 04, 09 | None | C8 |
@@ -376,10 +380,11 @@ Eighteen tasks of the local milestone, and three added on 2026-12-27: M1-19, whi
 | M1-19 | Independent local development. Added on 2026-12-27. By the owner's sequence of that day it runs next, before M1-05 | 04 | None | None |
 | M1-20 | Production architecture prototype. Added on 2026-12-27. Outside the local milestone. It needs the owner's authorization to provision | Nothing in the repository | None | None |
 | M1-21 | First deployed environment. Added on 2026-12-27. Outside the local milestone. It needs the owner's authorization to provision | 20. And 07, for the scheduled call's token | None | None new. Cross-origin answers and `no-store` on every answer |
+| M1-22 | Development tooling modernization. Added on 2026-12-28. By the owner's sequence of that day it runs after M1-06 and before M1-07 | 06 | None | None |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Approved, by the owner on 2026-12-26, after its independent review and the decisions of that day. M1-06 to M1-17 are Draft. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13. M1-19 is Completed, accepted by the owner on 2026-12-28. It was approved on 2026-12-27, revised that day for direct calls, and built before M1-05, which is next.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Approved, by the owner on 2026-12-26, after its independent review and the decisions of that day. M1-06 to M1-17 are Draft. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13. M1-19 is Completed, accepted by the owner on 2026-12-28. It was approved on 2026-12-27, revised that day for direct calls, and built before M1-05, which is next. M1-22 was added as Draft on 2026-12-28.
 
-**Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
+**Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. From 2026-12-28, M1-22 runs between 06 and 07, so it is on this path. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
 **Two tasks are large, and are reviewed in two parts under one approval.** M1-06: the session, its credential and the cross-site checks first, then the cart and details. M1-10: the tracking request first, then the page. Each part is reviewed and committed before the next begins.
 
@@ -580,14 +585,17 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-15 Call sessions | 9 | 3 |
 | M1-16 Voice operations and the simulated caller | 14 | 5 |
 | M1-17 Recovery tests, scenario suite and demonstration | 16 | 4 |
-| **Tasks** | **206** | **75 to 85** |
+| M1-19 Independent local development, added on 2026-12-27 | 5 | 10 to 14 |
+| M1-22 Development tooling modernization, added on 2026-12-28, which runs after M1-06 | 10 | 16 to 24 |
+| **Tasks** | **221** | **101 to 123** |
 
 | Founder hours | Optimistic | Realistic | Conservative |
 |---|---|---|---|
 | The eighteen tasks | 150 | 206 | 293 |
+| M1-19 and M1-22, the two tasks added to the local milestone | 13 | 15 | 21 |
 | Problems that appear only when tasks meet | 8 | 15 | 30 |
 | Updating the handoff at the six checkpoints, and recording at the end which exit criteria are met and which stay open. The demonstration itself is in M1-17's hours | 4 | 6 | 9 |
-| **Total** | **162** | **227** | **332** |
+| **Total** | **175** | **242** | **353** |
 
 - **Corrected on 2026-12-21: task approvals had been counted twice.** They were in each task's hours and again in the last row, which was 8, 12 and 18. That row now holds only the handoff updates and the closing record. The warning for an allergy disclosed after acceptance (P-4) added one hour each to M1-08 and M1-13. Together the realistic total moved from 211 to 207.
 - **Revised on 2026-12-22: M1-03 was 8 founder hours and 3 Codex hours, and is now two tasks of 12 and 4, and 16 and 6.** The owner split the HTTP groundwork into M1-18. Before the split the owner accepted 22 and 8 for the combined task. The two together are 28 and 10. The difference is the cost of a second approval, review, verification report and closure, about four founder hours, and scope added after the 22 was set: two classes of database failure, each outage mechanism tested by itself, and the hours rules rewritten for the nights the clocks change. The realistic total moved from 207 to 227. The optimistic and conservative figures were moved in the same proportion. The owner accepted 12 and 4, and 16 and 6, on 2026-12-22, as planning figures and not limits. **Reconciled with the earlier baseline.** The 207 was 186 for the seventeen tasks, 15 for problems that appear when tasks meet, and 6 for the handoff updates. Only the task hours changed: 186, less the 8 that M1-03 had, plus 12 and 16, is 206. 206 + 15 + 6 is 227. The optimistic and conservative task hours keep their earlier ratio to the realistic figure, 135 and 265 against 186, which gives 150 and 293. With their own unchanged other rows, 8 and 4, and 30 and 9, the totals are 162 and 332. Each checkpoint moved by the same 20 hours, because both tasks come before every checkpoint after A. No other task's estimate was revisited, although M1-02 showed that the early tasks take more than one correction round.
@@ -595,19 +603,27 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 - **Revised on 2026-12-24: Codex's working time for M1-03 is 8 to 12 hours, from 6.** The independent review of M1-03 judged 6 low against M1-18, which was planned at 6 to 8 with no migration, seed or new module, and the owner revised it. The founder's 16 hours for M1-03 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 68 and 70 to between 70 and 76.
 - **Revised on 2026-12-24: Codex's working time for M1-04 is 6 to 8 hours, from 3.** The independent review of M1-04 judged 3 low: the task adds a second toolchain, a crate, changes to two commands, tests on the built program and the first page. The founder's 8 hours for M1-04 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 70 and 76 to between 73 and 81.
 - **Revised on 2026-12-26: Codex's working time for M1-05 is 4 to 6 hours, from 2.** The independent review of M1-05 judged 2 low once the contract was written out: the worked amounts, seventeen deliberate faults, the lint check, the rule moved into `menu` and the tests over the seeded menu. The review itself is about 2 hours. The founder's 6 hours for M1-05 stay, and no founder figure moves. Codex's total for the eighteen tasks goes from between 73 and 81 to between 75 and 85. The table's total row had still read 70 to 76 after the M1-04 revision, and is corrected here.
-- **Added on 2026-12-27, and not in the totals above.** M1-19 was approved by the owner that day. M1-20 and M1-21 are Draft. M1-19, independent local development: 5 founder hours, 10 to 14 Codex hours in all, of which about 4 are done and kept, and about 3 of review. These were 3, 4 to 6 and 2 before the owner replaced the proxy with direct calls on 2026-12-27, which brought backend code and its tests into the task. M1-20, the production architecture prototype: 8 to 10 and 5 to 7, with the WebSocket checks. M1-21, the first deployed environment: 30 to 45 and 12 to 20, a planning figure until the prototype reports. The totals above stay those of the eighteen tasks of the local milestone. M1-20 and M1-21 are outside it (P-1), and none of the three is counted until the owner approves it.
+- **Added on 2026-12-27.** M1-19 was approved by the owner that day, and its figures entered the totals in the reconciliation of 2026-12-28, below. M1-20 and M1-21 are Draft, and stay outside the totals. M1-19, independent local development: 5 founder hours, 10 to 14 Codex hours in all, of which about 4 are done and kept, and about 3 of review. These were 3, 4 to 6 and 2 before the owner replaced the proxy with direct calls on 2026-12-27, which brought backend code and its tests into the task. M1-20, the production architecture prototype: 8 to 10 and 5 to 7, with the WebSocket checks. M1-21, the first deployed environment: 30 to 45 and 12 to 20, a planning figure until the prototype reports. The totals above stay those of the eighteen tasks of the local milestone. M1-20 and M1-21 are outside it (P-1), and none of the three is counted until the owner approves it.
+- **Reconciled on 2026-12-28, when the owner accepted M1-22's planning figures.** Two tasks have been added to the local milestone since the totals were set, and both now stand in the tables above.
+  - M1-19, completed: 5 founder hours and 10 to 14 Codex hours.
+  - M1-22, Draft: 10 founder hours, between 8 and 16, 16 to 24 Codex hours, and about 5 of review. The 8 assumes each stage passes at the first attempt, and the 16 a second correction round for supervision or for the comparison with the script. Codex's hours include about 5 of runtime verification and about 3 for a Linux container. A native Linux run is not in them.
+  - The tasks' founder hours go from 206 to 221, and the totals from 162, 227 and 332 to 175, 242 and 353. Codex's total goes from between 75 and 85 to between 101 and 123.
+  - Both tasks come before checkpoint C, so every checkpoint moves by their 15 hours: C from 125 to 140, D and E from 160 to 175, and F from 190 to 205.
+  - **Nothing is counted twice.** M1-19's 5 hours are counted once, at the approved figure, in all three columns. Review and Codex time are not founder hours. M1-20 and M1-21 are outside the local milestone and stay outside these totals.
+
+  **For M1-07 and later tasks.** M1-07 waits for M1-22, which by the calendar formula adds about five days at 15 founder hours a week before it starts, and saves writing the scheduler's local stand-in twice: once in the shell script and again in its replacement. Every later task runs its gate through the new tool, so a fault in the tool would stop all of them. That is why M1-22's verification is as heavy as it is.
 - **Codex's working time is not added to the founder's.** It is elapsed time in which code is being written and tests run, much of it unattended. The founder hours already assume that Codex writes the code.
 - **Independent review** by Claude Code is included in the founder hours as the time the owner spends starting a review, reading its findings and deciding. The review itself takes about an hour of elapsed time for a task, and that hour is not a founder hour and is not added. Review time is counted once.
 - **Not included:** real voice testing, the real-tablet test, a cloud environment, and anything in M2.
-- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 227 is above it.
+- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 242 is above it, and 15 of those hours are the two tasks added in December 2026.
 
 **Calendar,** by the delivery plan's own formula: months = hours ÷ (weekly hours × 4.33 − 5).
 
-| Hours a week | C: web order accepted (125 h) | D and E: on the order screen, to collection (160 h) | F: telephone order (190 h) | M1 complete (227 h) | Conservative (332 h) |
+| Hours a week | C: web order accepted (140 h) | D and E: on the order screen, to collection (175 h) | F: telephone order (205 h) | M1 complete (242 h) | Conservative (353 h) |
 |---|---|---|---|---|---|
-| 15 | 2.1 months | 2.7 | 3.2 | 3.8 | 5.5 |
-| 25 | 1.2 | 1.5 | 1.8 | 2.2 | 3.2 |
-| 40 | 0.7 | 1.0 | 1.1 | 1.3 | 2.0 |
+| 15 | 2.3 months | 2.9 | 3.4 | 4.0 | 5.9 |
+| 25 | 1.4 | 1.7 | 2.0 | 2.3 | 3.4 |
+| 40 | 0.8 | 1.0 | 1.2 | 1.4 | 2.1 |
 
 The hours at each checkpoint are the realistic task hours up to it, in the order of section 7.
 
@@ -1217,7 +1233,7 @@ M1-20 and M1-21 are outside the local milestone (P-1), and M1's exit criteria do
 
 ### M1-19 closed on 2026-12-28
 
-**Closed on 2026-12-28.** Codex implemented M1-19. A static review found no required finding and three optional ones. Codex corrected the first, a test of OPTIONS on a file that asked for a missing file, and a recheck closed it. Codex's runtime verification passed all 36 criteria, the 7 failure scenarios, the 11 feasibility checks and the 15 deliberate faults, with 98 backend and 59 frontend tests in each of two gates. A clean checkout of the implementation commit, `47c46455b97214b5ff5a69b1ca0bf3a71b8a323a`, then passed the same 157 tests by name, and the browser, cross-origin, `make dev`, `make run` and clean-up checks. The owner accepted M1-19 on 2026-12-28, and accepted Codex's sandbox method for criterion 18 as equivalent to stopping Docker. The task's "Completion" holds the record. The owner authorized pushing the branch, with the five documentation commits beneath it, and opening a pull request into `main`. The merge is the owner's separate decision.
+**Closed on 2026-12-28.** Codex implemented M1-19. A static review found no required finding and three optional ones. Codex corrected the first, a test of OPTIONS on a file that asked for a missing file, and a recheck closed it. Codex's runtime verification passed all 36 criteria, the 7 failure scenarios, the 11 feasibility checks and the 15 deliberate faults, with 98 backend and 59 frontend tests in each of two gates. A clean checkout of the implementation commit, `47c46455b97214b5ff5a69b1ca0bf3a71b8a323a`, then passed the same 157 tests by name, and the browser, cross-origin, `make dev`, `make run` and clean-up checks. The owner accepted M1-19 on 2026-12-28, and accepted Codex's sandbox method for criterion 18 as equivalent to stopping Docker. The task's "Completion" holds the record. With the owner's authorization the branch was pushed, with the five documentation commits beneath it, and pull request 4 was opened into `main`. The owner merged it on 2026-12-28 as merge commit `a3df0485cfa4eed2e4008f8bbec39d14ad4b92ef`, which keeps the seven commits and whose content is identical to the closure record's, `35a17ab6d87baab40797a120ef95f87102405339`. No workflow ran and no tag was added.
 
 **The regression baseline is now 98 backend and 59 frontend tests, 157 in all,** by the owner's decision. A later task inherits these by name, with no assertion changed. M1-05's specification names them in its criterion 33 and its checks V2 and V4, and is otherwise unchanged and still Approved.
 
@@ -1230,3 +1246,69 @@ M1-20 and M1-21 are outside the local milestone (P-1), and M1's exit criteria do
 | Linux and `dash` | The development commands are verified on macOS only | Before the checks workflow is adopted, or anyone uses the commands on Linux |
 
 **What M1-19 fixes for later tasks.** The page builds every API address from the origin that `apiOrigin` accepted, and no component names a backend address. The frontend's configuration is the one JSON value at `/assets/config.json`, and it never holds a secret. An API route that a browser must reach with a preliminary request is registered in the ordering router, inside the limiter. A method other than GET, a request header and credentials across origins each need a task that approves them. The cross-origin headers decide only what a page may read: they are never offered as a check of a forged request or as authorization.
+
+### M1-22 added on 2026-12-28
+
+**What the owner decided.** `dev/local.sh` is replaced by Cargo xtask: a small Rust program, run by Cargo, that holds the development commands. Every `make` command is kept. `make dev-frontend` stays usable with the frontend's toolchain alone, and `make dev-backend` with no Node. Every guarantee of M1-19 still holds. The task is M1-22, it is Draft, and it runs after M1-06 and before M1-07. This is a decision about development tooling. It changes no decision of ADR-0006, no runtime architecture, no contract and no deployment, so it is recorded here and in the task, and no ADR is written.
+
+**What the script does that nobody had written down.** The task's matrix holds the whole inventory. Four things matter most.
+
+- The integration tests call the script themselves, once or more for every test database, so removing it changes one function of the tests' support code.
+- The script executes the settings file as shell. The replacement reads it as data.
+- A child gets the caller's environment with the file's values laid over it, less a few named removals. The isolated databases that every runtime verification has used depend on that.
+- Database administration always connects to the loopback address and the file's port. That, and not the check of the setup address alone, is what keeps a destructive statement on the local server.
+
+**The design, accepted by the owner on 2026-12-28.** An independent Cargo package, `xtask/`, with its own lock file and build directory, and one alias in `.cargo/config.toml`. Two crates, `signal-hook` and `libc`, and otherwise the standard library. A small launcher in `frontend/`, written with what Node ships, for `make dev-frontend`. The `Makefile` stays as the entry point. The work is one task in two internal stages, each ending at a passing stage check that Codex records: everything but the development commands first, then supervision, the launcher and the script's removal. There is one implementation review, one runtime acceptance and one closing pull request.
+
+**Checked in current documentation on 2026-12-28.**
+
+| Fact | Source |
+|---|---|
+| The convention recommends a workspace. For a package outside one it gives the alias with a manifest path, calls it not recommended, and says `cargo xtask` then works only from the project's root | The cargo-xtask README |
+| An alias is defined in `.cargo/config.toml`, which Cargo looks for in the current directory and every parent | The Cargo reference, "Configuration" |
+| The members of a workspace share one lock file and one output directory | The Cargo reference, "Workspaces" |
+| A child can be started in its own process group, from Rust 1.64. Ending a child sends a kill to that child alone. Sending another signal, or signalling a group, is not yet stable, and the standard library cannot receive a signal | The standard library's documentation for `CommandExt` and `Child` |
+| `signal-hook` 0.4.7 covers POSIX systems. `ctrlc` 3.5.4 handles only an interrupt unless its termination feature is on. `nix` 0.32.0 and `libc` 0.2.192 are current | docs.rs |
+
+**Not established from documentation, and left to the task's feasibility checks:** that Cargo replaces itself with the program it runs, so that a signal reaches the tool; how Cargo's lock behaves while the tool is running; and the licences and transitive crates of the two recommended crates. On this computer, during M1-19's verification, the backend's parent was the shell with no Cargo process between them, and `make check` passed beside `make dev`.
+
+**The independent review** found no blocker and nothing of Critical or High severity, and judged the design close to the minimum for the owner's decisions. Its corrections are applied to the task:
+
+- The script's habit of becoming the backend process is kept as an outcome, a signal stops the backend, and not as a means, because M1-07 needs a process beside the backend.
+- The environment rule is stated, and the criterion compares the names each child receives with a reference recorded from the script.
+- The differences permitted from the script are listed, seven then and nine after the owner's decisions, and messages are compared with their streams.
+- The setup address's check is stated exactly, the constant host and port are required, and three deliberate faults were added.
+- Two cases of supervision were added: a signal during the package install, and a second signal while stopping.
+- The settings file's accepted form is written out.
+- The launcher must pass the existing lint unchanged, and installs before anything starts under `make dev`.
+- The estimate was raised from 8 founder hours to 10, and the review from 4 to 5.
+
+**Decided by the owner on 2026-12-28, after the Draft.** The architecture, the place in the sequence and the planning estimates are accepted. That is not approval for implementation, and M1-22 stays Draft. Its formal pre-implementation review runs after M1-06 is merged.
+
+| # | Decision |
+|---|---|
+| D1 | An independent package, with its own manifest, lock file and build directory |
+| D2 | `signal-hook` and `libc`, as development-only dependencies, on condition that the task's check V13 confirms versions, licences, maintenance, compatibility and the crates they bring |
+| D3 | The settings file is read as data and never executed. Every file the repository generated still reads. A form that is not supported is reported without showing a value |
+| D4 | A launcher written with Node's standard library, for `make dev-frontend` |
+| D5 | Rust is a prerequisite for the database commands |
+| D6 | One task with two internal stages, each with a passing verification checkpoint, which the task calls a stage check so that it is not taken for one of this plan's checkpoints A to F. One branch, one implementation review, one runtime acceptance, one closing pull request, and no change to the review, verification or closing procedures |
+| D7 | Verification in a Linux container. A native Linux run is still required before the checks workflow is adopted |
+| D8 | Strict isolation of the frontend's processes: the package install, the launcher and Vite |
+| D9 | **Decided against the Draft's recommendation:** all three database addresses are validated, each for its role, and administration stays local |
+
+The owner added five requirements, which the task carries as R1 to R5: database safety against inherited PostgreSQL client variables; the tool under Cargo and under the tests' concurrency; safe Rust, with unsafe code small, in one place and justified block by block; maintainability; and regression protection.
+
+**What R1 found, in PostgreSQL's documentation, on 2026-12-28.** When a host and a host address are both set, the client connects to the address. A parameter a program does not give is taken from the environment. A service file's setting overrides the environment and is itself overridden only by what the program gives. So the script's administrative connections, which name a host and a port and nothing more, can be sent to another server by an inherited `PGHOSTADDR` or by a service that `PGSERVICE` names. The backend's database library documents that it reads `PGHOSTADDR`, `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` and others for whatever its address leaves out. M1-22 closes this for every development command: a database client is started with none of those variables, and an administrative connection names its host, address, port, user and database itself. Whether the backend should refuse them itself, however it is started, is recorded for M1-21. It changes nothing in an accepted task.
+
+**A focused recheck of these amendments** found no blocker and nothing of Critical or High severity, and confirmed the planning figures and the three address forms against the script. Its corrections are applied: the tests of the client variables use a stand-in that each variable can actually express; an administrative connection is given its address as a connection parameter, never through the environment; dbmate is kept from reading the settings file itself; the frontend's isolation is stated for all four commands; and a process group is signalled only before its leader is collected.
+
+**For later tasks.**
+
+| Task | What changes |
+|---|---|
+| M1-07 | It follows M1-22. It adds the scheduler's local stand-in to the three commands that start the backend, in the tool, and the generated secret to the settings the tool writes. It must decide how an existing settings file gains that secret, because `make db-up` never rewrites one. Its own text still says "`make dev` if it is later built", which its review corrects |
+| M1-21 and the checks workflow | The gate is one command, so a workflow calls what a developer calls. A native Linux run is required before the workflow is adopted, and it and the workflow's first run need the owner's authorization. M1-21 also decides whether the backend refuses PostgreSQL's client variables itself |
+| Every task after M1-22 | Its regression baseline includes the tool's own tests, beside the backend's and the frontend's |
+
+M1-05 is Approved and unchanged. It runs before M1-22, so its two references to `dev/local.sh` stay correct.
