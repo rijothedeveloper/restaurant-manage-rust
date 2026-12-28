@@ -1,6 +1,6 @@
 # M1-06: Ordering session, cart and details
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "M1-05 reviewed on 2026-12-26", records what this task's own review must settle about pricing. Nothing in this task has changed for it. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the independently released frontend and backend. Nothing in this task has changed for it.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "M1-05 reviewed on 2026-12-26", records what this task's own review must settle about pricing. Nothing in this task has changed for it. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the independently released frontend and backend. Nothing in this task has changed for it. The plan's section 13, "M1-19 closed on 2026-12-28", records two points this task's own review must settle about the backend's cross-origin policy: what an empty allowlist means for a changing request, with whether `make run` clears a hand-set allowlist, and that a preliminary request is permitted only for a method its route takes. Nothing in this task has changed for it.
 
 | | |
 |---|---|

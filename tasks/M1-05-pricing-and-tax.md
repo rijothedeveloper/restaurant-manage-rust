@@ -264,7 +264,7 @@ None over HTTP. The names of the kinds, the reasons and the field paths above ar
 
 **Earlier work**
 
-33. All 92 backend tests and all 30 frontend tests that pass on `main` are present by name and pass, with no assertion changed.
+33. All 98 backend tests and all 59 frontend tests that pass on `main` are present by name and pass, with no assertion changed.
 34. The public menu's answers are byte for byte what they were: `exact_contract_examples` and `only_satisfiable_groups` pass unchanged.
 35. `db/schema.sql` and the files under `backend/.sqlx/` are unchanged after `make check`.
 
@@ -368,9 +368,9 @@ Codex runs these before implementing, in disposable copies, and removes them aft
 | # | Check | Expected | Stop if |
 |---|---|---|---|
 | V1 | Choose the float mechanism. In a disposable copy, add four probes to the module, one at a time: a value with a written floating-point type; a floating-point literal with no written type; a cast to a floating-point type; a multiplication of two floating-point values | Each probe fails the lint step of `make check`. The tree without a probe passes. `dev/local.sh` is unchanged and no dependency is added | A probe passes. Existing code or a macro's expansion is flagged. `dev/local.sh` would have to change. Or the only mechanism that works also binds code outside the module, which is then the owner's decision |
-| V2 | Move the rule into `menu` and have the public menu call it | All 92 backend tests pass, with no assertion changed | Any existing test or assertion would have to change |
+| V2 | Move the rule into `menu` and have the public menu call it | All 98 backend tests pass, with no assertion changed | Any existing test or assertion would have to change |
 | V3 | Place the seeded-menu tests in the menu test program | The lint step passes over every target, with no lint allowed off and no unused item | A shared support file or an existing helper would have to change |
-| V4 | After `make check` on the finished work | `db/schema.sql` and `backend/.sqlx/` are unchanged, and the 92 backend and 30 frontend tests are present by name | Query metadata or the snapshot is regenerated |
+| V4 | After `make check` on the finished work | `db/schema.sql` and `backend/.sqlx/` are unchanged, and the 98 backend and 59 frontend tests are present by name | Query metadata or the snapshot is regenerated |
 | V5 | Optional. Turn on the lint against unchecked arithmetic for the module | Plain operators on whole numbers are flagged and checked ones are not, with no allowance anywhere and no change outside the module | It needs an allowance or an unrelated change. It is then left out, and the report says so |
 
 ## Required tests

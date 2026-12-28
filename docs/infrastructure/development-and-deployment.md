@@ -15,11 +15,11 @@ Status: the owner approved this target on 2026-12-27 ([ADR-0006](../adr/0006-ind
 |---|---|---|---|
 | The frontend as its own project | `frontend/`, with its own packages, lint, type check, tests and build (M1-04) | The same | Done |
 | The backend as its own project | `backend/`, with its own build and tests (M1-01 onwards) | The same | Done |
-| How the page addresses the API | A relative `/api/` address (M1-04) | Directly, at an API origin that one function in the frontend resolves, in every environment: `http://127.0.0.1:8080` in local development, the API host when deployed, and the page's own origin under `make run`. The paths and the contracts are the same everywhere | M1-19, then M1-21 |
+| How the page addresses the API | Directly, at an API origin that one function in the frontend resolves from the runtime configuration `/assets/config.json`: `http://127.0.0.1:8080` in local development, and the page's own origin under `make run` (M1-19) | The same, with the API host when deployed. The paths and the contracts are the same everywhere | M1-19, done. M1-21 for a deployed environment |
 | The backend serves the built frontend | Yes, from `FRONTEND_DIR`, in the `local` environment (M1-04) | Kept for local verification of the built page and for the integration tests. Never in production | Done |
-| The frontend running by itself in development | No | Vite's development server on `127.0.0.1:5173`. The page calls the backend directly, with no proxy (owner, 2026-12-27) | M1-19, approved in its revised form. Codex is paused until the owner says it may resume |
-| Separate development commands | `make run` and `make check` only | `make dev-frontend`, `make dev-backend`, `make dev`, with `make run` and `make check` kept | M1-19 |
-| The backend's cross-origin policy | None. No answer carries a cross-origin header | An exact allowlist of origins, owned by the backend, in every environment | M1-19 for local development, then M1-21 |
+| The frontend running by itself in development | Yes: Vite's development server on `127.0.0.1:5173`. The page calls the backend directly, with no proxy (M1-19) | The same | Done, on macOS. Linux's `dash` is not verified (section 10) |
+| Separate development commands | `make dev-frontend`, `make dev-backend` and `make dev`, with `make run` and `make check` kept (M1-19) | The same | Done |
+| The backend's cross-origin policy | An exact allowlist of origins, owned by the backend, and empty unless a development command sets it. Locally it holds only `http://127.0.0.1:5173` (M1-19) | The same allowlist in every environment, with deployed origins over HTTPS | M1-19 for local development, done. M1-21 for deployed origins |
 | The frontend in production | Nothing | Firebase Hosting and its CDN, serving static files only | M1-21, Draft |
 | The backend in production | Nothing. The application starts only as `local` | An API application on Cloud Run, closed to direct access, behind a load balancer on its own host name | M1-21, Draft |
 | Infrastructure | Nothing | Terraform, for every resource it supports | M1-21, Draft |
@@ -29,7 +29,7 @@ Status: the owner approved this target on 2026-12-27 ([ADR-0006](../adr/0006-ind
 
 Two ways of running locally, for two purposes.
 
-| | Independent development (target) | Built page (implemented) |
+| | Independent development (implemented by M1-19) | Built page (implemented) |
 |---|---|---|
 | Command | `make dev`, or `make dev-frontend` and `make dev-backend` in two terminals | `make run` |
 | Frontend | Vite's development server, `http://127.0.0.1:5173`, with hot module replacement | Built once by `make run`, then served by the backend |
@@ -365,7 +365,7 @@ The owner's decisions of 2026-12-27 settled the routing, the cookies, the 404 pa
 | Point | Settled by |
 |---|---|
 | Whether "staging" is the development environment under another name, or a third environment | The owner |
-| How a deployed environment is given its API origin, with the mechanism M1-19 builds | M1-20, then M1-21 |
+| How a deployed environment is given its API origin, with the mechanism M1-19 built | M1-20, then M1-21 |
 | Whether a Cloud Armor policy is on from the first production release | M1-21, with the cost table |
 | Host names for each cloud environment, which cookies need | The owner, before M1-21 |
 | The console's API host name | The console's design, in M2 |
@@ -381,11 +381,11 @@ The owner's decisions of 2026-12-27 settled the routing, the cookies, the 404 pa
 
 ## 11. Work this needs
 
-Three task specifications were added on 2026-12-27. M1-19 was approved by the owner that day, paused for the revision to direct calls, and approved again in its revised form. M1-20 and M1-21 are Draft, and each needs the owner's approval before any work.
+Three task specifications were added on 2026-12-27. M1-19 was approved by the owner that day, revised for direct calls, built, and accepted by the owner on 2026-12-28. Its work is on its task branch until the owner merges its pull request into `main`. M1-20 and M1-21 are Draft, and each needs the owner's approval before any work.
 
 | Task | What | Needs first |
 |---|---|---|
-| [M1-19](../../tasks/M1-19-independent-local-development.md) | The three development commands, direct calls from the page to the backend, the backend's cross-origin policy for local development, and the frontend's one API origin | M1-04. It runs next, before M1-05. The owner approved its revised specification on 2026-12-27. Codex is paused until the owner says it may resume |
+| [M1-19](../../tasks/M1-19-independent-local-development.md) | The three development commands, direct calls from the page to the backend, the backend's cross-origin policy for local development, and the frontend's one API origin | M1-04. Completed: the owner accepted it on 2026-12-28 |
 | [M1-20](../../tasks/M1-20-production-architecture-prototype.md) | A prototype of this architecture in a disposable project, to prove what the documentation leaves unstated | The owner's authorization to provision |
 | [M1-21](../../tasks/M1-21-first-deployed-environment.md) | The development environment, built as sections 3 to 7 describe | M1-20, and the owner's authorization to provision |
 
