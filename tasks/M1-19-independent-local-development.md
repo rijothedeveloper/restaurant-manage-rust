@@ -22,7 +22,7 @@ Let the frontend and the backend be run and changed independently on the founder
 
 ## The owner's decisions
 
-Decided on 2026-12-27, after the independent review. The plan's section 13 records the review. The owner approved this task the same day, with these 11 decisions, the 28 acceptance criteria, the 9 failure scenarios, the 8 feasibility checks and the 8 demonstrations below.
+Decided on 2026-12-27, after the independent review. The plan's section 13 records the review. The owner approved this task the same day, with decisions 1 to 11, the 28 acceptance criteria, the 9 failure scenarios, the 8 feasibility checks and the first 8 demonstrations below. Decision 12 and the ninth demonstration were added by the owner after Codex's feasibility checks, all eight of which succeeded. The task stays Approved.
 
 | # | Subject | Decision |
 |---|---|---|
@@ -37,6 +37,7 @@ Decided on 2026-12-27, after the independent review. The plan's section 13 recor
 | 9 | Tests | The 92 backend and 30 frontend tests are a minimum, not a ceiling. Further automated tests are allowed where they mean something |
 | 10 | Estimate | Founder 3 hours, Codex 4 to 6, review about 2 |
 | 11 | Latitude | Acceptance criteria, safety boundaries and stop conditions are fixed. The script's technique, the form of each demonstration and how tests are organised are Codex's to choose, and each equivalent technique is reported |
+| 12 | Vite's own cross-origin headers | Added after the feasibility checks. Codex showed that Vite 8.4.6 answers a request from a loopback origin with a cross-origin header of its own by default: a request with `Origin: http://localhost:4000` through the development server received `Access-Control-Allow-Origin`, where the backend's own answer has none. The development server is therefore set with `cors: false`, explicitly, so that it adds no cross-origin response header. Criterion 20 is kept as it is and is not weakened. Nothing is stripped from an answer by code of ours, no WebSocket origin is rewritten, no Rust code changes, no package is added, and the cross-origin rules for production are untouched |
 
 ## Scope
 
@@ -54,9 +55,9 @@ Decided on 2026-12-27, after the independent review. The plan's section 13 recor
 
 ### The Vite settings
 
-**Set:** the host `127.0.0.1`, because the default may listen elsewhere; the port 5173; strict port, so that a taken port is a failure; and one proxy rule that matches a path beginning with `/api/`, sends it to `http://127.0.0.1:8080`, and also carries a WebSocket.
+**Set:** the host `127.0.0.1`, because the default may listen elsewhere; the port 5173; strict port, so that a taken port is a failure; one proxy rule that matches a path beginning with `/api/`, sends it to `http://127.0.0.1:8080`, and also carries a WebSocket; and `cors: false`, so that the development server adds no cross-origin response header of its own (decision 12).
 
-**Not set:** anything that rewrites a proxied path, changes its origin or host, or rewrites a WebSocket's origin; any cross-origin setting; any list of allowed hosts; and any change to Vite's own socket for hot module replacement. The request's `Origin` reaches the backend untouched, because M1-06's check will read it.
+**Not set:** anything that rewrites a proxied path, changes its origin or host, or rewrites a WebSocket's origin; any cross-origin setting other than `cors: false`; anything that removes or changes a header of an answer; any list of allowed hosts; and any change to Vite's own socket for hot module replacement. The request's `Origin` reaches the backend untouched, because M1-06's check will read it.
 
 The rule is narrow on purpose: `/api/v1/...` is proxied, and `/apix`, `/api` and `/health` are not. No WebSocket endpoint, protocol or client is built here.
 
@@ -138,7 +139,7 @@ None. The API's paths and contracts are unchanged.
 17. Through 5173, `/apix`, `/api` and `/health` are not proxied: the backend's log shows no request for them.
 18. With the backend stopped, an address under `/api/` through 5173 is answered with an error status and is not HTML. The status is recorded, not prescribed. The page shows its existing "cannot reach" state, and recovers with "Try again" once the backend is running.
 19. A WebSocket opened to an address under `/api/` through 5173 reaches whatever listens on 8080: against the backend it is answered as any unknown address is, with a line in the backend's log, and against a disposable listener it is established and carries a message each way. Hot module replacement works throughout. The listener is made for the test with Node's standard library, is kept outside the repository, and is removed.
-20. The development server sends no cross-origin header of its own on a proxied answer, and no setting listed under "Not set" is present.
+20. The development server sends no cross-origin header of its own on a proxied answer, and no setting listed under "Not set" is present. It is shown with a request that carries `Origin: http://localhost:4000`: through 5173 the answer has no `Access-Control-` header, on a proxied API address and on a page of the development server's own, exactly as the backend's direct answer has none. The proxy, hot module replacement, React Fast Refresh and the WebSocket of criterion 19 all still work with the setting.
 
 **Messages**
 
@@ -185,7 +186,7 @@ Codex runs these before implementing, in disposable copies, and removes them aft
 
 - **The existing suites,** unchanged, are the proof that nothing else moved.
 - **Recorded demonstrations,** by hand, for every criterion and failure scenario: the exact command, its real output, the process list and the listening ports where a criterion names them. A credential is never shown, and criterion 3 uses made-up values only.
-- **Automated tests** may be added where they mean something, for example one that reads the development server's settings and asserts the host, the port, strict port, the proxy's match, and that nothing under "Not set" is present.
+- **Automated tests** may be added where they mean something, for example one that reads the development server's settings and asserts the host, the port, strict port, that `cors` is `false`, the proxy's match, and that nothing under "Not set" is present.
 - **No automated test of process supervision is required.** The demonstrations are its proof.
 
 ## Verification
@@ -204,6 +205,7 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 6. The cleanup removed: a process is left after the command stops (criterion 10).
 7. The credentials passed on: a made-up value appears in the development server's environment (criterion 3).
 8. `FRONTEND_DIR` left at its default: an older built page is served on 8080 (criterion 6).
+9. `cors: false` removed: with Vite 8.4.6, a request carrying `Origin: http://localhost:4000` is answered through 5173 with `Access-Control-Allow-Origin` (criterion 20).
 
 ## Pending after this task
 
