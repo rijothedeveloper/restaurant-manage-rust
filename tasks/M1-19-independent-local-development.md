@@ -349,3 +349,5 @@ The owner approved this revised specification on 2026-12-27. Codex then resumed,
 | Linux and `dash` | The three commands are verified on macOS only. Supervision relies on the shell's job control to give each server its own process group | Before the checks workflow is adopted, or anyone uses the commands on Linux. Job control without a terminal is the first thing to try |
 
 "Pending after this task", above, still holds for M1-06, M1-07, M1-13 and M1-21.
+
+**Recorded on 2026-12-28, after the owner split M1-06.** O2 and O3 are specified in [M1-06](M1-06-ordering-session-cart-details.md) as rewritten that day, which the owner approved later that day: `make run` removes a hand-set allowlist, and a preliminary request is permitted only for the method its route takes. [M1-23](M1-23-cart-management-and-customer-details.md) adds its two PUT routes under the same rule. Neither finding is closed until M1-06 is built and accepted.

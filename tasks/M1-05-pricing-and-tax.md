@@ -432,7 +432,9 @@ As the plan's section 11 sets out, and with the owner's existing review, verific
   - **Afterwards** only the checkout's own container, volume and network were removed, and the containers, volumes and networks that existed before were unchanged.
 - **The 17 deliberate faults were not repeated in the clean checkout,** by the owner's decision, because the committed inputs are identical to the ones Codex ran them on. Fault 10 was shown on the line total's multiplication.
 - **The regression baseline for later tasks,** by the owner's decision: 112 backend and 59 frontend tests, 171 in all. Criterion 33 above names the 98 and 59 that this task inherited.
-- **Publication.** On 2026-12-28 the owner authorized pushing this branch, with the documentation commit `4f2001e3011d9fadfd628925e8e61a4aba38637f` beneath it, and opening a pull request into `main`. The merge needs the owner's separate decision, and is recorded when it has happened.
+- **Publication.** On 2026-12-28 the owner authorized pushing this branch, with the documentation commit `4f2001e3011d9fadfd628925e8e61a4aba38637f` beneath it, and opening a pull request into `main`.
+- **Merged on 2026-12-28.** The owner merged pull request 5 into `main` as merge commit `0cd854debd2734a252952527f6e77d0d5e0a65d5`. Its content is that of the verified head, `feca7a52f341d188a96c7589dc4d4ce8ccf92f16`: the two trees are the same. No workflow ran and no tag was added. With the owner's authorization the local `main` was brought up to it by fast-forward.
+- **M1-06 was split on 2026-12-28.** Where this file assigns the cart, the quote, the location's rate, the line limit or the quantity setting to M1-06, that work is now [M1-23](M1-23-cart-management-and-customer-details.md). The text above is left as it was approved.
 
 ### Deferred, and when each returns
 

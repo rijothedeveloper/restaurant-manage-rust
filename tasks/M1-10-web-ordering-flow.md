@@ -25,6 +25,12 @@ Let a customer go from the menu to an accepted order in a browser, and come back
 
 - C8 `GET /api/v1/o/{code}/tracking`: a read-only view of one session's checkout or order, for whoever holds the private link. The link's secret arrives in the header `X-LS-Link`. The backend takes the location from the code, reads the session named in the secret under that restaurant's policy, and compares the keyed hash in constant time. For an accepted order it returns the number, status, lines, totals, pickup time and `notices`. For a checkout with no order it returns the last outcome and `notices`, and no order.
 - The link works until the order is resolved and for 14 days after, and never more than 60 days after the order's business date. Both are settings.
+- **A link whose session never led to an accepted order ends exactly 168 hours after the session was made** (owner, 2026-12-28).
+  - C8 checks it on every read, against the database's clock and the session's making time. At 168 hours and after, the answer is the same 404 as for a wrong link.
+  - It does not depend on the session's row being deleted. M1-24's cleanup removes the row at about the same age, and a link is refused at 168 hours whether or not that has happened.
+  - Nothing extends it. Resuming the session with C3, reading it with C7, and reading through the link change nothing the check uses: the making time is written once, by M1-06, and the application's role cannot change it.
+  - A session that has an accepted order follows the line above, not this one. That policy, and everything the link may not do, are unchanged.
+- **For privacy review in this task** (owner, 2026-12-28). After an order is accepted, the `allergy_alert` notice says that an allergy was disclosed, and C8 carries the session's notices. A holder of the link, who may not be the customer, would learn that much. This task's review decides whether C8 shows that notice to a link at all, shows it only for a limited time, or shows a neutral wording, before C8 is built.
 - In the ordering page: choosing an item, with its modifier groups enforced as least and most; a cart; the priced quote with its problems; the details form; a review step; and confirmation.
 - The allergy question is asked on every order, with the answers yes and no and neither chosen beforehand (E4). The order cannot be confirmed until one is chosen.
 - The page handles all seven outcomes of C6: `accepted` leads to the confirmation page; `reconfirm` shows what changed, from the values in the plan's section 2, and asks again; `needs_staff` shows the `call_restaurant` words; `not_accepted` shows its reason; `incomplete` returns the customer to the missing step; `expired` says no order was placed and offers to review it again; `processing` asks again after the stated delay.
@@ -33,6 +39,11 @@ Let a customer go from the menu to an accepted order in a browser, and come back
 - The whole cart is sent on every change, with `based_on_revision`. The browser keeps no price of its own.
 - **Moved here from M1-04 by the owner's decision of 2026-12-24:** the calling function gains the header `X-LS-Request: 1` on every changing request, and the handling of `outcome`, each with its tests. The backend gains a route for the page at `/o/{code}/order`, with the headers and the serving rules of M1-04 and its own test of them.
 - This task is delivered and reviewed in two parts under one approval: the tracking request first, then the page.
+- **Required by the owner on 2026-12-28, at the review of M1-06 and M1-23.** This task's own review writes each into its criteria.
+  - **The session limit is measured.** 60 session requests a minute for an address is approved provisionally. This task counts the requests a realistic order makes, preliminary requests included, from the first page to the confirmation page, and assesses an address that many customers share, such as one restaurant's own network. The limit is confirmed or changed before any production deployment.
+  - **The private link has the authority M1-06 fixes and no more:** it reads one order's status through C8, and changes nothing. The page sends the link's secret only in the header `X-LS-Link`, only to the API's origin, and never in a path or a query. This task builds the link's limits, and what C8 answers for a session that has ended, for one with no order, and after the key has changed.
+  - **The page sends a cart as JSON with no spaces,** so that the largest supported cart fits M1-06's body limit, and shows the one answer for a cart refused for its size.
+  - **A session that has ended is replaced without an error:** the page starts every visit with C3, sends the cart it holds again, and asks the allergy question again, because a new session starts empty.
 
 ## Out of scope
 
@@ -65,6 +76,7 @@ None.
 - The network drops during confirmation: the page asks again, and the customer ends with one order or one clear refusal.
 - A price changes while the customer is on the review step: the page shows the new total and asks for confirmation again.
 - The link is opened after its limit: the same not-found answer as a wrong link.
+- **A link with no accepted order, at its 168 hours.** With the session's row still in the database and its making time moved: one second before 168 hours C8 answers as before; at exactly 168 hours, and one second after, it answers 404. A session resumed and read an hour before the limit is refused at the same moment. A session with an accepted order is still answered at 168 hours, by its own policy.
 
 ## Required tests
 

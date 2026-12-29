@@ -46,6 +46,7 @@ One more path, `/internal/tick`, is called once a minute by Cloud Scheduler and 
 - **An origin on the allowlist** gets `Access-Control-Allow-Origin` naming it, on every answer, the errors included. Any other origin, and a request with none, gets no such header, and is otherwise answered as before. `Vary: Origin` is added to every answer under `/api/`, beside whatever `Vary` it had.
 - **OPTIONS.** A permitted preliminary request, which names an allowed origin, a registered route, an approved method and only approved headers, is answered 204 with `Access-Control-Allow-Methods` and `Access-Control-Max-Age: 600`. Every other OPTIONS request is 404 with `not_found`, as before. No `Allow` header is ever sent.
 - **Approved so far:** the method GET. No request header, no credentials, and no answer header for the page to read. Each later task approves what it needs.
+- **Decided by the owner on 2026-12-28, for the session's addresses.** The exact rows are in tasks [M1-06](../../tasks/M1-06-ordering-session-cart-details.md) and [M1-23](../../tasks/M1-23-cart-management-and-customer-details.md), of which M1-06 was approved by the owner on 2026-12-28 and M1-23 is Draft. The owner accepted the exact values of both that day. Credentials are allowed only on the session's routes, only for an origin on the allowlist, and never with a wildcard. A preliminary request is permitted only for the method its own route takes and for the headers approved for that route: `x-ls-request`, and `content-type` where a body is sent. One for another method is 404, which closes M1-19's finding O3.
 - **It is not access control.** The request log, the limiter and the error shape are unchanged, a preliminary request is counted and logged like any other, and nothing about authentication, authorization or the restaurant's isolation depends on these headers.
 
 **The restaurant is never a value the caller is free to choose.** It comes only from one of three things: the public code in a path, which is then checked against the credential presented; a credential LogicShades issued, which begins with that code; or the telephone number a provider reports. These are the sources the data design allows (D-7), and every database transaction is then opened for that restaurant.
@@ -94,7 +95,7 @@ Errors are for requests that are wrong, not for answers that are "no". Every err
   "error": {
     "code": "validation_failed",
     "message": "The request could not be read.",
-    "fields": [{ "field": "lines[0].quantity", "problem": "must be at least 1" }],
+    "fields": [{ "field": "lines[0].quantity", "problem": "below_one" }],
     "request_id": "0195c2e4-7a10-7b2e-9a4f-2f0d6f1c8e11"
   }
 }
@@ -110,6 +111,8 @@ Errors are for requests that are wrong, not for answers that are "no". Every err
 | 429 | Too many requests | Abuse limits (X5) |
 | 503 | The service cannot take this request now | The database is temporarily unavailable (owner, 2026-12-22). The recovery hold, for a confirmation, a payment or a refund. Phase 2D (decision S-21) changed what else happens under the hold: every device is revoked, and nothing on an existing order can be changed until its restaurant reopens |
 | 500 | An unexpected failure | The code `internal`, with no detail (2E, decision P-8) |
+
+**For ordering sessions** (2E, decision P-8; written out on 2026-12-28 by the owner's decision D1 of that day, and accepted by the owner that day, with task [M1-06](../../tasks/M1-06-ordering-session-cart-details.md), which the owner then approved). Three rows join the four M1-18 built: 400 `validation_failed`, "The request could not be read."; 401 `unauthorized`, "Authentication is required."; and 403 `forbidden`, "This request is not allowed.". `fields` is filled only for a 400. Its `problem` is a short reason code and never a sentence, as M1-05 fixed for a malformed cart: the page chooses the words. The example above was corrected to show a code. A request that is wrong is never answered 500. **A 401 carries a challenge,** as RFC 9110 requires of every 401: the header `WWW-Authenticate`, naming a scheme of our own and a realm and nothing else. Its exact value is `LS-Session realm="ordering"`, a custom application authentication scheme, approved by the owner on 2026-12-28. **Where a body has several defects, the one reported is the first in the contract's field order** (owner, 2026-12-28), never the order in which the sender wrote the fields. The codes for each defect of a cart or of the details are in task [M1-23](../../tasks/M1-23-cart-management-and-customer-details.md).
 
 **Fixed for the first implementation task** (2E, decision P-8, approved by the owner on 2026-12-21 for task M1-01).
 
@@ -194,17 +197,17 @@ Only a list that grows without limit is paged, by a cursor. In M1 to M3 that is 
 
 ## 2. Customer ordering
 
-The same interface serves the web page and a page opened from a QR code. The channel is recorded when the session is created.
+The same interface serves the web page and a page opened from a QR code. The channel is recorded when the session is created. **Corrected on 2026-12-28:** the QR code is M2 (E8, and the owner console's download of it), so M1 records no channel on a web session. The channel arrives with the first task that has a second one: M1-15, for the telephone.
 
 | # | Request | Purpose | Milestone |
 |---|---|---|---|
 | C1 | `GET /o/{code}` | The location's name, address, hours, notices, payment options, and whether it can take orders now with the reason if not (ER1) | M1 |
 | C2 | `GET /o/{code}/menu` | Categories, items, modifier groups and options, with prices and sold-out state | M1 |
-| C3 | `POST /o/{code}/sessions` | Start an ordering session. Sets the session credential, and returns the private link. A page opened from a QR code says so, and the session is recorded as QR (E8) | M1 |
-| C4 | `PUT /o/{code}/session/cart` | Replace the cart, naming the revision it was built on. Prices it and returns a quote revision | M1 |
-| C5 | `PUT /o/{code}/session/details` | Pickup name, contact number, the allergy answer, special instructions, the choice about texts, and the payment choice | M1 |
+| C3 | `POST /o/{code}/sessions` | Start an ordering session. Sets the session credential, and returns the private link. A page opened from a QR code says so, and the session is recorded as QR (E8), from M2 | M1, task M1-06. The QR marking is M2 |
+| C4 | `PUT /o/{code}/session/cart` | Replace the cart, naming the revision it was built on. Prices it and returns a quote revision | M1, task M1-23 |
+| C5 | `PUT /o/{code}/session/details` | Pickup name, contact number, the allergy answer, special instructions, the choice about texts, and the payment choice | M1, task M1-23, for the name, the number, the allergy answer and the choice about texts. The M1 web checkout has no special instructions (P-4), and its only payment choice is pay at pickup |
 | C6 | `POST /o/{code}/session/confirmation` | Confirm a quote revision | M1 |
-| C7 | `GET /o/{code}/session` | The session's own state: its current quote, details and last outcome, and from M2 the identifier to use for its next callback submission. Used after a refresh | M1 |
+| C7 | `GET /o/{code}/session` | The session's own state: its current quote, details and last outcome, and from M2 the identifier to use for its next callback submission. Used after a refresh | M1. Task M1-06 for the session alone, M1-23 for the quote and details, M1-08 for the last outcome |
 | C8 | `GET /o/{code}/tracking` | Read-only status of the order or checkout, for the private link (E7) | M1 basic, M2 full, M3 with payment states |
 | C9 | `POST /o/{code}/session/verification-code` and `POST .../verification-code/check` | Send a code to the contact number, and check it (E6) | M2 |
 | C10 | `PUT /o/{code}/session/callback-requests/{submission}` | Ask to be called, carrying the unconfirmed cart (E4, C5). The submission identifier comes from C7 | M2 |
@@ -526,6 +529,19 @@ PUT /api/v1/o/spice-garden/session/cart          (a delayed request from an old 
 
 → { "outcome": "stale", "quote": { "revision": 4, "total_text": "$45.09", "…": "…" } }
 ```
+
+**Decided by the owner on 2026-12-28, for task M1-23** (decision D4; the task is Draft and holds the exact rule and its worked steps).
+
+- **Every cart that is sent is priced again,** whatever it says it was built on.
+- **"Exactly the cart of the current revision" means two things together:** the same normalized cart, which is the lines in the order sent with each line's options as a set; and a freshly priced snapshot equal in every stored value to the current revision's, its problems included. Equal totals are not enough. Two different carts that cost the same are two revisions, and the same lines after a price, a sold-out mark, the rate or the preparation time has changed are a new revision.
+- **The order of the decision,** under the session's lock: equivalent, so the current revision is returned; otherwise built on the current revision, so a new one; otherwise `stale`.
+- **A priced answer carries `outcome`,** with the value `priced`, so that the field is never absent. A session with no quote is built on revision 0.
+- **The session's state** (C7) returns the current revision as stored, and prices nothing. `quote` and `last_outcome` are `null` where there is none, and are never absent.
+- The rows above that follow a refusal, an expiry, a pause or an acceptance are M1-08's.
+- **The numbering stands** (owner, 2026-12-28): C3 is session creation and resumption, C4 cart management, C5 customer details, and C7 the session's state.
+- **A quantity a request may carry is at most 9999** (owner, 2026-12-28). From 51 to 9999 the line is priced with the problem `quantity`, as approved. Above 9999, or a value that cannot be represented, such as `2.0`, `1e2` or a number too large for 64 bits, is a 400 with `invalid`. With 50 lines, that bound and supported prices and rates, no cart can overflow the calculation. The voice operations carry the same bound.
+- **A body is at most 16384 bytes.** With no spaces that holds 50 lines and about 312 option identifiers in all, which is more than any valid cart of the seeded menus. A larger body is refused for its size, whole.
+- **C3 and C7 answer with one body.** Each answer, for a new, a resumed and an ended session, before and after M1-23, is in the two tasks. A list is always a list, only a field named as nullable is ever `null`, and the contact number is returned only as its last four digits.
 
 - The details work the same way: the pickup name, the contact number, the allergy answer, special instructions and the choice about texts. A change built on an older details version is `stale` and changes nothing. A late or duplicated request can therefore never replace a newer allergy answer or a newer choice about texts.
 - **Confirmation names both numbers:** the revision the customer reviewed and the details version that was current when they did. If either has moved, the answer is `reconfirm`, saying which. An order is never accepted on a cart, an allergy answer or a choice the customer did not last see.

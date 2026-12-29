@@ -36,7 +36,7 @@ Make sure a confirmation the customer gave always reaches one final answer, even
 
 ## Database changes
 
-None. The quote status confirmation expired already exists from M1-06.
+None. The quote status confirmation expired is added by M1-08, with the quote's other statuses. It was first planned for M1-06, and moved on 2026-12-28, when the owner decided that a column or value only a later task needs is left to that task.
 
 ## Interface
 
