@@ -1,6 +1,6 @@
 # M1-22: Development tooling modernization
 
-Status: Draft. Not authorized for implementation. Created on 2026-12-28, by the owner's decision to replace `dev/local.sh` with Cargo xtask. Independently reviewed that day, and corrected. The owner then accepted its architecture, its place in the sequence and its planning estimates, settled decisions D1 to D9, and added five requirements. That acceptance is not approval for implementation. Its formal pre-implementation review runs after M1-06 is merged. **Amended on 2026-12-28, when the owner split M1-06:** the task now follows M1-23, its review runs after M1-23 is merged, and it carries the settings-file rule the owner decided for M1-06's link key. **On 2026-12-29, when M1-25 closed, the owner recorded subjects for an architecture reassessment at that review,** with some smaller points: "For the pre-implementation review", near the end, lists them. Nothing is approved or changed by it.
+Status: Draft. Not authorized for implementation. Created on 2026-12-28, by the owner's decision to replace `dev/local.sh` with Cargo xtask. Independently reviewed that day, and corrected. The owner then accepted its architecture, its place in the sequence and its planning estimates, settled decisions D1 to D9, and added five requirements. That acceptance is not approval for implementation. Its formal pre-implementation review runs after M1-06 is merged. **Amended on 2026-12-28, when the owner split M1-06:** the task now follows M1-23, its review runs after M1-23 is merged, and it carries the settings-file rule the owner decided for M1-06's link key. **On 2026-12-29, when M1-25 closed, the owner recorded subjects for an architecture reassessment at that review,** with some smaller points: "For the pre-implementation review", near the end, lists them. Nothing is approved or changed by it. **Later that day the owner had the architecture reassessed early, and decided to keep the local architecture as M1-25 built it.** The same section has the decisions. Cargo xtask, the two crates, unsafe code and the Node launcher are no longer assumed, and the scope is settled at the formal review.
 
 | | |
 |---|---|
@@ -324,7 +324,7 @@ Cargo xtask is the owner's choice. This records what each alternative would and 
 19. The integration tests still reach the four internal actions, with the name check and `disable`'s output unchanged, and their own environment still holds no setup credential.
 20. The backend tests' elapsed time in the gate is within a quarter of its time before this task, measured on the same machine.
 21. `make check` leaves `db/schema.sql` and `backend/.sqlx/` unchanged, leaves no test database behind after a pass, and removes those left by a run that was killed.
-22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, 118 and 60 after M1-25, and more after M1-06 and M1-23. The feasibility report records it.
+22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, 118 and 60 after M1-25, 127 and 60 after M1-26, and more after M1-06 and M1-23. The feasibility report records it.
 
 **The built site**
 
@@ -473,7 +473,29 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 
 Recorded by the owner on 2026-12-29, when M1-25 closed. **Nothing here is approved or decided.** The task stays Draft, the owner's decisions above stand until the owner changes them, no architecture changes, and the implementation sequence is unchanged. The pre-implementation review takes each point up and puts it to the owner.
 
-**Subjects for an architecture reassessment.**
+**Reassessed early, on 2026-12-29.** By a one-time exception to the review sequence, the owner had the architecture reassessed before M1-06 and M1-23, read-only, by Claude Code with the `architecture-reviewer` and the tools' current documentation. The plan's section 13 holds the record. The formal pre-implementation review still runs after M1-23 is merged. The owner's decisions:
+
+| # | Decision |
+|---|---|
+| 1 | **The local architecture stays as M1-25 built it:** native React and Vite, a native Rust backend, PostgreSQL through Docker Compose, a dedicated mkcert authority for each developer, separate HTTPS host names, direct calls from the browser to the API, and the backend's own CORS and cookie isolation. Caddy is not introduced, and the frontend and the backend are not put in containers |
+| 2 | **Docker Compose for the applications, and Caddy, are evaluated alternatives, and not adopted.** The reasons are below. The proxy question is looked at again in M1-21's review, if the design for the caller's address behind the load balancer justifies it |
+| 3 | **Three disposable experiments by Codex come after M1-23 is merged and before the formal review,** and are not run until the owner says so: the existing supervision under Linux with `dash`; the database commands and the complete gate on Linux; and PostgreSQL administration and its tools run through a container. Each uses disposable resources and never touches the existing development database. An experiment on a proxy is deferred unless a proxy is reconsidered |
+| 4 | **The scope is reassessed at the formal review, with the experiments' results.** Cargo xtask, `signal-hook`, `libc`, unsafe Rust and a Node launcher are not assumed to be necessary. The smallest maintainable solution that keeps the existing guarantees is preferred. So decisions 1, D1, D2 and D4 above, and requirement R3, are open again at that review. The text above is left as it was written |
+| 5 | **The review keeps these requirements:** a read-only `make doctor`; a guided `make setup` that makes no privileged change; onboarding on a fresh computer; Linux and CI compatibility; reproducible tool versions; independent start of the frontend and the backend; protection of the database's destination; the existing guarantees of certificate management; and automated regression tests for the development tooling |
+| 6 | **The sequence is unchanged,** and the task stays Draft |
+| 7 | **The database's destination is taken up earlier,** before M1-06, in a separate task: [M1-26](M1-26-local-database-destination-safety.md), which was completed on 2026-12-29. It removes inherited PostgreSQL variables, checks the port and the three addresses, reads the settings file as data in the form of decision D3 with a list of accepted names, and keeps dbmate, sqlx-cli and Docker Compose from loading a `.env` file of their own. This task inherits all of that as built. What stays here: the tooling's shape, Linux, `make setup` and `make doctor`, administration through the container, and a guard against two checkouts sharing one Compose project |
+
+**Why the alternatives were not adopted.**
+
+| Alternative | What it would give | Why not now |
+|---|---|---|
+| Caddy in front of both servers, with its own automatic certificates | No mkcert, no `make certs` and no renewal. The backend would receive plain HTTP from something that ended TLS, as it will when deployed. The development-only TLS program, three development crates and Vite's HTTPS setting could go | The steps on a developer's computer do not get fewer: in a container Caddy cannot install trust, so its root is copied out and trusted by hand, and the two names still need the hosts entry. Caddy keeps its authority's signing key for good and uses it to renew a seven-day intermediate, so the key cannot be kept offline, against M1-25's decision D3. A removed data volume means a new root and trusting again. The limiter would see the proxy's address. The shipped program would have to accept an HTTPS origin, which M1-25 made a choice of the program. More than half of M1-25's code and all its browser verification would be redone, and M1-06, which is Approved, builds on M1-25's test helper |
+| Caddy fed with mkcert certificates | The same likeness to production, with the key rule kept | One more program to start, supervise and stop, with the certificate tooling kept as it is. To be weighed at M1-21 |
+| Docker Compose for the frontend and the backend | One tool to install, and builds on Linux as in production | A published port is bound to every address unless each entry names the loopback address, so the loopback rule would move from tested code to a line of configuration. The backend would have to listen on every address inside its container and reach the database by a service name, which it refuses today. `make dev-frontend` would need Docker, against decision 4 above. Builds and file watching on macOS would be slower, by an estimate that was not measured. The gate, the tests' helper and the generated settings would still need their own code |
+
+**What the reassessment found in today's tooling,** for the formal review: the serving commands and `make certs` work on macOS only, because they call `/usr/bin/stat` in its BSD form and `/usr/bin/dscacheutil`; the gate and the database commands do not reach those lines. The checks workflow, which has never run, installs no Node 26. And this Draft has drifted: it describes a script of 216 lines, which is now 341, the addresses from before M1-25, and no `make certs`.
+
+**Subjects for an architecture reassessment,** as recorded at M1-25's closure. The first is decided above, and the other two stay for the formal review.
 
 | Subject | What the review weighs |
 |---|---|
@@ -483,6 +505,18 @@ Recorded by the owner on 2026-12-29, when M1-25 closed. **Nothing here is approv
 
 **Smaller points for the same review.**
 
+- **From M1-26's closure, on 2026-12-29,** deferred to this task by the owner, with when each returns:
+
+  | Finding | What it is | Returns |
+  |---|---|---|
+  | O1 | One assertion of the new tests needs the shell to pass an environment entry named `PG-invalid` through to `awk`. macOS's `sh` does. `dash` is believed to drop it, which would fail that assertion on Linux with the script safe either way. Unverified | M1-22, when the gate first runs on Linux, in its second experiment |
+  | O2 | A comment that holds a space is refused, by the rule "a space or a tab anywhere on the line" | The owner keeps the rule for now, and reconsiders it at M1-22's formal review |
+  | O3 | Criterion 16 is asserted in part by the automated stand-ins. The runtime verification compared every program's names and values | M1-22, when the tooling's tests are next reworked |
+  | O4 | `COMPOSE_DISABLE_ENV_FILE` depends on the Compose version, and no minimum is named. Verified on 5.5.1 | M1-22, with its work on tool versions |
+  | O5 | The tests' sandbox: a failure while it is being made leaves a folder of stand-ins, its removal can abort a failing test, and the default-port case writes 5432 into its sandbox | M1-22, with O3 |
+
+- **The settings file's rules, as M1-26 built them, and inherited here:** the fifteen accepted names, a password of exactly 48 hexadecimal characters, and no space anywhere on a line, a comment included. The owner keeps the last for now and reconsiders it at this review.
+- **Portability notes from M1-26's review:** its tests start the script with `/bin/sh`, and assert that the fixed folder of PostgreSQL's programs appears twice in the script, so a rewrite of that part changes the test. A leading `~` in a hand-written value is literal, where the old sourcing expanded it.
 - **A key at mode 400.** M1-25 requires a key's mode to be exactly 600, so a key that only its owner can read, and nobody can write, is refused. Whether the tool should accept it.
 - **`.DS_Store`.** `make certs` refuses to renew while the certificates' folder holds any file but its four, a hidden one included, and Finder leaves a `.DS_Store` in a folder it has opened. Whether that one file can safely be ignored.
 - **A read-only `make doctor`,** from finding O4 of M1-25's implementation review: it reports which tools are present, whether the authority exists and is whole, whether the two names resolve to the loopback address, and whether the certificates are valid, and it changes nothing. It is new scope. A command that installed mkcert, trusted an authority or edited the hosts file is not proposed.

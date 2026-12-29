@@ -5,11 +5,69 @@ if [ -d /opt/homebrew/opt/postgresql@18/bin ]; then
     PATH=/opt/homebrew/opt/postgresql@18/bin:$PATH
 fi
 
+settings_error() {
+    echo "$1. See README, Local database settings." >&2
+    exit 1
+}
+
+check_port() {
+    case "$1" in
+        ''|0*|*[!0123456789]*|??????*) settings_error 'Invalid PGPORT' ;;
+    esac
+    [ "$1" -le 65535 ] || settings_error 'Invalid PGPORT'
+}
+
+check_address() {
+    key=$1
+    prefix="postgres://$2:"
+    suffix="@127.0.0.1:$PGPORT/$3?sslmode=disable"
+    part=${4#"$prefix"}
+    part=${part%"$suffix"}
+    case "$part" in *[!0123456789abcdef]*) settings_error "Invalid $key" ;; esac
+    [ "${#part}" = 48 ] && [ "$4" = "$prefix$part$suffix" ] ||
+        settings_error "Invalid $key"
+}
+
+read_settings() {
+    line_no=0
+    seen=' '
+    cr=$(printf '\r')
+    while IFS= read -r line || [ -n "$line" ]; do
+        line_no=$((line_no + 1))
+        case "$line" in
+            *' '*|*'	'*|*"$cr"*) settings_error "Line $line_no: space, tab or carriage return" ;;
+            ''|'#'*) continue ;;
+            *=*) name=${line%%=*}; value=${line#*=} ;;
+            *) settings_error "Line $line_no: expected NAME=value" ;;
+        esac
+        case "$name" in
+            APP_ENV|PGPORT|SETUP_DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_URL|PORT|\
+            DB_POOL_MAX|DB_ACQUIRE_TIMEOUT_MS|HEALTH_TIMEOUT_MS|LOG_LEVEL|\
+            PUBLIC_RATE_LIMIT_REQUESTS|PUBLIC_RATE_LIMIT_WINDOW_MS|RATE_LIMIT_MAX_ADDRESSES|\
+            FRONTEND_DIR|CORS_ALLOWED_ORIGINS) ;;
+            *) settings_error "Line $line_no: unknown setting, check the list" ;;
+        esac
+        case "$seen" in *" $name "*) settings_error "Line $line_no: duplicate $name" ;; esac
+        seen="$seen$name "
+        case "$value" in
+            *'"'*|*"'"*|*'$'*|*'`'*|*'\'*) settings_error "Line $line_no: forbidden character in $name" ;;
+        esac
+        if [ "$name" = PGPORT ]; then PGPORT=$value; else export "$name=$value"; fi
+    done < .env
+    for required in PGPORT SETUP_DATABASE_URL MIGRATION_DATABASE_URL DATABASE_URL; do
+        case "$seen" in *" $required "*) ;; *) settings_error "Missing $required" ;; esac
+    done
+    check_port "$PGPORT"
+    check_address SETUP_DATABASE_URL postgres postgres "$SETUP_DATABASE_URL"
+    check_address MIGRATION_DATABASE_URL ls_migrate logicshades_dev "$MIGRATION_DATABASE_URL"
+    check_address DATABASE_URL ls_app logicshades_dev "$DATABASE_URL"
+}
+
 password() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 if [ "$1" = db-up ] && [ ! -e .env ]; then
     umask 077
     port=${PGPORT:-5432}
-    case "$port" in ''|*[!0-9]*) exit 1;; esac
+    check_port "$port"
     (set -C; cat > .env <<EOF
 APP_ENV=local
 PGPORT=$port
@@ -162,17 +220,22 @@ fi
 
 offline() { echo 'Local PostgreSQL is not running or not reachable. Run make db-up.' >&2; exit 1; }
 [ -f .env ] || offline
-set -a
-. ./.env
-set +a
-# Only use the generated loopback server, even for test cleanup.
-case "$SETUP_DATABASE_URL" in
-    postgres://postgres:*@127.0.0.1:"$PGPORT"/postgres?sslmode=disable) ;;
-    *) echo 'Invalid SETUP_DATABASE_URL' >&2; exit 1;;
-esac
+# Enumerate names directly, including future libpq options. An environment
+# entry that sh cannot unset must not reach a database client either.
+pg_names=$(LC_ALL=C awk 'BEGIN {
+    for (name in ENVIRON) if (name ~ /^PG/) {
+        if (name ~ /[^A-Za-z0-9_]/) exit 1
+        print name
+    }
+}') || settings_error 'Cannot clear inherited PG variables'
+for pg_name in $pg_names; do unset "$pg_name"; done
+unset PSQLRC
+read_settings
+
 secret() { value=${1#*://*:}; printf %s "${value%%@*}"; }
 compose() {
-    POSTGRES_PASSWORD="$(secret "$SETUP_DATABASE_URL")" docker compose -f dev/compose.yaml "$@"
+    COMPOSE_DISABLE_ENV_FILE=1 PGPORT="$PGPORT" \
+        POSTGRES_PASSWORD="$(secret "$SETUP_DATABASE_URL")" docker compose -f dev/compose.yaml "$@"
 }
 admin() {
     PGPASSWORD="$(secret "$SETUP_DATABASE_URL")" psql -h 127.0.0.1 -p "$PGPORT" -U postgres -d postgres -Xqw -v ON_ERROR_STOP=1 "$@"
@@ -184,7 +247,7 @@ migrate() {
     if [ ! -f "$1" ]; then
         echo 'No migrations. Nothing to apply.'
     else
-        dbmate $dump -e MIGRATION_DATABASE_URL -d db/migrations -s db/schema.sql migrate --strict
+        dbmate --env-file /dev/null $dump -e MIGRATION_DATABASE_URL -d db/migrations -s db/schema.sql migrate --strict
     fi
 }
 
@@ -263,7 +326,7 @@ migrate) migrate "" ;;
 prepare)
     unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL
     cd backend
-    exec cargo sqlx prepare -- --all-targets --locked
+    exec cargo sqlx prepare --no-dotenv -- --all-targets --locked
     ;;
 seed)
     unset SETUP_DATABASE_URL DATABASE_URL
@@ -299,12 +362,12 @@ SQL
     cd backend
     cargo fmt --check
     SQLX_OFFLINE=true cargo clippy --locked --all-targets -- -D warnings
-    cargo sqlx prepare --check -- --all-targets --locked
+    cargo sqlx prepare --no-dotenv --check -- --all-targets --locked
     SQLX_OFFLINE=true cargo test --locked
     cd ..
     snapshots=$(mktemp -d)
     trap 'rm -f "$snapshots/dump" "$snapshots/expected" "$snapshots/actual"; rmdir "$snapshots"' EXIT
-    dbmate -e MIGRATION_DATABASE_URL -s "$snapshots/dump" dump
+    dbmate --env-file /dev/null -e MIGRATION_DATABASE_URL -s "$snapshots/dump" dump
     # Ignore only the server and client build strings in the dump header.
     schema_body() {
         sed '1,/^SET /{

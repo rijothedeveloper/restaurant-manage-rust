@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24, and merged into `main` that day. **M1-04 is Completed,** accepted by the owner on 2026-12-26. **M1-19, added on 2026-12-27, is Completed,** accepted by the owner on 2026-12-28. **M1-05 is Completed,** accepted by the owner on 2026-12-28 and merged into `main` that day. **M1-06 is Approved,** by the owner on 2026-12-28, **and paused:** its first feasibility check stopped the work that day, and the owner added **M1-25,** trusted local HTTPS and development domains, which runs before it and which the owner **approved** that day. **M1-25 is Completed,** accepted by the owner on 2026-12-29, and M1-06 resumes once `main` holds it. **M1-07 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. On 2026-12-28 the owner split M1-06 in two, which added **M1-23,** also Draft. Later that day the owner added **M1-24,** customer data retention and deletion, Draft, which must be complete before any real customer's data is processed. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18, M1-03, M1-04, M1-19 and M1-05 have been built and run.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24, and merged into `main` that day. **M1-04 is Completed,** accepted by the owner on 2026-12-26. **M1-19, added on 2026-12-27, is Completed,** accepted by the owner on 2026-12-28. **M1-05 is Completed,** accepted by the owner on 2026-12-28 and merged into `main` that day. **M1-06 is Approved,** by the owner on 2026-12-28. **It was paused:** its first feasibility check stopped the work that day, and the owner added **M1-25,** trusted local HTTPS and development domains, which runs before it and which the owner **approved** that day. **M1-25 is Completed,** accepted by the owner on 2026-12-29 and merged into `main` that day by pull request 6. **The owner then lifted M1-06's pause,** and its implementation has not begun. **M1-26,** local database destination safety, was added on 2026-12-29, **approved by the owner that day,** and ran immediately before M1-06. **M1-26 is Completed,** accepted by the owner on 2026-12-29, and M1-06 begins once `main` holds it. **M1-07 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. On 2026-12-28 the owner split M1-06 in two, which added **M1-23,** also Draft. Later that day the owner added **M1-24,** customer data retention and deletion, Draft, which must be complete before any real customer's data is processed. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18, M1-03, M1-04, M1-19 and M1-05 have been built and run.
 
 ## How to read this document
 
@@ -368,7 +368,7 @@ Not proposed: a state library, a component library, a styling framework, a brows
 
 ## 7. Build sequence
 
-Eighteen tasks of the local milestone, three added on 2026-12-27, and two added on 2026-12-28: M1-19, which the owner approved on 2026-12-27; M1-20 and M1-21, which are Draft and outside the local milestone; M1-22, which is Draft; and M1-23, which is Draft and is the second half of M1-06 as it was first written. **M1-25, trusted local HTTPS and development domains, was added on 2026-12-28 and approved by the owner that day. It runs immediately before M1-06,** which is paused for it. **M1-24, customer data retention and deletion, was added as Draft later on 2026-12-28.** The owner approved its place, after M1-16 and before M1-17, and its estimate, on 2026-12-28. **The sequence was revised a third time by the owner on 2026-12-28, when M1-06 was split:** the order is M1-05, completed and merged; M1-06, ordering sessions and request security; M1-23, cart management and customer details; M1-22; M1-07; M1-08. Earlier that day the owner had placed M1-22 after M1-06 and before M1-07. **The sequence was revised by the owner on 2026-12-27:** after M1-04 comes M1-19, then M1-05, then M1-06 onward by the dependencies below. Identifiers are unchanged. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
+Eighteen tasks of the local milestone, three added on 2026-12-27, and two added on 2026-12-28: M1-19, which the owner approved on 2026-12-27; M1-20 and M1-21, which are Draft and outside the local milestone; M1-22, which is Draft; and M1-23, which is Draft and is the second half of M1-06 as it was first written. **M1-25, trusted local HTTPS and development domains, was added on 2026-12-28 and approved by the owner that day. It runs immediately before M1-06,** which was paused for it until the owner lifted the pause on 2026-12-29. **M1-26, local database destination safety, was added on 2026-12-29, approved by the owner that day, and runs immediately before M1-06.** **M1-24, customer data retention and deletion, was added as Draft later on 2026-12-28.** The owner approved its place, after M1-16 and before M1-17, and its estimate, on 2026-12-28. **The sequence was revised a third time by the owner on 2026-12-28, when M1-06 was split:** the order is M1-05, completed and merged; M1-06, ordering sessions and request security; M1-23, cart management and customer details; M1-22; M1-07; M1-08. Earlier that day the owner had placed M1-22 after M1-06 and before M1-07. **The sequence was revised by the owner on 2026-12-27:** after M1-04 comes M1-19, then M1-05, then M1-06 onward by the dependencies below. Identifiers are unchanged. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
 
 | # | Task | Depends on | Tables introduced | Requests |
 |---|---|---|---|---|
@@ -378,7 +378,7 @@ Eighteen tasks of the local milestone, three added on 2026-12-27, and two added 
 | M1-03 | Menu, hours and the public menu | 18 | `menu_category`, `menu_item`, `modifier_group`, `modifier_option`, `item_modifier_group`, `service_period` | C1, C2 |
 | M1-04 | Frontend shell and the menu page | 03 | None | |
 | M1-05 | Pricing and tax | 03 | None | |
-| M1-06 | Ordering sessions and request security. Split on 2026-12-28. Paused that day, for M1-25 | 05, 25 | `ordering_session` | C3, and C7 for the session alone |
+| M1-06 | Ordering sessions and request security. Split on 2026-12-28. Paused that day, for M1-25. The pause was lifted on 2026-12-29. It begins after M1-26 is merged | 05, 25, 26 | `ordering_session` | C3, and C7 for the session alone |
 | M1-23 | Cart management and customer details. Added on 2026-12-28, from the split of M1-06. It runs here, after M1-06 | 06 | `quote`, `quote_line` | C4, C5, and C7's quote and details |
 | M1-07 | Durable jobs. By the owner's sequence of 2026-12-28 it follows M1-22, and uses its tooling | 02 | `job` | H6 |
 | M1-08 | Confirmation and acceptance | 23, 07 | `customer_order`, `order_line`, `order_event`, `location_ordering_state` | C6 |
@@ -396,11 +396,12 @@ Eighteen tasks of the local milestone, three added on 2026-12-27, and two added 
 | M1-21 | First deployed environment. Added on 2026-12-27. Outside the local milestone. It needs the owner's authorization to provision | 20. And 07, for the scheduled call's token | None | None new. Cross-origin answers and `no-store` on every answer |
 | M1-22 | Development tooling modernization. Added on 2026-12-28. By the owner's sequence of that day it runs after M1-23 and before M1-07 | 23 | None | None |
 | M1-25 | Trusted local HTTPS and development domains. Added and approved on 2026-12-28. By the owner's decision of that day it ran next, immediately before M1-06. Completed on 2026-12-29 | 19 | None | None |
+| M1-26 | Local database destination safety. Added on 2026-12-29 and approved that day. By the owner's decision it ran immediately before M1-06. Completed on 2026-12-29 | 25 | None | None |
 | M1-24 | Customer data retention and deletion. Added on 2026-12-28. It must be complete before any real customer's data is processed. By the owner's decision of 2026-12-28 it runs after M1-16 and before M1-17 | 07, 23, 08, 14, 15, 16 | None new, or one of its own for the record of a run | None |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Completed, accepted by the owner on 2026-12-28, and merged into `main` that day by pull request 5. M1-06 is Approved, by the owner on 2026-12-28, and paused. M1-25, added and approved that day, is Completed, accepted by the owner on 2026-12-29, and M1-06 resumes after it is merged. M1-07 to M1-17 are Draft, and so are M1-23 and M1-24, added on 2026-12-28. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13. M1-19 is Completed, accepted by the owner on 2026-12-28. It was approved on 2026-12-27, revised that day for direct calls, and built before M1-05. M1-22 was added as Draft on 2026-12-28.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Completed, accepted by the owner on 2026-12-28, and merged into `main` that day by pull request 5. M1-06 is Approved, by the owner on 2026-12-28. It was paused that day, and the owner lifted the pause on 2026-12-29. M1-25, added and approved on 2026-12-28, is Completed, accepted by the owner on 2026-12-29, and merged into `main` that day by pull request 6. M1-07 to M1-17 are Draft, and so are M1-23 and M1-24, added on 2026-12-28. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13. M1-19 is Completed, accepted by the owner on 2026-12-28. It was approved on 2026-12-27, revised that day for direct calls, and built before M1-05. M1-22 was added as Draft on 2026-12-28. M1-26 was added on 2026-12-29, and the owner approved it that day. It is Completed, accepted by the owner on 2026-12-29.
 
-**Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. From 2026-12-28, M1-25 comes before 06, M1-23 follows 06, and M1-22 runs between 23 and 07, so all three are on this path. The telephone tasks, 15 and 16, need 23, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
+**Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. From 2026-12-28, M1-25 comes before 06, M1-23 follows 06, and M1-22 runs between 23 and 07, so all three are on this path. From 2026-12-29, M1-26 comes immediately before 06. The telephone tasks, 15 and 16, need 23, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
 **One task is large, and is reviewed in two parts under one approval.** M1-10: the tracking request first, then the page. Each part is reviewed and committed before the next begins. M1-06 was the other. On 2026-12-28 the owner made its two parts two independent tasks, M1-06 and M1-23, each with its own approval, review, acceptance and pull request.
 
@@ -607,15 +608,16 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-22 Development tooling modernization, added on 2026-12-28, which runs after M1-23 | 10 | 16 to 24 |
 | M1-24 Customer data retention and deletion, added on 2026-12-28, which runs after M1-16 and before M1-17 | 12 | 10 to 14 |
 | M1-25 Trusted local HTTPS and development domains, added on 2026-12-28, which runs before M1-06 | 8 | 11 to 16 |
-| **Tasks** | **251** | **139 to 177** |
+| M1-26 Local database destination safety, added on 2026-12-29, which runs before M1-06 | 5 | 8 to 12 |
+| **Tasks** | **256** | **147 to 189** |
 
 | Founder hours | Optimistic | Realistic | Conservative |
 |---|---|---|---|
 | The eighteen tasks | 150 | 205 | 291 |
-| M1-19, M1-22, M1-23, M1-24 and M1-25, the five tasks added to the local milestone | 38 | 46 | 67 |
+| M1-19, M1-22, M1-23, M1-24, M1-25 and M1-26, the six tasks added to the local milestone | 42 | 51 | 75 |
 | Problems that appear only when tasks meet | 8 | 15 | 30 |
 | Updating the handoff at the six checkpoints, and recording at the end which exit criteria are met and which stay open. The demonstration itself is in M1-17's hours | 4 | 6 | 9 |
-| **Total** | **200** | **272** | **397** |
+| **Total** | **204** | **277** | **405** |
 
 - **Corrected on 2026-12-21: task approvals had been counted twice.** They were in each task's hours and again in the last row, which was 8, 12 and 18. That row now holds only the handoff updates and the closing record. The warning for an allergy disclosed after acceptance (P-4) added one hour each to M1-08 and M1-13. Together the realistic total moved from 211 to 207.
 - **Revised on 2026-12-22: M1-03 was 8 founder hours and 3 Codex hours, and is now two tasks of 12 and 4, and 16 and 6.** The owner split the HTTP groundwork into M1-18. Before the split the owner accepted 22 and 8 for the combined task. The two together are 28 and 10. The difference is the cost of a second approval, review, verification report and closure, about four founder hours, and scope added after the 22 was set: two classes of database failure, each outage mechanism tested by itself, and the hours rules rewritten for the nights the clocks change. The realistic total moved from 207 to 227. The optimistic and conservative figures were moved in the same proportion. The owner accepted 12 and 4, and 16 and 6, on 2026-12-22, as planning figures and not limits. **Reconciled with the earlier baseline.** The 207 was 186 for the seventeen tasks, 15 for problems that appear when tasks meet, and 6 for the handoff updates. Only the task hours changed: 186, less the 8 that M1-03 had, plus 12 and 16, is 206. 206 + 15 + 6 is 227. The optimistic and conservative task hours keep their earlier ratio to the realistic figure, 135 and 265 against 186, which gives 150 and 293. With their own unchanged other rows, 8 and 4, and 30 and 9, the totals are 162 and 332. Each checkpoint moved by the same 20 hours, because both tasks come before every checkpoint after A. No other task's estimate was revisited, although M1-02 showed that the early tasks take more than one correction round.
@@ -650,19 +652,24 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
   - **It comes before M1-06, so every checkpoint moves by its 8 hours,** recalculated in the order of section 7: C from 150 to 158, D and E from 185 to 193, and F from 215 to 223. M1-24 then follows at 235, and M1-17 ends the tasks at 251. With 15 for problems that appear when tasks meet and 6 for the handoff updates, the total is 272.
   - **M1-06's own figures stand.** Its first feasibility check ran once and is run once more, which its range allows for. The disposable cookie probe over HTTPS is counted in M1-25 and nowhere else.
 
+- **Revised on 2026-12-29, when the owner approved M1-26 and its estimate.** M1-26, local database destination safety: 5 founder hours, between 4 and 8, 8 to 12 Codex hours and about 3 of review. The independent review judged the first figures, 3 hours and 4 to 7, low against M1-05 and M1-19: a separate task's approval, review, closure and pull request are about four founder hours by themselves.
+  - The tasks' founder hours go from 251 to 256. The totals go from 200, 272 and 397 to 204, 277 and 405, by the task's 4, 5 and 8. Codex's total goes from between 139 and 177 to between 147 and 189.
+  - **It comes before M1-06, so every checkpoint moves by its 5 hours,** recalculated in the order of section 7: C from 158 to 163, D and E from 193 to 198, and F from 223 to 228. M1-24 then follows at 240, and M1-17 ends the tasks at 256. With 15 for problems that appear when tasks meet and 6 for the handoff updates, the total is 277.
+  - **Nothing is counted twice.** M1-26 is counted once, in the row of added tasks. M1-06's and M1-22's figures stand: the six names M1-06 adds are a few lines, and M1-22 inherits what M1-26 builds.
+
   **For M1-07 and later tasks.** M1-07 waits for M1-22, which by the calendar formula adds about five days at 15 founder hours a week before it starts, and saves writing the scheduler's local stand-in twice: once in the shell script and again in its replacement. Every later task runs its gate through the new tool, so a fault in the tool would stop all of them. That is why M1-22's verification is as heavy as it is.
 - **Codex's working time is not added to the founder's.** It is elapsed time in which code is being written and tests run, much of it unattended. The founder hours already assume that Codex writes the code.
 - **Independent review** by Claude Code is included in the founder hours as the time the owner spends starting a review, reading its findings and deciding. The review itself takes about an hour of elapsed time for a task, and that hour is not a founder hour and is not added. Review time is counted once.
 - **Not included:** real voice testing, the real-tablet test, a cloud environment, and anything in M2.
-- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 272 is above it. Of those hours, 15 are the two tasks added in December 2026, 10 are the split and re-estimate of M1-06, 12 are M1-24, and 8 are M1-25.
+- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 277 is above it. Of those hours, 15 are the two tasks added in December 2026, 10 are the split and re-estimate of M1-06, 12 are M1-24, 8 are M1-25, and 5 are M1-26.
 
 **Calendar,** by the delivery plan's own formula: months = hours ÷ (weekly hours × 4.33 − 5).
 
-| Hours a week | C: web order accepted (158 h) | D and E: on the order screen, to collection (193 h) | F: telephone order (223 h) | M1 complete (272 h) | Conservative (397 h) |
+| Hours a week | C: web order accepted (163 h) | D and E: on the order screen, to collection (198 h) | F: telephone order (228 h) | M1 complete (277 h) | Conservative (405 h) |
 |---|---|---|---|---|---|
-| 15 | 2.6 months | 3.2 | 3.7 | 4.5 | 6.6 |
-| 25 | 1.5 | 1.9 | 2.2 | 2.6 | 3.8 |
-| 40 | 0.9 | 1.1 | 1.3 | 1.6 | 2.4 |
+| 15 | 2.7 months | 3.3 | 3.8 | 4.6 | 6.8 |
+| 25 | 1.6 | 1.9 | 2.2 | 2.7 | 3.9 |
+| 40 | 1.0 | 1.2 | 1.4 | 1.6 | 2.4 |
 
 The hours at each checkpoint are the realistic task hours up to it, in the order of section 7.
 
@@ -1674,7 +1681,7 @@ M1-25 stays Approved, and M1-06 Approved and paused.
 
 **Reviewed.** Codex implemented M1-25 on its task branch. Claude Code's static review, with the `architecture-reviewer`, returned FAIL with nothing Critical or High: R1, Medium, `make certs` forced a dedicated authority folder that the task did not describe; R2 and R3, Low, two checks that depended on the caller's path, and a test that started servers with no port retry and no time limit. **The owner decided R1 by keeping the code:** each developer's authority lives in `$HOME/.config/logicshades/mkcert`, and the task, the handoff and the README were amended to it. Codex corrected R2 and R3, and the recheck found no required finding.
 
-**Closed on 2026-12-29.** Codex's runtime verification passed all 42 criteria, the 12 failure scenarios, the 10 feasibility checks and the 25 deliberate faults, with 118 backend and 60 frontend tests in each of three gates, and Chrome and Safari checked by the owner. A clean checkout of the implementation commit, `a20e71c1ba7c53673489b43cf21806e051a72034`, then passed the same 178 tests by name, served the page and the API over HTTPS through `make dev` and `make run` with the wrong names refused and only the page's origin granted, and left the schema snapshot and the query metadata unchanged. The shipped program's dependency tree and the built page are identical to `main`'s. The owner accepted M1-25 on 2026-12-29. The task's "Completion" holds the record. The owner authorized pushing the branch, with the three documentation commits beneath it, and opening a pull request into `main`. The merge is the owner's separate decision.
+**Closed on 2026-12-29.** Codex's runtime verification passed all 42 criteria, the 12 failure scenarios, the 10 feasibility checks and the 25 deliberate faults, with 118 backend and 60 frontend tests in each of three gates, and Chrome and Safari checked by the owner. A clean checkout of the implementation commit, `a20e71c1ba7c53673489b43cf21806e051a72034`, then passed the same 178 tests by name, served the page and the API over HTTPS through `make dev` and `make run` with the wrong names refused and only the page's origin granted, and left the schema snapshot and the query metadata unchanged. The shipped program's dependency tree and the built page are identical to `main`'s. The owner accepted M1-25 on 2026-12-29. The task's "Completion" holds the record. The owner authorized pushing the branch, with the three documentation commits beneath it, and opening a pull request into `main`. The merge was the owner's separate decision, and the next section records it.
 
 **The regression baseline is now 118 backend and 60 frontend tests, 178 in all,** by the owner's decision, with all 171 inherited tests kept by name and one named frontend assertion changed. M1-06's criterion 42 and the notes in M1-23 and M1-22 carry the new count. No approved scope changed.
 
@@ -1692,4 +1699,136 @@ M1-25 stays Approved, and M1-06 Approved and paused.
 
 **Limitations.** Everything was verified on macOS, on the founder's computer. No fresh computer was tried, Linux stays deferred, and the browser results are the owner's own observations.
 
-**M1-06 stays Approved and paused** until `main` holds M1-25.
+**M1-06 stayed Approved and paused** until `main` held M1-25. The next section records the merge and the lifting of the pause.
+
+### M1-25 merged, and M1-22 reassessed early, on 2026-12-29
+
+**Merged on 2026-12-29.** The owner merged pull request 6 into `main` as merge commit `8268fbc1523ca4f58fed42999d0cd7f1edeedd66`, whose parents are `0cd854debd2734a252952527f6e77d0d5e0a65d5` and the verified head, `532816c36d2bd14309e5bc5d8faa96c27768df8c`. Its content is that of the verified head: the two trees are the same. No workflow ran and no tag was added. With the owner's authorization the local `main` was brought up to it by fast-forward. The regression baseline on `main` is 118 backend and 60 frontend tests, 178 in all.
+
+**M1-06's pause is lifted,** by the owner that day. It stays Approved, and its implementation has not begun.
+
+**M1-22 reassessed early.** By a one-time exception to the review sequence, the owner had the architecture of local development reassessed before M1-06 and M1-23: read-only, by Claude Code with the `architecture-reviewer`, against the code as merged and the current documentation of Docker, Compose, Caddy, Vite, Cargo and PostgreSQL. Six options were compared: the script as it is; Cargo xtask as M1-22 drafts it; Docker Compose for the frontend, the backend and PostgreSQL; Compose with Caddy; Compose with Caddy and a small tool; and keeping the architecture with narrower tooling. Both assessments recommended the last.
+
+**The owner's decisions.**
+
+| # | Decision |
+|---|---|
+| D1 | The local architecture stays as M1-25 built it. Caddy is not introduced, and the frontend and the backend are not put in containers. Docker Compose for the applications and Caddy are recorded as evaluated alternatives. The proxy question is looked at again in M1-21's review, if the forwarded-address design justifies it |
+| D2 | Three disposable experiments are approved for Codex before M1-22's formal pre-implementation review, and are not run until the owner says so. A fourth, on a proxy, is deferred |
+| D3 | M1-22 stays Draft. Its scope is reassessed at its formal review with the experiments' results. Cargo xtask, `signal-hook`, `libc`, unsafe Rust and a Node launcher are not assumed. The smallest maintainable solution that keeps the existing guarantees is preferred, and nine requirements are kept for the review, which M1-22's file lists |
+| D4 | The sequence is unchanged: M1-06, M1-23, M1-22, M1-07, M1-08. M1-06's pause is lifted, and it does not begin yet |
+| D5 | The database's destination gets earlier attention. Before M1-06 is implemented, a focused read-only assessment recommends the smallest safe correction to today's tooling. Nothing is corrected, and M1-06 is not widened, without the owner's decision |
+| D6 | The existing development program is permitted as an option for the scheduler's local stand-in. M1-07's formal review evaluates and settles it |
+| D7 | The documents are brought up to date with the merge and these decisions |
+
+**The three experiments.** Each uses disposable resources, and none touches the existing development database.
+
+| # | Experiment | What it decides |
+|---|---|---|
+| 1 | The existing supervision of `make dev`, under Linux with `dash`, in a container | Whether supervision needs to be rewritten at all |
+| 2 | `make db-up` and `make check` on Linux, with Node 26, the AWS-LC build and the test case that assumes it is not run as root | Readiness for the checks workflow, whatever the tooling |
+| 3 | PostgreSQL administration, dbmate and `pg_dump` run through a container: the time for each test database against M1-22's criterion 20, and whether the version 18 tools are available | Whether `psql` and dbmate on the developer's computer can go, which would also close the inherited-variable gap by construction |
+
+**Why the alternatives were not adopted,** in short. With Caddy the steps on a developer's computer do not get fewer: a container cannot install trust, and the names still need the hosts entry. Caddy keeps its authority's signing key and renews a seven-day intermediate with it, so the key could not be kept offline, against M1-25's decision D3. Compose binds a published port to every address unless each entry names the loopback address. The limiter would see a proxy's address. More than half of M1-25's code and all of its browser verification would be redone, and M1-06 builds on M1-25's test helper. Containers for the applications would move the loopback rule from tested code to configuration, and slow the build and the file watching on macOS by an unmeasured estimate. M1-22's file has the table.
+
+**Found in today's tooling, and recorded for M1-22's review:** the serving commands and `make certs` work on macOS only; the checks workflow installs no Node 26; and M1-22's Draft describes the script as it was before M1-25.
+
+**The database destination assessment,** made on 2026-12-29 and reported to the owner. Administration names a host and a port and leaves the caller's other PostgreSQL client variables in place, so `PGHOSTADDR` or a service can redirect it. Only the setup address is checked. The settings file is executed. The exposure is narrow, because another server must accept the generated local password and the statements are limited to the project's own roles and databases. The recommended correction is small, in `dev/local.sh` with automated tests. The owner then made it a separate task, M1-26, which the next section records. Estimates do not change until the owner accepts them.
+
+### M1-26 added as Draft on 2026-12-29
+
+**The owner's decision.** The correction to the database's destination is a separate, narrow task, M1-26, local database destination safety, immediately before M1-06. M1-06 stays Approved and unpaused, and begins after M1-26 is merged. Its business and security requirements do not change. The task was Draft when this section was written, and the owner approved it later that day, as the next section records.
+
+**Its scope, as the owner set it:** inherited PostgreSQL variables removed from every program that uses a database, with the checked `PGPORT` kept for a new settings file and `COMPOSE_PROJECT_NAME` kept for isolated verification; all three addresses checked for their exact form; a settings file that cannot execute anything; dbmate, sqlx-cli, `psql` and `pg_dump` verified at their installed versions, and kept from loading a file that could put a destination back; and automated tests with stand-ins, synthetic credentials and local fixtures. Changes are limited to `dev/local.sh`, one new backend test file and the README. The tooling's rewrite, Linux, `make setup`, `make doctor`, the shared Compose project and the three experiments stay with M1-22, and the experiments run after M1-23 is merged.
+
+**Verified while drafting, on the founder's computer:** dbmate 2.39.0 has an `--env-file` option and none that loads nothing; sqlx-cli 0.9.1 has `--no-dotenv`; `psql` and `pg_dump` are 18.7. PostgreSQL 18's documentation: with a host and a host address both set, the address is where the client connects; a service file's setting overrides the environment and is overridden by a value given directly. dbmate's documentation: it loads `.env` from its working directory and never overwrites a variable that is already set.
+
+**An independent review of the Draft,** by the `architecture-reviewer` on 2026-12-29, once. Its verdict was "needs changes first", with nothing Critical. Every finding was checked against the code and applied.
+
+| Finding | Correction |
+|---|---|
+| High. The settings file's own `PGPORT` was never checked, so a second host written after the port passed every check | The port is checked wherever it comes from, on every read: one to five digits, no leading zero, 1 to 65535. A criterion and a fault were added |
+| High. The script puts a fixed folder of PostgreSQL's programs ahead of the path, so a stand-in for `psql` would never be chosen on the founder's computer, and the real one could reach the working server | The test's copy of the script replaces that one folder's name, and asserts exactly one difference. Hermetic tests never use the working port. The script gains no switch for tests |
+| Medium. The demonstration for dbmate could not fail, because the only file dbmate finds is the settings file, which the new reader has already checked | The criterion is automated on the stand-in's arguments at dbmate's three starts. The proof with the real dbmate is in check V3, in a scratch folder |
+| Medium. The demonstration for sqlx-cli did not discriminate, because the query macros load `.env` themselves when the code is compiled | The criterion is automated on the stand-in's arguments in both places. Check V4 establishes what the macros and the library read |
+| Medium. The examples for "nothing in the file runs" each held a refused character, so checking and then sourcing would have passed them | A line with no space and no refused character, which runs if sourced, was added, and the fault is "sourced with every check kept" |
+| Medium. The objective claimed more than the task defends | It names what is defended, and a paragraph lists what is trusted: the caller's other environment and path, tracked files, a developer's own Cargo and Docker configuration, and what listens on the loopback port |
+| Medium. The estimate was low against M1-05 and M1-19 | Raised from 3 founder hours and 4 to 7 of Codex to 5, between 4 and 8, and 8 to 12, with about 3 of review |
+| Low. M1-06 adds settings, and would be refused by a list of names it does not extend | Recorded under "Pending after this task", and one sentence for M1-06's status line is proposed to the owner and not applied |
+| Low. Statements about today's code: secrets in arguments are the script's own; the test database's name passes two different checks; the tests use the gate's own `ls_test_` databases | Corrected |
+| Cut, as out of proportion: byte-for-byte tests of lines this task does not touch | Replaced by a comparison with `main` |
+
+`PGPORT` is given to Docker Compose alone, which is the only reader, and to no other program. That matches M1-22's own rule.
+
+**The estimate was proposed with the Draft, and the owner accepted it with the approval:** founder 5 hours, between 4 and 8, Codex 8 to 12 hours, and about 3 of review. The tasks come to 256 founder hours and 147 to 189 of Codex; the totals to 204, 277 and 405; and, because the task comes before M1-06, every checkpoint moves by 5: C from 158 to 163, D and E from 193 to 198, and F from 223 to 228. Section 10 holds them.
+
+### M1-26 approved on 2026-12-29
+
+The owner approved M1-26, with five decisions and three refinements. M1-06 stays Approved, and begins after M1-26 is merged. M1-22 stays Draft, and its three experiments stay after M1-23.
+
+| # | Decision |
+|---|---|
+| P1 | The settings file is read as inert data, and never sourced or executed |
+| P2 | An explicit list of accepted names. Unknown names, duplicates and malformed lines are refused, and a later task extends the list explicitly |
+| P3 | A database password is exactly 48 hexadecimal characters |
+| P4 | The estimate: founder 5 hours, between 4 and 8, Codex 8 to 12 hours, and about 3 of review. Section 10 holds the new totals |
+| P5 | M1-06 is amended to record that it follows M1-26 and adds its six setting names to the list. None of its business or session-security requirements changes |
+
+| Refinement | Applied as |
+|---|---|
+| Docker Compose's own loading of a `.env` file is verified, and stopped if it can undermine the settings or the destination, with `PGPORT` and `COMPOSE_PROJECT_NAME` kept, and with no redesign of Compose | Verified on Compose 5.5.1, below. Compose is started so that it loads no file of its own. One criterion, one fault, and check V7 |
+| Invalid settings are refused before any database modification, with errors that can be acted on and print no secret; an existing settings file is never rewritten; the recovery is documented; generated settings stay compatible; the frontend stays independent | A section of the scope, "Refusals, and files that exist already", four criteria and one fault. M1-06's approved addition of one line for a missing link key is named as that task's own |
+| dbmate's automatic loading is prevented explicitly; sqlx-cli's `--no-dotenv` is used; the real behaviour is verified during feasibility, on disposable resources with synthetic credentials | As the Draft had it, in checks V3 and V4 and two criteria |
+
+**Verified on 2026-12-29, for the first refinement,** on Docker Compose 5.5.1, by rendering its configuration in a scratch folder with nothing started. With `-f dev/compose.yaml`, Compose reads a `.env` beside the Compose file and not the one at the repository's root, so it never reads the settings file. A `COMPOSE_PROJECT_NAME` in that file replaces the Compose file's own name when the caller sets none. A `PGPORT` in it is used only when the environment has none, which the script never allows. `COMPOSE_DISABLE_ENV_FILE=1`, and `--env-file` given an empty file, each stop the loading, with the caller's project name and the port still in effect. Docker's documentation names the project directory as the folder of the first Compose file, puts a variable of the shell above one from the file, and gives `COMPOSE_DISABLE_ENV_FILE` as the supported setting.
+
+**The task as approved** has 31 acceptance criteria, 8 failure scenarios, 7 feasibility checks and 15 deliberate faults, and may change three files: `dev/local.sh`, `backend/tests/tooling.rs` and `README.md`.
+
+**A focused recheck** of the decisions and refinements, by the `architecture-reviewer` on 2026-12-29, followed. It found no blocker and nothing of Critical or High severity. It confirmed by hand every figure of section 10 and of the calendar, the six setting names against M1-06's exact values, the task's 31 criteria, 8 failure scenarios, 7 checks and 15 faults, that each fault names a criterion that would detect it, and that the required tests cover every criterion once. Its findings were checked against the files and corrected:
+
+| Finding | Correction |
+|---|---|
+| Medium. M1-26 said no command changes an existing settings file, and M1-06 adds one line to a file that lacks its link key. A test of the first would have failed once M1-06 was built | M1-26 forbids changing or removing any existing byte, and any change to a refused file. M1-06's one line is added only after the reader has accepted the file. The test's accepted file is one the script itself wrote, so that it holds every line the command would add. M1-06 may change a fixture's setup in M1-26's test, and no assertion |
+| Low. The test was to assert exactly one replacement of the folder of PostgreSQL's programs, which the script names twice | The test asserts the number of replacements |
+| Low. "Nothing is started" on a refusal was stricter than the script, which checks Node's version first, and the gate also reaches `node` and `npm` | The Node check may come first, and stand-ins cover `node` and `npm` |
+| Low. Status sentences: one in section 7, the handoff's baseline for M1-06, and a pointer in M1-06's criterion 42 | Corrected |
+| Advisory. An empty `PGPORT` from the caller means 5432 today, and the Draft refused it | Kept as today |
+| Advisory. Check V7 did not name the password that Compose passes to the container | Added |
+
+**One point is recorded for the owner.** The owner required that an existing settings file is never rewritten automatically. M1-06's approved behaviour adds one line to a file that lacks the link key and changes no other byte. Both stand as written above. If the owner means that M1-06 must not add that line either, M1-06's decision is the one to change, and M1-06 does not begin before the owner has said so. **The owner confirmed the reading on 2026-12-29:** M1-26 never changes an existing settings file; M1-06 may add its one line only after the file has passed validation, keeping every existing byte; and it never replaces a key or changes a refused file.
+
+### M1-26 closed on 2026-12-29
+
+**Reviewed.** Codex ran the seven feasibility checks and implemented M1-26 on its task branch. Claude Code's static review, with the `architecture-reviewer`, found no defect in the script and returned FAIL on one Low finding in the tests: for the setup address two refusals were tested together and not apart. Codex corrected it in the test alone, and the recheck found no required finding. Five optional findings are deferred below.
+
+**Closed on 2026-12-29.** Codex's runtime verification passed all 31 criteria, the 8 failure scenarios, the 15 deliberate faults and the two regression checks for the review's finding, with 127 backend and 60 frontend tests in each of two gates, one of them with hostile PostgreSQL variables. A clean checkout of the implementation commit, `d0dfa3039591f1da47c8e0770f890fd682b68751`, then passed the same 187 tests by name, twice: clean, and with hostile variables and planted `.env` files beside Compose and the backend. It left the schema snapshot and the query metadata unchanged, and touched nothing but its own database project. The committed reader was then run on the founder's existing settings file, read-only and with no real tool reachable, after three synthetic controls, and accepted it. The owner accepted M1-26 on 2026-12-29. The task's "Completion" holds the record. The owner authorized pushing the branch, with the two documentation commits beneath it, and opening a pull request into `main`. The merge is the owner's separate decision.
+
+**The regression baseline is now 127 backend and 60 frontend tests, 187 in all,** by the owner's decision, with all 178 inherited tests kept by name and no assertion changed. M1-06's criterion 42 and the notes in M1-23 and M1-22 carry the new count. No approved scope changed.
+
+**The owner's decisions at acceptance.**
+
+| # | Decision |
+|---|---|
+| 1 | M1-26 and its verified implementation are accepted |
+| 2 | The equivalent technique for deliberate fault 15 is accepted: a stand-in `psql` placed before the checks, in place of a real statement |
+| 3 | Check V6 is required on the committed implementation before publication. It passed |
+| 4 | O1 to O5 are deferred to M1-22, each with when it returns |
+| 5 | The rule that refuses a comment holding a space is kept for now, and reconsidered at M1-22's formal review |
+| 6 | The baseline: 127 backend, 60 frontend, 187 in all, with all 178 inherited tests kept |
+| 7 | The deliberate faults and the two regression checks are not repeated in the clean checkout when the committed files match the verified ones, which they did |
+
+**Deferred by the owner to M1-22, with when each returns.**
+
+| Finding | What it is | Returns |
+|---|---|---|
+| O1 | One assertion of the new tests needs the shell to pass an environment entry named `PG-invalid` through to `awk`. macOS's `sh` does. `dash` is believed to drop it, which would fail that assertion on Linux with the script safe either way. Unverified | M1-22, when the gate first runs on Linux, in its second experiment |
+| O2 | A comment that holds a space is refused, by the rule "a space or a tab anywhere on the line" | The owner keeps the rule for now, and reconsiders it at M1-22's formal review |
+| O3 | Criterion 16 is asserted in part by the automated stand-ins. The runtime verification compared every program's names and values | M1-22, when the tooling's tests are next reworked |
+| O4 | `COMPOSE_DISABLE_ENV_FILE` depends on the Compose version, and no minimum is named. Verified on 5.5.1 | M1-22, with its work on tool versions |
+| O5 | The tests' sandbox: a failure while it is being made leaves a folder of stand-ins, its removal can abort a failing test, and the default-port case writes 5432 into its sandbox | M1-22, with O3 |
+
+**What M1-26 fixes for later tasks.** A setting is read only if its name is on the list, and a task that adds one adds it in three places in the same change: the script, the test and the README. M1-06 adds six, and M1-07 its secret. The settings file is data: a value is literal, and no line may hold a space. A program that uses the database starts after the settings are read, receives no name beginning with `PG` but the two the script gives, and is kept from loading a `.env` file of its own.
+
+**Limitations.** Verified on macOS, on the founder's computer. Linux stays deferred. The protections hold within the trust the task states: the caller's other environment and path, tracked files, a developer's own Cargo and Docker configuration, and what listens on the loopback port.
+
+**M1-06 is next.** It is Approved and not started, and begins from `main` once it holds M1-26.
