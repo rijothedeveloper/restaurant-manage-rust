@@ -1,10 +1,10 @@
 # M1-06: Ordering sessions and request security
 
-Status: Approved by the owner on 2026-12-28. **The pause described next was lifted by the owner on 2026-12-29,** after M1-25 was completed, verified and merged into `main` as `8268fbc1523ca4f58fed42999d0cd7f1edeedd66`. The task stays Approved, and it begins when the owner says so: it starts from `main`, and runs its first feasibility check again before anything else. What follows is the status as it was written while the task was paused. **Paused by the owner later that day:** its first feasibility check stopped the work, because Safari did not return the approved cookie over local HTTP. It resumes when [M1-25](M1-25-trusted-local-https-and-development-domains.md), trusted local HTTPS, is complete, and runs that check again first. The owner approved "Amendment: trusted local HTTPS", below, on 2026-12-28. It stays paused until M1-25 is implemented, verified and merged, and is authorized for implementation by Codex within this scope once resumed. Rewritten on 2026-12-28, after its pre-implementation review and the owner's decisions of that day. The owner split the earlier task in two: this one, and [M1-23](M1-23-cart-management-and-customer-details.md), cart management and customer details. On 2026-12-28 the owner accepted the split, the direction and the exact values under "Exact values", with refinements that are applied below. Later that day the owner approved the challenge sent with a 401, and authorized this task's approval on conditions. One condition was open, the expiry of a private link whose session led to no order, and the owner decided it that day: such a link ends exactly 168 hours after its session was made. With every condition met, the owner approved the task. The file keeps its first name, so that references to it still resolve.
+Status: Approved by the owner on 2026-12-28. **The pause described next was lifted by the owner on 2026-12-29,** after M1-25 was completed, verified and merged into `main` as `8268fbc1523ca4f58fed42999d0cd7f1edeedd66`. The task stays Approved, and it begins when the owner says so: it starts from `main`, and runs its first feasibility check again before anything else. **From 2026-12-29 it follows [M1-26](M1-26-local-database-destination-safety.md), local database destination safety, and begins after that task is merged:** "Amendment: local database destination safety", below, records it, with the six setting names this task adds to M1-26's list. No business or session-security requirement changes. What follows is the status as it was written while the task was paused. **Paused by the owner later that day:** its first feasibility check stopped the work, because Safari did not return the approved cookie over local HTTP. It resumes when [M1-25](M1-25-trusted-local-https-and-development-domains.md), trusted local HTTPS, is complete, and runs that check again first. The owner approved "Amendment: trusted local HTTPS", below, on 2026-12-28. It stays paused until M1-25 is implemented, verified and merged, and is authorized for implementation by Codex within this scope once resumed. Rewritten on 2026-12-28, after its pre-implementation review and the owner's decisions of that day. The owner split the earlier task in two: this one, and [M1-23](M1-23-cart-management-and-customer-details.md), cart management and customer details. On 2026-12-28 the owner accepted the split, the direction and the exact values under "Exact values", with refinements that are applied below. Later that day the owner approved the challenge sent with a 401, and authorized this task's approval on conditions. One condition was open, the expiry of a private link whose session led to no order, and the owner decided it that day: such a link ends exactly 168 hours after its session was made. With every condition met, the owner approved the task. The file keeps its first name, so that references to it still resolve.
 
 | | |
 |---|---|
-| Depends on | M1-05, completed and merged. M1-19 and M1-18, whose contracts it extends. From 2026-12-28, M1-25, which must be completed and merged first |
+| Depends on | M1-05, completed and merged. M1-19 and M1-18, whose contracts it extends. From 2026-12-28, M1-25, which must be completed and merged first. From 2026-12-29, M1-26, which must be completed and merged first |
 | Followed by | M1-23, then M1-22 |
 | Owner's decisions | Decided on 2026-12-28, in four rounds, and recorded below. P-8 is accepted for the values this task uses, the 401's challenge included |
 | Checkpoint | None of the plan's |
@@ -123,6 +123,19 @@ Approved by the owner on 2026-12-28, with M1-25, after feasibility check V1 stop
 **One sentence of "The forged-request check" is replaced.** Trusted origins are the entries of `CORS_ALLOWED_ORIGINS`, and, in the `local` environment, the backend's own origin, as the table above has it for each mode.
 
 Nothing else of this task is changed by the amendment. Its estimate stands: the check that stopped was run once, and is run once more.
+
+## Amendment: local database destination safety
+
+Approved by the owner on 2026-12-29, with [M1-26](M1-26-local-database-destination-safety.md). **No business or session-security requirement of this task changes.** It records one dependency and one consequence for the development tooling.
+
+| What | The amendment |
+|---|---|
+| Order | This task follows M1-26, and begins from `main` once it holds M1-26 |
+| The list of accepted names | M1-26 makes the development script read the settings file as data, and accept only the names on a list. This task adds its six names to that list in `dev/local.sh`: `SESSION_IDLE_SECONDS`, `SESSION_MAX_SECONDS`, `SESSION_RATE_LIMIT_REQUESTS`, `SESSION_RATE_LIMIT_WINDOW_MS`, `REQUEST_BODY_MAX_BYTES` and `PRIVATE_LINK_KEY`. Without them, every command would refuse the file as soon as `make db-up` wrote the link key |
+| M1-26's test | The same six names are added to the list of accepted names in `backend/tests/tooling.rs`. It is an addition to that list. No assertion there changes, and it is not one of this task's four named changes |
+| The values | Each of the six fits the settings file's form as M1-26 has it: decimal digits, and for the key 64 lowercase hexadecimal characters |
+| The link key in an existing file | Unchanged: `make db-up` adds one line for a missing key and changes no other byte, as check V8 has it. M1-26 forbids changing or removing any existing byte of a settings file, and any change to a refused file. The one line added to an accepted file that lacks the key is this task's own, and is made only after M1-26's reader has accepted the file |
+| The baseline | Criterion 42's tests are those `main` holds once it holds M1-26: the 118 and the 60, and the tests M1-26 adds. The count is corrected when M1-26 closes |
 
 ## Three protections, kept apart
 
@@ -506,7 +519,8 @@ The session's row is the first lock taken by anything that touches a session, as
 | New test files under `backend/tests/` | This task's tests |
 | `backend/tests/isolation/catalogue.rs` | The four named changes |
 | `backend/tests/support/`, the tests' start helpers, and the existing test roots | Additions only: the one setting a start now needs, and a line that declares a new test module. **A test's setup may change. Its assertions may not.** Each place is listed in the report. `backend/src/http.rs` has one unit test that builds the error type, whose construction changes with the type and whose assertion does not |
-| `dev/local.sh` | `make db-up` adds a missing key. `make run` removes a hand-set allowlist |
+| `dev/local.sh` | `make db-up` adds a missing key. `make run` removes a hand-set allowlist. By the amendment of 2026-12-29, the six names are added to M1-26's list of accepted names |
+| `backend/tests/tooling.rs`, which M1-26 adds | By the amendment of 2026-12-29: the six names are added to its list of accepted names. A fixture's setup may change with them, and no assertion does |
 | `.env.example` | Placeholders for the six settings |
 
 Nothing else. In particular: nothing under `frontend/`, no change to `backend/src/pricing.rs` or `backend/src/menu/`, no seed change, and no workflow. `README.md` and the design documents are updated by Claude Code from Codex's report.
@@ -595,7 +609,7 @@ Nothing else. In particular: nothing under `frontend/`, no change to `backend/sr
 
 **Earlier work**
 
-42. All 118 backend tests and all 60 frontend tests that pass on `main` once it holds M1-25 are present by name and pass, with no assertion changed but the four named. The count was 112 and 59 when this task was approved. M1-25 added six backend tests and one frontend test, and the count was corrected when it closed, on 2026-12-29.
+42. All 118 backend tests and all 60 frontend tests that pass on `main` once it holds M1-25 are present by name and pass, with no assertion changed but the four named. From 2026-12-29 the tests M1-26 adds are inherited too: see "Amendment: local database destination safety". The count was 112 and 59 when this task was approved. M1-25 added six backend tests and one frontend test, and the count was corrected when it closed, on 2026-12-29.
 43. With no allowlist and no session request, every answer is what it is on `main`. A POST to the public profile or menu, with and without the two headers, is still 404.
 
 **Added by the owner's refinements of 2026-12-28**
