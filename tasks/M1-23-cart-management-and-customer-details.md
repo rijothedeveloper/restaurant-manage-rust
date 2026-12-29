@@ -544,7 +544,7 @@ Nothing else. In particular: no change to `backend/src/pricing.rs` or `backend/s
 **Preliminary requests**
 
 24. A preliminary request for PUT to each of the two routes, asking for `content-type` and `x-ls-request` in any order and letter case, is 204 with each header at its exact value and the credentials header. One asking for GET or POST, or for a third header, is 404.
-25. In Chrome and in Safari on macOS, recorded: from the page on `http://127.0.0.1:5173`, a cart is sent with credentials after the browser's own preliminary request, and its answer is read. From `http://localhost:5173` it is not.
+25. In Chrome and in Safari on macOS, recorded: from the page on `http://127.0.0.1:5173`, a cart is sent with credentials after the browser's own preliminary request, and its answer is read. From `http://localhost:5173` it is not. **From 2026-12-28, by the owner's approval of [M1-25](M1-25-trusted-local-https-and-development-domains.md):** the page is at `https://order.logicshades.test:5173`, and the origin that is refused is `https://order.logicshades.test:5174`. This task's check V1 uses the same addresses.
 
 **Concurrency**
 

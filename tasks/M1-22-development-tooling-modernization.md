@@ -4,7 +4,7 @@ Status: Draft. Not authorized for implementation. Created on 2026-12-28, by the 
 
 | | |
 |---|---|
-| Depends on | M1-06 and M1-23, completed. By the owner's sequence of 2026-12-28, as revised that day when M1-06 was split, it runs after M1-23 and before M1-07. It builds on M1-19, completed and merged |
+| Depends on | M1-06 and M1-23, completed. By the owner's sequence of 2026-12-28, as revised that day when M1-06 was split, it runs after M1-23 and before M1-07. It builds on M1-19, completed and merged, and from 2026-12-28 on M1-25, trusted local HTTPS, which runs before M1-06 |
 | Owner's decisions | Decided on 2026-12-28 and recorded below. None is open |
 | Checkpoint | None of the plan's. Two stage checks inside the task, under D6 |
 | Branch | `task/M1-22-development-tooling-modernization`. Not created |
@@ -66,6 +66,7 @@ Decided by the owner on 2026-12-28, on the Draft's recommendations, with D6 refi
 | R3 | **Rust safety.** Safe Rust wherever practical. Unsafe code is as small as it can be, kept in one place, and every unsafe block states the conditions that make it sound. Process-group ownership, signal handling and clean-up are reviewed independently. A safe wrapper is compared, and preferred if it lowers the risk without adding dependencies for their own sake |
 | R4 | **Maintainability.** A thin `Makefile`. A small tool with one purpose. No abstraction that the work does not need. Frontend and backend stay independent. No development tooling in a production artifact. The tool has automated tests, and its formatting, lint and tests run in the gate |
 | R5 | **Regression protection.** Every applicable guarantee of M1-19 and the whole command interface are kept. The baseline is what `main` holds after M1-05, M1-06 and M1-23. `dev/local.sh` is removed only after equivalence has been shown |
+| R6 | **Trusted local HTTPS, added on 2026-12-28.** Everything [M1-25](M1-25-trusted-local-https-and-development-domains.md) gives the script is kept by the tool, and is part of the matrix its first step corrects: the three checks before a serving command starts, which are a key's permissions, a certificate's expiry and a name's addresses; `make certs`; the certificate settings given to the backend and to Vite; and the development program that ends TLS locally, in place of the shipped one, for the three serving commands. The tool automates the checks before starting, which M1-25 shows by hand. The tool never reads the certificate authority's key, never changes the system trust store or the hosts file, and never turns a certificate check off. The frontend's launcher makes the frontend's own checks with no Rust. How the tool reads a certificate's expiry is decided at this task's review |
 
 ## What `dev/local.sh` does today
 

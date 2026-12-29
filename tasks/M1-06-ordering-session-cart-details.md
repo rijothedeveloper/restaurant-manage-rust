@@ -1,10 +1,10 @@
 # M1-06: Ordering sessions and request security
 
-Status: Approved by the owner on 2026-12-28, and authorized for implementation by Codex within this scope. Rewritten on 2026-12-28, after its pre-implementation review and the owner's decisions of that day. The owner split the earlier task in two: this one, and [M1-23](M1-23-cart-management-and-customer-details.md), cart management and customer details. On 2026-12-28 the owner accepted the split, the direction and the exact values under "Exact values", with refinements that are applied below. Later that day the owner approved the challenge sent with a 401, and authorized this task's approval on conditions. One condition was open, the expiry of a private link whose session led to no order, and the owner decided it that day: such a link ends exactly 168 hours after its session was made. With every condition met, the owner approved the task. The file keeps its first name, so that references to it still resolve.
+Status: Approved by the owner on 2026-12-28. **Paused by the owner later that day:** its first feasibility check stopped the work, because Safari did not return the approved cookie over local HTTP. It resumes when [M1-25](M1-25-trusted-local-https-and-development-domains.md), trusted local HTTPS, is complete, and runs that check again first. The owner approved "Amendment: trusted local HTTPS", below, on 2026-12-28. It stays paused until M1-25 is implemented, verified and merged, and is authorized for implementation by Codex within this scope once resumed. Rewritten on 2026-12-28, after its pre-implementation review and the owner's decisions of that day. The owner split the earlier task in two: this one, and [M1-23](M1-23-cart-management-and-customer-details.md), cart management and customer details. On 2026-12-28 the owner accepted the split, the direction and the exact values under "Exact values", with refinements that are applied below. Later that day the owner approved the challenge sent with a 401, and authorized this task's approval on conditions. One condition was open, the expiry of a private link whose session led to no order, and the owner decided it that day: such a link ends exactly 168 hours after its session was made. With every condition met, the owner approved the task. The file keeps its first name, so that references to it still resolve.
 
 | | |
 |---|---|
-| Depends on | M1-05, completed and merged. M1-19 and M1-18, whose contracts it extends |
+| Depends on | M1-05, completed and merged. M1-19 and M1-18, whose contracts it extends. From 2026-12-28, M1-25, which must be completed and merged first |
 | Followed by | M1-23, then M1-22 |
 | Owner's decisions | Decided on 2026-12-28, in four rounds, and recorded below. P-8 is accepted for the values this task uses, the 401's challenge included |
 | Checkpoint | None of the plan's |
@@ -78,6 +78,51 @@ D4, on repricing and revisions, belongs to M1-23.
 | T9 | **M1-06 is Approved.** M1-23, M1-22 and M1-24 stay Draft |
 
 **Latitude.** The contracts, the acceptance criteria, the security rules, the approved dependencies, the feasibility checks and the stop conditions are fixed. Rust names, the shape of the types, the organisation of modules and tests, and equivalent techniques are Codex's to choose, and each equivalent technique is reported.
+
+## Amendment: trusted local HTTPS
+
+Approved by the owner on 2026-12-28, with M1-25, after feasibility check V1 stopped the work. Until M1-25 is implemented, verified and merged, this task is paused.
+
+**What happened.** V1 ran on 2026-12-29 at 01:43 UTC, with disposable listeners and no change to the repository. The record is `M1-06-V1-cookie-probe-20261229T0143Z.md`, in the owner's verification folder.
+
+- Safari 27.3 did not return the cookie that was set from `http://127.0.0.1:8080`. An ordinary cookie beside it was returned.
+- Chrome 157 stored and returned it, and also sent it to port 5173.
+- The stop rule applied, and the owner chose trusted local HTTPS with separate host names. M1-25 builds it.
+
+**What does not change.** Every business decision of this task. The cookie's name, prefix and attributes. The session's life. The credential. The rule of the forged-request check. The cross-origin rows. The errors, the limits and the private link. The database. Every production requirement. Every automated criterion: the tests start the backend themselves, over plain HTTP on `127.0.0.1`, and keep doing so.
+
+**The local addresses, wherever a browser is involved.**
+
+| Where this task says | Read |
+|---|---|
+| The page on `http://127.0.0.1:5173` | `https://order.logicshades.test:5173` |
+| The backend on `http://127.0.0.1:8080` | `https://api.logicshades.test:8080` |
+| The allowlist under `make dev` | Exactly `https://order.logicshades.test:5173` |
+| The backend's own origin, `http://127.0.0.1:` and its port | For M1-25's development program, which ends TLS locally: `https://api.logicshades.test:` and its port. The name is fixed and is never read from a request. For the shipped program, which the tests run over plain HTTP, it is unchanged. This task builds the own origin for both. M1-25 does not |
+
+**What this replaces.**
+
+| Item | New text |
+|---|---|
+| "The cookie", the bullets "Local development" and "If V1 stops the work" | The same name and attributes are used locally, over HTTPS, set by `https://api.logicshades.test:8080`. The page's host is another host, so it never receives the cookie, and a script there cannot set one the API receives. Nothing is weaker locally than when deployed |
+| V1 | Run again, against M1-25 as built and merged, before V2 to V9. It is the same disposable probe as M1-25's check V2, on the merged commands' certificates and addresses: a response from the API's name sets the cookie, and a credentialed call from the page at `https://order.logicshades.test:5173` returns it, in Chrome and in Safari on macOS. **Stop if** either browser does not store and return it, or sends it to the page's host. The owner then decides. Production's attributes are not changed |
+| V2 | A page on an origin that is not allowed, `https://order.logicshades.test:5174`, calls C7 with credentials and posts to C3. The browser sends the cookie, because it is the same site. The page reads nothing, and the change is refused. **Stop if** the page reads an answer or a session is made |
+| Criterion 35 | **Storing.** After C3 from the page at `https://order.logicshades.test:5173`, the browser holds the cookie for the API's host, with its attributes, and a script on the page cannot read it |
+| Criterion 38 | **A forged request.** A form on a page at `https://order.logicshades.test:5174` posts to C3. The browser sends it with the cookie, because it is the same site. The backend answers 403 and makes no session. A form on a page of another site, at `http://127.0.0.1:5174`, is sent with no cookie, and is refused the same way |
+| Criterion 39 | **Another origin.** From a page at `https://order.logicshades.test:5174`, a credentialed read of C7 cannot be read by the page |
+| Criteria 41 and 51 | **Hosts.** No request to `https://order.logicshades.test:5173` carries the cookie, in either browser. The record says so, and that it is the separation production has |
+| Criterion 52 | **A cookie from the page.** A script on the page sets a cookie named `__Host-ls-o-all-hours` with a well-formed value. It is held for the page's host only and never reaches the API. A C7 from that browser answers as it did before |
+| Criteria 36, 37, 40, 53 and 54 | Unchanged, at the new addresses |
+| Failure scenario 7 | **A browser refuses the cookie over trusted local HTTPS.** The work stops at V1. Nothing is weakened to get past it |
+| Criterion 42, and the baseline | Every backend and frontend test that passes on `main` when this task resumes is present by name and passes, with no assertion changed but the four named. That is the 112 and the 59, and those M1-25 added |
+
+**One criterion is added.**
+
+55. With M1-25's development program, and an authority made inside the test and trusted by the test's client alone, through the helper M1-25 leaves under the tests' support: C3 from `https://api.logicshades.test:` and the port, with the allowlist empty, succeeds; C3 from `http://127.0.0.1:` and the port is 403; the own origin is never taken from the request; and the cookie's text is byte for byte what the shipped program sends over plain HTTP.
+
+**One sentence of "The forged-request check" is replaced.** Trusted origins are the entries of `CORS_ALLOWED_ORIGINS`, and, in the `local` environment, the backend's own origin, as the table above has it for each mode.
+
+Nothing else of this task is changed by the amendment. Its estimate stands: the check that stopped was run once, and is run once more.
 
 ## Three protections, kept apart
 
