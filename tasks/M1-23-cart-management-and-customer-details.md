@@ -559,7 +559,7 @@ Nothing else. In particular: no change to `backend/src/pricing.rs` or `backend/s
 
 **Earlier work**
 
-31. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed but the four named. The count is what `main` holds then: 112 and 59 on 2026-12-28, and more after M1-06.
+31. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed but the four named. The count is what `main` holds then: 112 and 59 on 2026-12-28, 118 and 60 once it holds M1-25, and more after M1-06.
 32. `backend/src/pricing.rs` and `backend/src/menu/` are unchanged.
 
 **Added by the owner's refinements of 2026-12-28**

@@ -114,7 +114,7 @@ Approved by the owner on 2026-12-28, with M1-25, after feasibility check V1 stop
 | Criterion 52 | **A cookie from the page.** A script on the page sets a cookie named `__Host-ls-o-all-hours` with a well-formed value. It is held for the page's host only and never reaches the API. A C7 from that browser answers as it did before |
 | Criteria 36, 37, 40, 53 and 54 | Unchanged, at the new addresses |
 | Failure scenario 7 | **A browser refuses the cookie over trusted local HTTPS.** The work stops at V1. Nothing is weakened to get past it |
-| Criterion 42, and the baseline | Every backend and frontend test that passes on `main` when this task resumes is present by name and passes, with no assertion changed but the four named. That is the 112 and the 59, and those M1-25 added |
+| Criterion 42, and the baseline | Every backend and frontend test that passes on `main` when this task resumes is present by name and passes, with no assertion changed but the four named. That is the 112 and the 59, and those M1-25 added: 118 backend and 60 frontend tests, 178 in all, as verified when M1-25 closed on 2026-12-29 |
 
 **One criterion is added.**
 
@@ -595,7 +595,7 @@ Nothing else. In particular: nothing under `frontend/`, no change to `backend/sr
 
 **Earlier work**
 
-42. All 112 backend tests and all 59 frontend tests that pass on `main` are present by name and pass, with no assertion changed but the four named.
+42. All 118 backend tests and all 60 frontend tests that pass on `main` once it holds M1-25 are present by name and pass, with no assertion changed but the four named. The count was 112 and 59 when this task was approved. M1-25 added six backend tests and one frontend test, and the count was corrected when it closed, on 2026-12-29.
 43. With no allowlist and no session request, every answer is what it is on `main`. A POST to the public profile or menu, with and without the two headers, is still 404.
 
 **Added by the owner's refinements of 2026-12-28**
@@ -700,4 +700,4 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 
 ## How this task moves
 
-**The owner approved this task on 2026-12-28,** with every condition of that approval met. Every feasibility check and stop rule stands, production's cookie security is not weakened, and the regression baseline is 112 backend and 59 frontend tests. Codex runs the feasibility checks, V1 first, implements on the branch above, and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed. M1-23 follows, from `main` once it holds this task.
+**The owner approved this task on 2026-12-28,** with every condition of that approval met. Every feasibility check and stop rule stands, production's cookie security is not weakened, and the regression baseline is 112 backend and 59 frontend tests, which became 118 and 60 when M1-25 closed on 2026-12-29. Codex runs the feasibility checks, V1 first, implements on the branch above, and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed. M1-23 follows, from `main` once it holds this task.

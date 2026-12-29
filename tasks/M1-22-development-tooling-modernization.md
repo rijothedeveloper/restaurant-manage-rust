@@ -1,6 +1,6 @@
 # M1-22: Development tooling modernization
 
-Status: Draft. Not authorized for implementation. Created on 2026-12-28, by the owner's decision to replace `dev/local.sh` with Cargo xtask. Independently reviewed that day, and corrected. The owner then accepted its architecture, its place in the sequence and its planning estimates, settled decisions D1 to D9, and added five requirements. That acceptance is not approval for implementation. Its formal pre-implementation review runs after M1-06 is merged. **Amended on 2026-12-28, when the owner split M1-06:** the task now follows M1-23, its review runs after M1-23 is merged, and it carries the settings-file rule the owner decided for M1-06's link key.
+Status: Draft. Not authorized for implementation. Created on 2026-12-28, by the owner's decision to replace `dev/local.sh` with Cargo xtask. Independently reviewed that day, and corrected. The owner then accepted its architecture, its place in the sequence and its planning estimates, settled decisions D1 to D9, and added five requirements. That acceptance is not approval for implementation. Its formal pre-implementation review runs after M1-06 is merged. **Amended on 2026-12-28, when the owner split M1-06:** the task now follows M1-23, its review runs after M1-23 is merged, and it carries the settings-file rule the owner decided for M1-06's link key. **On 2026-12-29, when M1-25 closed, the owner recorded subjects for an architecture reassessment at that review,** with some smaller points: "For the pre-implementation review", near the end, lists them. Nothing is approved or changed by it.
 
 | | |
 |---|---|
@@ -324,7 +324,7 @@ Cargo xtask is the owner's choice. This records what each alternative would and 
 19. The integration tests still reach the four internal actions, with the name check and `disable`'s output unchanged, and their own environment still holds no setup credential.
 20. The backend tests' elapsed time in the gate is within a quarter of its time before this task, measured on the same machine.
 21. `make check` leaves `db/schema.sql` and `backend/.sqlx/` unchanged, leaves no test database behind after a pass, and removes those left by a run that was killed.
-22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, and more after M1-06 and M1-23. The feasibility report records it.
+22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, 118 and 60 after M1-25, and more after M1-06 and M1-23. The feasibility report records it.
 
 **The built site**
 
@@ -468,6 +468,27 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 - **The backend itself.** Its database library reads the same client variables for whatever its address leaves out. This task keeps them from the backend when a development command starts it. Whether the backend should refuse them itself, however it is started, is a question for M1-21, where it is first deployed. It is not built here.
 - **M1-07** adds the scheduler's local stand-in to the commands that start the backend: `cargo xtask run`, `cargo xtask dev-backend` and `cargo xtask dev`. It adds the generated secret to the settings the tool writes. An existing settings file gains it as the link key does: as a new last line, with no existing line changed.
 - **`README.md`** describes the commands that work. It is updated when this task is merged, and not before.
+
+## For the pre-implementation review
+
+Recorded by the owner on 2026-12-29, when M1-25 closed. **Nothing here is approved or decided.** The task stays Draft, the owner's decisions above stand until the owner changes them, no architecture changes, and the implementation sequence is unchanged. The pre-implementation review takes each point up and puts it to the owner.
+
+**Subjects for an architecture reassessment.**
+
+| Subject | What the review weighs |
+|---|---|
+| Docker Compose, Caddy and Cargo xtask, as alternatives for the development tooling | What each would give and cost for local HTTPS, the two host names, certificate handling and supervision, against the choice recorded under "Alternatives". Caddy was not considered there |
+| Portability to a fresh computer | M1-25 was verified on the founder's computer only. No second computer and no fresh installation of the system's trust was tried, and Linux is unverified |
+| Developer onboarding | What a new developer must install and do by hand before the first command works, and how much of it a tool can check or explain without changing the computer |
+
+**Smaller points for the same review.**
+
+- **A key at mode 400.** M1-25 requires a key's mode to be exactly 600, so a key that only its owner can read, and nobody can write, is refused. Whether the tool should accept it.
+- **`.DS_Store`.** `make certs` refuses to renew while the certificates' folder holds any file but its four, a hidden one included, and Finder leaves a `.DS_Store` in a folder it has opened. Whether that one file can safely be ignored.
+- **A read-only `make doctor`,** from finding O4 of M1-25's implementation review: it reports which tools are present, whether the authority exists and is whole, whether the two names resolve to the loopback address, and whether the certificates are valid, and it changes nothing. It is new scope. A command that installed mkcert, trusted an authority or edited the hosts file is not proposed.
+- **Linux compatibility and readiness for the checks workflow.** With M1-25's own deferrals: one test case assumes it is not run as root, and AWS-LC's requirements for Linux are read from its documentation and not shown by a build.
+- **A renewal cut off between its two renames,** finding O1 of that review: the message should name the folder to restore.
+- **Observed at M1-25's closure:** mkcert asks Homebrew for a path each time it starts on macOS, so `make certs` reaches outside its two folders through mkcert, and may be slow or fail to look anything up offline.
 
 ## How this task moves
 
