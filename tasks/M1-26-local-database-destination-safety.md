@@ -1,6 +1,6 @@
 # M1-26: Local database destination safety
 
-Status: Approved by the owner on 2026-12-29, and authorized for implementation by Codex within this scope. Created on 2026-12-29, by the owner's decision after the early reassessment of M1-22: the database's destination in today's development tooling is corrected before M1-06, in a separate and narrow task. It runs immediately before M1-06, which stays Approved and unpaused and begins after this task is merged. Independently reviewed that day, and corrected. The owner then approved it with five decisions and three refinements, which are applied below, and a focused recheck found no blocker, with one Medium and several smaller corrections, which are applied.
+Status: Completed. Accepted by the owner on 2026-12-29. "Completion", at the end, records the outcome. What follows is the status as it was written before the closure. Approved by the owner on 2026-12-29, and authorized for implementation by Codex within this scope. Created on 2026-12-29, by the owner's decision after the early reassessment of M1-22: the database's destination in today's development tooling is corrected before M1-06, in a separate and narrow task. It runs immediately before M1-06, which stays Approved and unpaused and begins after this task is merged. Independently reviewed that day, and corrected. The owner then approved it with five decisions and three refinements, which are applied below, and a focused recheck found no blocker, with one Medium and several smaller corrections, which are applied.
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@ Status: Approved by the owner on 2026-12-29, and authorized for implementation b
 | Followed by | M1-06, which begins from `main` once it holds this task |
 | Owner's decisions | The task, its place and its required scope, and then decisions P1 to P5 with three refinements, on 2026-12-29 |
 | Checkpoint | None |
-| Branch | `task/M1-26-local-database-destination-safety`. Not created |
+| Branch | `task/M1-26-local-database-destination-safety` |
 | Estimate | Approved by the owner on 2026-12-29, as planning figures: founder 5 hours, between 4 and 8. Codex 8 to 12 hours of working time, which includes its runtime verification. Review about 3 hours |
 
 ## Objective
@@ -266,3 +266,63 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 ## How this task moves
 
 **The owner approved this task on 2026-12-29.** An independent review of the Draft was made that day and its findings are applied, and a focused recheck of the owner's decisions and refinements followed, found no blocker, and its corrections are applied: the plan's section 13 has both. Codex runs the feasibility checks, implements on the branch above, and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed. M1-06 then begins.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-29,** on the acceptance review's verdict, "ready with minor issues". This section records the outcome. When the task was closed, the text above this section was changed in two places only: the status line and the branch's row.
+
+- **Specification commit:** `55b9d95935bb8bdb7faf695da69672f9e7477a15`, "docs: approve M1-26 local database destination safety before ordering sessions". Beneath it is `c3affe284322ae3bfcef9f36550963eb2130a314`, which records M1-25's merge and the reassessment of M1-22. Both were local on `main`, and are published with this task's branch.
+- **Implementation commit:** `d0dfa3039591f1da47c8e0770f890fd682b68751`, "fix(dev): enforce local database destination safety (M1-26)", on the branch `task/M1-26-local-database-destination-safety`. Three paths: `dev/local.sh` and `README.md`, changed, and `backend/tests/tooling.rs`, new. This is the commit that was verified.
+- **What was built.**
+  - `dev/local.sh` grew from 341 to 404 lines. Before any database tool starts, every inherited name beginning with `PG` is listed by `awk` and unset, with `PSQLRC`, and a name the shell cannot unset stops the command. `read_settings` reads `.env` a line at a time, by redirection, accepts the fifteen names, refuses a name given twice and the forbidden characters, and sets each value itself. The file is never sourced. `check_port` and `check_address` then require the port and the three addresses in their exact form. `PGPORT` is a shell variable that is not exported, and is given to Docker Compose alone. `PGPASSWORD` is given to `psql` alone.
+  - dbmate is started with `--env-file /dev/null` at its three starts, sqlx-cli with `--no-dotenv` at both, and Docker Compose with `COMPOSE_DISABLE_ENV_FILE=1` at both.
+  - `backend/tests/tooling.rs` holds nine tests. Seven are hermetic: a copy of the script in a temporary folder, synthetic settings, and stand-ins for Docker, `psql`, dbmate, Cargo, Node and npm that check what they are given and connect to nothing. One asserts that the gate's own environment holds no `PG` name. One makes, disables, enables and removes a test database on the gate's server with a hostile address and service in the caller's environment.
+  - `README.md` gains "Local database settings": the form, the fifteen names and the recovery from each refusal.
+  - No application source, manifest, lock file, migration, schema snapshot, query metadata, frontend file, Compose file or workflow changed.
+- **Feasibility checks.** All seven passed before the branch was made. V2 reproduced the exposure locally: `psql` with the script's own arguments went to another loopback address under `PGHOSTADDR`, and under a service. V3 and V4 showed that dbmate's driver and the backend's database library honour the same variables, that dbmate passes what it loads to `pg_dump`, and that `--env-file /dev/null` and `--no-dotenv` stop each tool's own loading. V7 confirmed Compose's behaviour on 5.5.1. V5 was repeated at runtime on the final script.
+- **Independent review:** Claude Code's static review with the `architecture-reviewer`, on 2026-12-29. Its verdict was FAIL on one Low finding, R1: for the setup address, the role and the scheme are the same word, so two refusals were tested together and not apart. No defect was found in the script. Codex anchored the two replacements in the test, and the recheck found no required finding. Five optional findings, O1 to O5, are deferred below. The committed files are byte for byte the ones reviewed. The review report is not kept in the repository.
+- **Runtime verification by Codex,** on 2026-12-29 from 22:18 to 22:24 UTC, on a copy of the reviewed files with its own database project.
+  - All 31 acceptance criteria, the 8 failure scenarios, the 15 deliberate faults and the two regression checks for R1 were shown, each fault and regression with a passing control, a failing mutant and a restored run.
+  - `make check` passed twice, each time with 127 backend tests (39 in the library, 6 development, 44 foundation, 13 isolation, 16 menu and 9 tooling) and 60 frontend tests, none failed, ignored, skipped or filtered. The second run had fifteen hostile variables in the caller's environment and a hostile `backend/.env`.
+  - All 178 inherited tests are present by name, with no assertion changed. Nine are new.
+  - A `.env` planted beside `dev/compose.yaml`, naming another project and port, changed nothing. `make dev-backend` served from the local database under the hostile variables. With the database stopped, the message of today was given, and it recovered.
+  - The schema snapshot, the query metadata, the migrations, both dependency graphs and every inherited source and test file are unchanged.
+  - **What was fresh, and what was not.** V1 and V5 were run again. For V2, V3, V4 and V7 the exposure itself was shown at feasibility, and the protection at runtime. V6, the founder's own settings file, was shown at feasibility only, against the rules and not the final reader, which is why the owner required it again at closure.
+- **Clean checkout by Claude Code, on 2026-12-29:** in an export of the implementation commit, with its own database project, volume, network and port, a cleared environment and a build from nothing.
+  - **Inputs.** All 155 exported files were compared with the commit first. The three changed files had the reviewed fingerprints, and the other 152 were those of the commit beneath.
+  - **The clean gate.** `make db-up`, `make migrate`, `make seed` twice and `make check` passed, offline, with an empty home folder. The seed wrote 105 rows and then changed nothing. The gate passed with the same 127 backend and 60 frontend tests by name as Codex's.
+  - **The hostile gate.** With the same fifteen kinds of hostile variable in the caller's environment, a `.env` planted beside `dev/compose.yaml` naming another project and port, and a `backend/.env` holding another address and a host address, `make db-up`, `make migrate`, `make seed` and `make check` passed again, with the same 187 tests. No second Compose project was made.
+  - **Afterwards** the schema snapshot, the twelve query metadata files and every other exported file were byte for byte the same. Only the checkout's own container, volume and network were removed. The containers, volumes and networks that existed before, the hosts file, the certificates' and the authority's folders were unchanged.
+- **Check V6 on the committed reader, on 2026-12-29,** as the owner required before publication: read-only, on the founder's existing settings file.
+  - **How.** The committed script, with its fingerprint checked, ran in a temporary folder whose path held only stand-ins for every tool. The script's fixed folder of PostgreSQL's programs was replaced by the stand-ins' folder, twice, and nothing else differed. The settings file was reached through a symbolic link, so no copy was made. The action was one that the script refuses by the database's name after the reader has run, so that nothing is started.
+  - **Controls first.** A valid synthetic file gave no output and an empty stand-in log. An invalid one gave the fixed refusal. A valid one with a valid name reached the `psql` stand-in, which shows that a tool being started would have been seen.
+  - **Result: accepted.** No output, an empty stand-in log, and the file's inode, mode, size and time unchanged. No value was printed, copied or recorded, and no real client, container or application was started.
+- **Not repeated in the clean checkout, by the owner's decision,** because the committed inputs are identical to the ones verified: the 15 deliberate faults and the two regression checks for R1.
+- **The owner's decisions at acceptance, on 2026-12-29.**
+  - **Fault 15 is accepted as an equivalent demonstration:** a stand-in `psql` was placed before the checks, in place of a real statement, and the test of "nothing is started" failed on it.
+  - **V6 is required on the committed implementation before publication,** and passed, above.
+  - **O1 to O5 are deferred to M1-22,** as the table below has them.
+  - **A comment that holds a space stays refused for now.** The rule is reconsidered at M1-22's formal review.
+  - **The settings-file rule, confirmed:** this task never changes an existing settings file. M1-06 may add its one line for a missing link key only after the file has passed these checks, keeping every existing byte, and never replaces a key or changes a refused file.
+- **The regression baseline for later tasks,** by the owner's decision: 127 backend and 60 frontend tests, 187 in all. Criterion 30 above names the 118 and 60 that this task inherited.
+- **Limitations.** Verified on macOS, on the founder's computer, only. Linux stays deferred. The protections hold within "Trusted, and not defended": the caller's other environment and path, tracked files, a developer's own Cargo and Docker configuration, and what listens on the loopback port.
+- **Publication.** On 2026-12-29 the owner authorized pushing this branch, with the two documentation commits beneath it, and opening a pull request into `main`. The merge is the owner's separate decision, and had not been made when this was written.
+
+### Deferred, and when each returns
+
+By the owner's decision of 2026-12-29. Each is recorded in the review, and none blocks this task.
+
+| Finding | What it is | Returns |
+|---|---|---|
+| O1 | One assertion of the new tests needs the shell to pass an environment entry named `PG-invalid` through to `awk`. macOS's `sh` does. `dash` is believed to drop it, which would fail that assertion on Linux with the script safe either way. Unverified | M1-22, when the gate first runs on Linux, in its second experiment |
+| O2 | A comment that holds a space is refused, by the rule "a space or a tab anywhere on the line" | The owner keeps the rule for now, and reconsiders it at M1-22's formal review |
+| O3 | Criterion 16 is asserted in part by the automated stand-ins. The runtime verification compared every program's names and values | M1-22, when the tooling's tests are next reworked |
+| O4 | `COMPOSE_DISABLE_ENV_FILE` depends on the Compose version, and no minimum is named. Verified on 5.5.1 | M1-22, with its work on tool versions |
+| O5 | The tests' sandbox: a failure while it is being made leaves a folder of stand-ins, its removal can abort a failing test, and the default-port case writes 5432 into its sandbox | M1-22, with O3 |
+
+### What later tasks rely on
+
+- **A setting is read only if its name is on the list.** A task that adds a setting adds its name in three places, in the same change: the list in `read_settings` in `dev/local.sh`, `NAMES` in `backend/tests/tooling.rs`, and the list in the README. M1-06 adds six, and M1-07 its generated secret.
+- **The settings file is data.** A value is literal. No line may hold a space, a tab or a carriage return, a comment included, and no value may hold a quotation mark, an apostrophe, a dollar sign, a backtick or a backslash.
+- **A database program receives no name beginning with `PG`,** but the two the script gives. A new tool that uses the database is started after `read_settings`, and is kept from loading a `.env` file of its own.
+- **M1-22** inherits the reader, the names, the checks and the tests, and decides the rest.

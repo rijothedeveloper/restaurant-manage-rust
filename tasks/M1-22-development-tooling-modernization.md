@@ -324,7 +324,7 @@ Cargo xtask is the owner's choice. This records what each alternative would and 
 19. The integration tests still reach the four internal actions, with the name check and `disable`'s output unchanged, and their own environment still holds no setup credential.
 20. The backend tests' elapsed time in the gate is within a quarter of its time before this task, measured on the same machine.
 21. `make check` leaves `db/schema.sql` and `backend/.sqlx/` unchanged, leaves no test database behind after a pass, and removes those left by a run that was killed.
-22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, 118 and 60 after M1-25, and more after M1-06 and M1-23. The feasibility report records it.
+22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, 118 and 60 after M1-25, 127 and 60 after M1-26, and more after M1-06 and M1-23. The feasibility report records it.
 
 **The built site**
 
@@ -483,7 +483,7 @@ Recorded by the owner on 2026-12-29, when M1-25 closed. **Nothing here is approv
 | 4 | **The scope is reassessed at the formal review, with the experiments' results.** Cargo xtask, `signal-hook`, `libc`, unsafe Rust and a Node launcher are not assumed to be necessary. The smallest maintainable solution that keeps the existing guarantees is preferred. So decisions 1, D1, D2 and D4 above, and requirement R3, are open again at that review. The text above is left as it was written |
 | 5 | **The review keeps these requirements:** a read-only `make doctor`; a guided `make setup` that makes no privileged change; onboarding on a fresh computer; Linux and CI compatibility; reproducible tool versions; independent start of the frontend and the backend; protection of the database's destination; the existing guarantees of certificate management; and automated regression tests for the development tooling |
 | 6 | **The sequence is unchanged,** and the task stays Draft |
-| 7 | **The database's destination is taken up earlier,** before M1-06, in a separate task: [M1-26](M1-26-local-database-destination-safety.md), which the owner approved on 2026-12-29. It removes inherited PostgreSQL variables, checks the port and the three addresses, reads the settings file as data in the form of decision D3 with a list of accepted names, and keeps dbmate, sqlx-cli and Docker Compose from loading a `.env` file of their own. This task inherits all of that as built. What stays here: the tooling's shape, Linux, `make setup` and `make doctor`, administration through the container, and a guard against two checkouts sharing one Compose project |
+| 7 | **The database's destination is taken up earlier,** before M1-06, in a separate task: [M1-26](M1-26-local-database-destination-safety.md), which was completed on 2026-12-29. It removes inherited PostgreSQL variables, checks the port and the three addresses, reads the settings file as data in the form of decision D3 with a list of accepted names, and keeps dbmate, sqlx-cli and Docker Compose from loading a `.env` file of their own. This task inherits all of that as built. What stays here: the tooling's shape, Linux, `make setup` and `make doctor`, administration through the container, and a guard against two checkouts sharing one Compose project |
 
 **Why the alternatives were not adopted.**
 
@@ -505,6 +505,18 @@ Recorded by the owner on 2026-12-29, when M1-25 closed. **Nothing here is approv
 
 **Smaller points for the same review.**
 
+- **From M1-26's closure, on 2026-12-29,** deferred to this task by the owner, with when each returns:
+
+  | Finding | What it is | Returns |
+  |---|---|---|
+  | O1 | One assertion of the new tests needs the shell to pass an environment entry named `PG-invalid` through to `awk`. macOS's `sh` does. `dash` is believed to drop it, which would fail that assertion on Linux with the script safe either way. Unverified | M1-22, when the gate first runs on Linux, in its second experiment |
+  | O2 | A comment that holds a space is refused, by the rule "a space or a tab anywhere on the line" | The owner keeps the rule for now, and reconsiders it at M1-22's formal review |
+  | O3 | Criterion 16 is asserted in part by the automated stand-ins. The runtime verification compared every program's names and values | M1-22, when the tooling's tests are next reworked |
+  | O4 | `COMPOSE_DISABLE_ENV_FILE` depends on the Compose version, and no minimum is named. Verified on 5.5.1 | M1-22, with its work on tool versions |
+  | O5 | The tests' sandbox: a failure while it is being made leaves a folder of stand-ins, its removal can abort a failing test, and the default-port case writes 5432 into its sandbox | M1-22, with O3 |
+
+- **The settings file's rules, as M1-26 built them, and inherited here:** the fifteen accepted names, a password of exactly 48 hexadecimal characters, and no space anywhere on a line, a comment included. The owner keeps the last for now and reconsiders it at this review.
+- **Portability notes from M1-26's review:** its tests start the script with `/bin/sh`, and assert that the fixed folder of PostgreSQL's programs appears twice in the script, so a rewrite of that part changes the test. A leading `~` in a hand-written value is literal, where the old sourcing expanded it.
 - **A key at mode 400.** M1-25 requires a key's mode to be exactly 600, so a key that only its owner can read, and nobody can write, is refused. Whether the tool should accept it.
 - **`.DS_Store`.** `make certs` refuses to renew while the certificates' folder holds any file but its four, a hidden one included, and Finder leaves a `.DS_Store` in a folder it has opened. Whether that one file can safely be ignored.
 - **A read-only `make doctor`,** from finding O4 of M1-25's implementation review: it reports which tools are present, whether the authority exists and is whole, whether the two names resolve to the loopback address, and whether the certificates are valid, and it changes nothing. It is new scope. A command that installed mkcert, trusted an authority or edited the hosts file is not proposed.

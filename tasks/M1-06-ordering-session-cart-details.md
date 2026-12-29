@@ -135,7 +135,8 @@ Approved by the owner on 2026-12-29, with [M1-26](M1-26-local-database-destinati
 | M1-26's test | The same six names are added to the list of accepted names in `backend/tests/tooling.rs`. It is an addition to that list. No assertion there changes, and it is not one of this task's four named changes |
 | The values | Each of the six fits the settings file's form as M1-26 has it: decimal digits, and for the key 64 lowercase hexadecimal characters |
 | The link key in an existing file | Unchanged: `make db-up` adds one line for a missing key and changes no other byte, as check V8 has it. M1-26 forbids changing or removing any existing byte of a settings file, and any change to a refused file. The one line added to an accepted file that lacks the key is this task's own, and is made only after M1-26's reader has accepted the file |
-| The baseline | Criterion 42's tests are those `main` holds once it holds M1-26: the 118 and the 60, and the tests M1-26 adds. The count is corrected when M1-26 closes |
+| The baseline | Criterion 42's tests are those `main` holds once it holds M1-26: 127 backend and 60 frontend, 187 in all, which are the 118 and the 60 with the nine tests M1-26 added. Corrected when M1-26 closed, on 2026-12-29 |
+| Where the names go, as M1-26 was built | Three places, in the same change: the list in `read_settings` in `dev/local.sh`; `NAMES` in `backend/tests/tooling.rs`; and the list of accepted names in `README.md`, under "Local database settings", which Claude Code updates from Codex's report. The line for a missing link key is added only after `read_settings` has accepted the file |
 
 ## Three protections, kept apart
 
@@ -609,7 +610,7 @@ Nothing else. In particular: nothing under `frontend/`, no change to `backend/sr
 
 **Earlier work**
 
-42. All 118 backend tests and all 60 frontend tests that pass on `main` once it holds M1-25 are present by name and pass, with no assertion changed but the four named. From 2026-12-29 the tests M1-26 adds are inherited too: see "Amendment: local database destination safety". The count was 112 and 59 when this task was approved. M1-25 added six backend tests and one frontend test, and the count was corrected when it closed, on 2026-12-29.
+42. All 127 backend tests and all 60 frontend tests that pass on `main` once it holds M1-26, 187 in all, are present by name and pass, with no assertion changed but the four named. The nine tests M1-26 added are among them: see "Amendment: local database destination safety". The count was 118 and 60 once `main` held M1-25, and was corrected when M1-26 closed, on 2026-12-29. The count was 112 and 59 when this task was approved. M1-25 added six backend tests and one frontend test, and the count was corrected when it closed, on 2026-12-29.
 43. With no allowlist and no session request, every answer is what it is on `main`. A POST to the public profile or menu, with and without the two headers, is still 404.
 
 **Added by the owner's refinements of 2026-12-28**
@@ -714,4 +715,4 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 
 ## How this task moves
 
-**The owner approved this task on 2026-12-28,** with every condition of that approval met. Every feasibility check and stop rule stands, production's cookie security is not weakened, and the regression baseline is 112 backend and 59 frontend tests, which became 118 and 60 when M1-25 closed on 2026-12-29. Codex runs the feasibility checks, V1 first, implements on the branch above, and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed. M1-23 follows, from `main` once it holds this task.
+**The owner approved this task on 2026-12-28,** with every condition of that approval met. Every feasibility check and stop rule stands, production's cookie security is not weakened, and the regression baseline is 112 backend and 59 frontend tests, which became 118 and 60 when M1-25 closed on 2026-12-29, and 127 and 60 when M1-26 closed that day. Codex runs the feasibility checks, V1 first, implements on the branch above, and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed. M1-23 follows, from `main` once it holds this task.
