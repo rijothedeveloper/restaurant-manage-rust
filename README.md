@@ -92,7 +92,20 @@ Both servers still listen on the loopback address only, and the automated tests 
 
 **Run one `make` command at a time in a folder.** A build that starts while `make prepare` is rewriting the query metadata fails for lack of it. The one exception is `make check`, which may run while `make dev` is running.
 
+### Local database settings
+
 **Keep `.env` with its database.** `.env` is private, is never committed, and holds the passwords of the local database that `make db-up` created. If `.env` is deleted while that database's Docker volume still exists, a new `.env` gets new passwords that the old database does not accept, and `make db-up` stops with "Role setup failed".
+
+The development commands read `.env` as data. Write one `NAME=value` per line. Blank lines and comments beginning with `#` are allowed. Do not use spaces, tabs or carriage returns anywhere. Values are literal and may be empty unless the setting requires a value. Do not quote them or include double quotes, apostrophes, dollar signs, backticks or backslashes.
+
+The four required names are `PGPORT`, `SETUP_DATABASE_URL`, `MIGRATION_DATABASE_URL` and `DATABASE_URL`. The other accepted names are `APP_ENV`, `PORT`, `DB_POOL_MAX`, `DB_ACQUIRE_TIMEOUT_MS`, `HEALTH_TIMEOUT_MS`, `LOG_LEVEL`, `PUBLIC_RATE_LIMIT_REQUESTS`, `PUBLIC_RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_ADDRESSES`, `FRONTEND_DIR` and `CORS_ALLOWED_ORIGINS`.
+
+If a command refuses the file, correct it privately and retry. Never delete the database volume to fix a settings error.
+
+- If inherited PG variables cannot be cleared, run from a clean shell without custom PostgreSQL environment entries.
+- Remove unknown names. Keep only one entry for each name. Correct the reported line using the form above and save with Unix line endings.
+- For a missing or invalid port, restore the database's original port, decimal 1 through 65535 without a leading zero. On first creation only, `make db-up` uses the caller's `PGPORT` or defaults to 5432 when unset or empty.
+- Restore missing or invalid addresses from the original private settings for this database. Each uses the `postgres` scheme, the original 48 lowercase hexadecimal password characters for its role, host `127.0.0.1`, the file's port and exactly `?sslmode=disable`. Setup uses role and database `postgres`. Migration and application use `ls_migrate` and `ls_app` respectively on `logicshades_dev`. If the original credentials are lost, stop and arrange recovery before changing anything.
 
 ### Local HTTPS: one-time setup
 
