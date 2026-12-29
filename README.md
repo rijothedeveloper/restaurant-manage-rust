@@ -4,7 +4,7 @@ A multi-tenant restaurant management and business automation platform for indepe
 
 ## Status
 
-**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan on 2026-12-21. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. **M1 implementation has started.** The first task, M1-01 (backend foundation and local development), is completed and was accepted by the owner on 2026-12-21: a Rust service in `backend/` that starts locally and reports its own health, with its local database setup in `dev/`. The second task, M1-02 (restaurant isolation), is completed and was accepted by the owner on 2026-12-22: the first four tables, with row-level security that keeps one restaurant's data out of another's, and the tests that prove it. The third, M1-18 (HTTP foundation and reliability), is completed and was accepted by the owner on 2026-12-24: one table of error answers, a log line for every failure, and a request limiter for the public pages. The fourth, M1-03 (menu, hours and the public menu), is completed and was accepted by the owner on 2026-12-24: a restaurant's menu and opening hours in six more tables, and the first two business routes, which show a restaurant's public profile and its menu. The fifth, M1-04 (frontend shell and the menu page), is completed and was accepted by the owner on 2026-12-26: the first frontend, in `frontend/`, and the page a customer sees, with the restaurant's hours and menu. The sixth, M1-19 (independent local development), is completed and was accepted by the owner on 2026-12-28: the page and the backend can be run and changed independently on a developer's computer, with the page calling the backend directly under the backend's own cross-origin allowlist. The seventh, M1-05 (pricing and tax), is completed and was accepted by the owner on 2026-12-28: one calculation, in whole cents, of what a cart costs and the tax on it, which every way of ordering will use. Nothing can be ordered yet. The other fifteen task specifications are drafts. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
+**Phase 1 — Product Discovery and Business Requirements is complete.** Parts 1A, 1C, 1D, 1E and 1F are closed, and part 1B (customer validation) is deferred to run alongside development. **Phase 2 — Technical Architecture: part 2A (system architecture) is closed.** The owner approved its decisions on 2026-12-20, except sign-in for owners and administrators, which part 2D decided provisionally. Part 2B (domain and data design) is closed. Part 2C (interfaces and API design) is closed. Part 2D (security and operations) is closed. Part 2E (the M1 implementation plan) is final: the owner approved the plan on 2026-12-21. Phase 0 — engineering environment and project governance — is complete and accepted by the owner. **M1 implementation has started.** The first task, M1-01 (backend foundation and local development), is completed and was accepted by the owner on 2026-12-21: a Rust service in `backend/` that starts locally and reports its own health, with its local database setup in `dev/`. The second task, M1-02 (restaurant isolation), is completed and was accepted by the owner on 2026-12-22: the first four tables, with row-level security that keeps one restaurant's data out of another's, and the tests that prove it. The third, M1-18 (HTTP foundation and reliability), is completed and was accepted by the owner on 2026-12-24: one table of error answers, a log line for every failure, and a request limiter for the public pages. The fourth, M1-03 (menu, hours and the public menu), is completed and was accepted by the owner on 2026-12-24: a restaurant's menu and opening hours in six more tables, and the first two business routes, which show a restaurant's public profile and its menu. The fifth, M1-04 (frontend shell and the menu page), is completed and was accepted by the owner on 2026-12-26: the first frontend, in `frontend/`, and the page a customer sees, with the restaurant's hours and menu. The sixth, M1-19 (independent local development), is completed and was accepted by the owner on 2026-12-28: the page and the backend can be run and changed independently on a developer's computer, with the page calling the backend directly under the backend's own cross-origin allowlist. The seventh, M1-05 (pricing and tax), is completed and was accepted by the owner on 2026-12-28: one calculation, in whole cents, of what a cart costs and the tax on it, which every way of ordering will use. It was merged into `main` that day. The eighth, M1-25 (trusted local HTTPS and development domains), is completed and was accepted by the owner on 2026-12-29: the page and the API are served locally over HTTPS that a browser trusts, at two host names, so that a session cookie behaves locally as it will in production. It needs the one-time setup of a developer's computer that "Local HTTPS: one-time setup" describes. Nothing can be ordered yet. M1-06, ordering sessions and request security, was approved by the owner on 2026-12-28. It is paused: its first check showed that Safari does not accept the session cookie over local HTTP, which is why the owner added M1-25 to run before it. It resumes once M1-25 is merged into `main`. The other sixteen task specifications are drafts. Four tasks were added on 2026-12-28: M1-22, M1-23, M1-24 and M1-25. The owner split M1-06 into two tasks: M1-06, ordering sessions and request security, and M1-23, cart management and customer details. And the owner added M1-24, customer data retention and deletion, which must be complete before any real customer's data is processed. See [HANDOFF.md](HANDOFF.md) for the current state and the next authorized activity.
 
 ## Technology direction
 
@@ -20,6 +20,9 @@ The backend runs on your own computer only. It needs these tools:
 - Node 26, with npm, for the frontend.
 - The PostgreSQL 18 client programs, `psql` and `pg_dump`.
 - `make`.
+- mkcert 1.4.4, for the local HTTPS certificates. It is used once, by `make certs`, and never by `make check`.
+
+**Before the first `make dev` or `make run` on a computer, do "Local HTTPS: one-time setup", below.** `make check` and the database commands need none of it.
 
 From the repository root:
 
@@ -29,16 +32,17 @@ make migrate    # apply migrations and rewrite db/schema.sql
 make prepare    # rewrite the stored query metadata in backend/.sqlx
 make seed       # load the three demonstration restaurants, with their menus and hours
 make check      # formatting, Clippy, the query check, every test, the schema comparison, and the frontend's checks
-make run        # build the frontend, then start the backend on 127.0.0.1:8080
-make dev        # for development: the page on 127.0.0.1:5173 and the backend on 127.0.0.1:8080, together
+make certs      # make or renew the two local HTTPS certificates, after the one-time setup
+make run        # build the frontend, then serve it and the API at https://api.logicshades.test:8080
+make dev        # for development: the page at https://order.logicshades.test:5173 and the API at https://api.logicshades.test:8080, together
 ```
 
 `make prepare` is needed only after a checked query or the schema changes, and `make seed` only once: a second run changes nothing and says so. `make check` verifies and never rewrites a file.
 
-In a second terminal, or in a browser:
+With `make run` going, in a second terminal or in a browser:
 
 ```sh
-curl -i http://127.0.0.1:8080/health
+curl -i https://api.logicshades.test:8080/health
 ```
 
 A healthy backend answers 200 with `{"status":"ok"}`. Any other path, such as `/healthz`, answers 404. To see it report an outage, leave the backend running, run `make db-down`, and ask again: it answers 503 after two seconds. Run `make db-up` and it answers 200 again without a restart. Stop the backend with Ctrl+C.
@@ -46,8 +50,8 @@ A healthy backend answers 200 with `{"status":"ok"}`. Any other path, such as `/
 After `make seed`, a restaurant's public profile and menu can be read with its public code. The seed's codes are `all-hours`, `night-owl` and `closed-cafe`:
 
 ```sh
-curl -i http://127.0.0.1:8080/api/v1/o/all-hours
-curl -i http://127.0.0.1:8080/api/v1/o/all-hours/menu
+curl -i https://api.logicshades.test:8080/api/v1/o/all-hours
+curl -i https://api.logicshades.test:8080/api/v1/o/all-hours/menu
 ```
 
 The first answers with the restaurant's name, its location, its weekly hours and whether it can take an order now. The second answers with the menu, by category, with every price as cents and as display text. An unknown code answers 404. Both routes share one request limit of 120 a minute for an address, and answer 429 past it.
@@ -55,9 +59,9 @@ The first answers with the restaurant's name, its location, its weekly hours and
 The same restaurants have a page. With `make run` going, open one in a browser:
 
 ```
-http://127.0.0.1:8080/o/all-hours
-http://127.0.0.1:8080/o/night-owl
-http://127.0.0.1:8080/o/closed-cafe
+https://api.logicshades.test:8080/o/all-hours
+https://api.logicshades.test:8080/o/night-owl
+https://api.logicshades.test:8080/o/closed-cafe
 ```
 
 The page shows the restaurant, whether it is taking orders, today's hours with the week's hours behind "View all hours", and the menu. Nothing can be ordered from it yet. A code no restaurant has shows a not-found page. `make run` builds the page each time it starts, into `frontend/dist/`, which is not committed.
@@ -65,10 +69,12 @@ The page shows the restaurant, whether it is taking orders, today's hours with t
 **For development, run the page and the backend independently.** `make dev` starts both, and Ctrl+C stops both. In two terminals, `make dev-frontend` and `make dev-backend` start one each. Open the page on the development server:
 
 ```
-http://127.0.0.1:5173/o/all-hours
+https://order.logicshades.test:5173/o/all-hours
 ```
 
-A change to a frontend file appears in the browser at once, with no build and no backend restart. The page calls the backend directly, at `http://127.0.0.1:8080`, and the backend lets exactly the origin `http://127.0.0.1:5173` read its answers. So use that address and not `localhost`, which the backend refuses. Here the backend is an API only: a page or a file on port 8080 answers 404. `make dev-frontend` needs only Node 26: no database, no Docker and no `.env`. These commands are verified on macOS only.
+A change to a frontend file appears in the browser at once, with no build and no backend restart. The page calls the backend directly, at `https://api.logicshades.test:8080`, and the backend lets exactly the origin `https://order.logicshades.test:5173` read its answers. So use those two names. The loopback address and `localhost` are refused by the browser, because each certificate names one host only, and that is intended: never continue past a certificate warning. Here the backend is an API only: a page or a file on port 8080 answers 404. `make dev-frontend` needs Node 26 and the page's certificate: no database, no Docker and no `.env`. These commands are verified on macOS only.
+
+Both servers still listen on the loopback address only, and the automated tests still use plain HTTP there, so `make check` needs no certificate. The program that is shipped holds no TLS code: locally a small development-only program ends TLS in front of the same service.
 
 | Command | What it does |
 |---|---|
@@ -78,14 +84,106 @@ A change to a frontend file appears in the browser at once, with no build and no
 | `make prepare` | Regenerates the query metadata in `backend/.sqlx/` from the migrated local database. It is the only command that writes it. Commit the result with the change that needed it |
 | `make seed` | Loads three demonstration restaurants and their four locations, with their menus and weekly hours, as the migration role. One of the three has no hours, to show a restaurant that is closed. It can be repeated |
 | `make check` | Runs every check, on a freshly migrated template database. It is the gate a task must pass. It never writes the snapshot or the metadata, and fails when either is out of date. It then installs the frontend's packages from the lock file with `npm ci`, and lints, type-checks, tests and builds the frontend. It needs Node 26, and says so when it is missing |
-| `make run` | Installs the frontend's packages when they are not installed, builds the frontend, and runs the backend, which serves the page |
+| `make certs` | Makes or renews the two local certificates, one for each host name, in `~/.config/logicshades/dev-tls/`. It needs the authority that the one-time setup made, and never makes, trusts, replaces or removes an authority itself. If it fails, the certificates in place are kept |
+| `make run` | Installs the frontend's packages when they are not installed, builds the frontend, and serves the page and the API over HTTPS at `https://api.logicshades.test:8080`. It checks the API's certificate and name first |
 | `make dev` | Starts the development server for the page and the backend as an API, and supervises them: if either stops, the other is stopped and the command says which ended. It needs what both of the next two need |
-| `make dev-frontend` | Installs the frontend's packages when they are missing or older than the lock file, and starts Vite's development server on `127.0.0.1:5173`. It reads no `.env` and passes no database setting on |
-| `make dev-backend` | Runs the backend on `127.0.0.1:8080` as an API only, allowing the origin `http://127.0.0.1:5173`. It needs `.env` and the database, and nothing of Node |
+| `make dev-frontend` | Installs the frontend's packages when they are missing or older than the lock file, and starts Vite's development server at `https://order.logicshades.test:5173`, listening on `127.0.0.1`. It checks the page's certificate and name first. It reads no `.env` and passes no database setting on |
+| `make dev-backend` | Serves the API only at `https://api.logicshades.test:8080`, listening on `127.0.0.1`, allowing the origin `https://order.logicshades.test:5173`. It checks the API's certificate and name first. It needs `.env` and the database, and nothing of Node |
 
 **Run one `make` command at a time in a folder.** A build that starts while `make prepare` is rewriting the query metadata fails for lack of it. The one exception is `make check`, which may run while `make dev` is running.
 
 **Keep `.env` with its database.** `.env` is private, is never committed, and holds the passwords of the local database that `make db-up` created. If `.env` is deleted while that database's Docker volume still exists, a new `.env` gets new passwords that the old database does not accept, and `make db-up` stops with "Role setup failed".
+
+### Local HTTPS: one-time setup
+
+The page and the API are served locally over HTTPS that the browser trusts, at two host names: `order.logicshades.test` for the page and `api.logicshades.test` for the API. That is what makes a browser treat a session cookie locally as it will in production. It needs four steps, once, on each computer. They are written for macOS.
+
+**Each developer makes an authority of their own.** Nothing in these steps is copied from another person or from the repository: no authority, no key and no certificate. Never commit any of them, and never send the authority's key to anyone.
+
+**No `make` command does steps 1 to 3.** They change the computer, so a person does them, deliberately.
+
+1. **Install mkcert.**
+
+   ```sh
+   brew install mkcert
+   mkcert -version        # v1.4.4
+   ```
+
+2. **Make your authority, in its own folder, and trust it.** The folder is for this project alone. The command asks for your macOS password, because it adds the authority to the system's trust store.
+
+   ```sh
+   mkdir -p -m 700 "$HOME/.config/logicshades"
+   mkdir -m 700 "$HOME/.config/logicshades/mkcert"
+   CAROOT="$HOME/.config/logicshades/mkcert" TRUST_STORES=system mkcert -install
+   ls "$HOME/.config/logicshades/mkcert"        # rootCA-key.pem  rootCA.pem
+   ```
+
+   Always give `CAROOT` as above. A bare `mkcert` command would quietly make a second authority in mkcert's own default folder. `TRUST_STORES=system` keeps mkcert from touching Firefox's or Java's stores.
+
+3. **Point the two names at this computer.** First see that neither is there already, then add one line, then check it.
+
+   ```sh
+   grep -n 'logicshades\.test' /etc/hosts        # prints nothing
+   sudo sh -c 'printf "127.0.0.1 order.logicshades.test api.logicshades.test\n" >> /etc/hosts'
+   dscacheutil -q host -a name order.logicshades.test        # ip_address: 127.0.0.1, and no other address
+   dscacheutil -q host -a name api.logicshades.test
+   ```
+
+4. **Make the two certificates.**
+
+   ```sh
+   make certs
+   ```
+
+   It prints the last day of each. They are in `~/.config/logicshades/dev-tls/`, one certificate and one key for each name, and each certificate names its one host and nothing else.
+
+Then start the database as above, and `make dev` or `make run`. Chrome and Safari both trust the authority through the system's store. Firefox is not set up by these steps.
+
+**What the commands insist on.** A serving command refuses to start, with a message that names the fix, unless all of this holds:
+
+- Each certificate and each key is an ordinary file in `~/.config/logicshades/dev-tls/`, and not a symbolic link. A linked file is reported as missing.
+- Each key's mode is exactly 600. A key at mode 400 is refused too: `chmod 600` on it, or `make certs`, puts it right.
+- Each key belongs to its certificate, and each certificate names its one host and has not expired.
+- Each name resolves to `127.0.0.1` and to nothing else.
+
+`make certs` also needs `~/.config/logicshades/dev-tls/` to be a real folder, not a symbolic link, that holds its four files and nothing else. And `make run` always serves on port 8080, whatever `PORT` is set to.
+
+**What the authority's key is.** `rootCA-key.pem` can sign a certificate for any name that this computer's browsers will then accept. Keep it private. The servers never read it: each holds only the key for its own name.
+
+**Keeping the authority's key offline, which is optional.** Once `make certs` has run, nothing needs the authority's key until the next renewal. You may move `rootCA-key.pem` out of `~/.config/logicshades/mkcert/` to storage that is encrypted and not on the computer. Leave `rootCA.pem` where it is.
+
+**Renewing.** A certificate lasts 2 years and 3 months. A serving command warns when either has fewer than 30 days left, and refuses to start once one has expired.
+
+```sh
+make certs
+```
+
+Put the authority's key back first if you moved it away, and move it away again afterwards. While it is away, `make certs` stops and says so, and the certificates in place keep working. If `make certs` fails, the old certificates are left exactly as they were.
+
+**If a renewal was cut off,** by a power loss for example, `make certs` may say "Check for a running or interrupted make certs." Look in `~/.config/logicshades/dev-tls.renew/`. If it holds a folder `old` and `~/.config/logicshades/dev-tls` is missing, move `old` back to `~/.config/logicshades/dev-tls`. Then remove the `dev-tls.renew` folder and run `make certs` again.
+
+**If `make certs` says "Move unrelated files out of ~/.config/logicshades/dev-tls/ before renewal."** The folder may hold only its four files, and a hidden file counts. On macOS the usual cause is a `.DS_Store`, which Finder leaves behind when the folder is opened in it. The refusal changed nothing, and `make dev` and `make run` keep working meanwhile. See what is there, remove the stray file, and run `make certs` again:
+
+```sh
+ls -A "$HOME/.config/logicshades/dev-tls"        # the four .pem files, and whatever else is there
+rm "$HOME/.config/logicshades/dev-tls/.DS_Store"
+make certs
+```
+
+Move any other file out of the folder in the same way. Looking at the folder from a terminal leaves no `.DS_Store`.
+
+**Undoing the setup,** in this order. The trust must be removed while the authority's certificate still exists.
+
+```sh
+CAROOT="$HOME/.config/logicshades/mkcert" TRUST_STORES=system mkcert -uninstall   # removes the trust, and keeps the files
+rm -rf "$HOME/.config/logicshades/dev-tls"      # the two certificates and their keys
+rm -rf "$HOME/.config/logicshades/mkcert"       # the authority and its key, for good
+brew uninstall mkcert
+```
+
+Then remove the one line that names `order.logicshades.test` and `api.logicshades.test` from `/etc/hosts`, with an editor run as an administrator. After this, both browsers refuse the two addresses, which is the proof that the trust is gone.
+
+**On another computer, or for another developer,** repeat the four steps there. Nothing is carried over.
 
 ## Who does what
 
@@ -113,7 +211,7 @@ A change to a frontend file appears in the browser at once, with no build and no
 | `db/` | The dbmate migrations, and the generated schema snapshot |
 | `dev/` | Local development: the database container, the roles, the seed data and the script behind the `make` commands |
 | `Makefile` | The local commands: `db-up`, `db-down`, `migrate`, `prepare`, `seed`, `run`, `check` |
-| `tasks/` | Task specifications for Codex, one file each. M1-01, M1-02, M1-18, M1-03, M1-04, M1-19 and M1-05 are completed. The rest are drafts awaiting approval, including M1-20 and M1-21, added on 2026-12-27, and M1-22, added on 2026-12-28 |
+| `tasks/` | Task specifications for Codex, one file each. M1-01, M1-02, M1-18, M1-03, M1-04, M1-19, M1-05 and M1-25 are completed. M1-06 is approved. The rest are drafts awaiting approval, including M1-20 and M1-21, added on 2026-12-27, and M1-22, M1-23 and M1-24, added on 2026-12-28 |
 | `reviews/` | Requirements review records |
 | `.claude/agents/` | Claude Code subagents |
 | `.claude/skills/` | Claude Code skills |

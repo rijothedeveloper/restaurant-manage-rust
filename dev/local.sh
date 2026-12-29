@@ -21,12 +21,123 @@ EOF
 fi
 
 case "$1" in
-check|dev|dev-frontend)
+check|dev|dev-frontend|run)
     if ! node -e 'process.exit(process.versions.node.split(".")[0] === "26" ? 0 : 1)' 2>/dev/null; then
         echo "Node.js 26 is required. Install Node.js 26 and run make $1 again." >&2
         exit 1
     fi ;;
 esac
+
+order=order.logicshades.test
+api=api.logicshades.test
+tls_dir=$HOME/.config/logicshades/dev-tls
+fail() { echo "$1" >&2; exit 1; }
+
+check_files() {
+    [ -f "$1/$2.pem" ] && [ ! -L "$1/$2.pem" ] || fail "Missing certificate for $2. Run make certs."
+    [ -f "$1/$2-key.pem" ] && [ ! -L "$1/$2-key.pem" ] || fail "Missing key for $2. Run make certs."
+    [ "$(/usr/bin/stat -f '%Lp' "$1/$2-key.pem" 2>/dev/null)" = 600 ] ||
+        fail "Protect the key for $2 with mode 600 or run make certs."
+}
+
+check_certificate() {
+    cert=$1/$2.pem
+    details=$(/usr/bin/openssl x509 -in "$cert" -noout -text 2>/dev/null) ||
+        fail "Cannot read certificate for $2. Run make certs."
+    # macOS LibreSSL prints the entire SAN list on one line. Compare literally.
+    printf '%s\n' "$details" | awk -v name="$2" '
+        /X509v3 Subject Alternative Name:/ {
+            count++; getline; sub(/^[[:space:]]+/, ""); valid = ($0 == "DNS:" name)
+        }
+        END { exit !(count == 1 && valid) }
+    ' || fail "Certificate must name only $2. Run make certs."
+    /usr/bin/openssl x509 -in "$cert" -noout -checkend 0 >/dev/null 2>&1 ||
+        fail "Expired certificate for $2. Run make certs."
+    public=$(/usr/bin/openssl x509 -in "$cert" -noout -pubkey 2>/dev/null) &&
+        actual=$(/usr/bin/openssl pkey -in "$1/$2-key.pem" -passin pass: -pubout 2>/dev/null) &&
+        [ -n "$actual" ] && [ "$actual" = "$public" ] ||
+        fail "Invalid or mismatched key for $2. Run make certs."
+    /usr/bin/openssl x509 -in "$cert" -noout -checkend 2592000 >/dev/null 2>&1 ||
+        echo "Certificate for $2 expires in fewer than 30 days. Run make certs." >&2
+}
+
+check_hosts() {
+    for name do check_files "$tls_dir" "$name"; done
+    for name do check_certificate "$tls_dir" "$name"; done
+    for name do
+        addresses=$(/usr/bin/dscacheutil -q host -a name "$name" 2>/dev/null) &&
+            printf '%s\n' "$addresses" | awk '
+                /^(ip_address|ipv6_address):/ { seen++; if (NF != 2 || $2 != "127.0.0.1") bad=1 }
+                END { exit !(seen && !bad) }
+            ' || fail "Set the hosts entry for $name to 127.0.0.1 only."
+    done
+}
+
+make_certs() {
+    umask 077
+    export CAROOT="$HOME/.config/logicshades/mkcert" TRUST_STORES=system
+    setup='Install mkcert, create and trust the dedicated authority as described in the README, then run make certs.'
+    command -v mkcert >/dev/null || fail "$setup"
+    root=$(mkcert -CAROOT 2>/dev/null) && [ "$root" = "$CAROOT" ] &&
+        [ -f "$root/rootCA.pem" ] || fail "$setup"
+    [ -f "$root/rootCA-key.pem" ] ||
+        fail 'The signing key is away. Put it back to renew, then run make certs.'
+
+    [ ! -L "$tls_dir" ] || fail 'Remove the symbolic link at ~/.config/logicshades/dev-tls/ first.'
+    if [ -e "$tls_dir" ]; then
+        [ -d "$tls_dir" ] && [ -r "$tls_dir" ] && [ -x "$tls_dir" ] ||
+            fail 'Check ~/.config/logicshades/dev-tls/ and retry make certs.'
+        # Renewal may replace only the four managed files.
+        for file in "$tls_dir"/* "$tls_dir"/.[!.]* "$tls_dir"/..?*; do
+            [ -e "$file" ] || [ -L "$file" ] || continue
+            case "${file##*/}" in
+                "$order.pem"|"$order-key.pem"|"$api.pem"|"$api-key.pem")
+                    if [ -f "$file" ] && [ ! -L "$file" ]; then continue; fi ;;
+            esac
+            fail 'Move unrelated files out of ~/.config/logicshades/dev-tls/ before renewal.'
+        done
+    fi
+
+    # A private sibling also serializes renewals. Never discard an interrupted backup.
+    stage=$tls_dir.renew
+    mkdir "$stage" 2>/dev/null || fail 'Check for a running or interrupted make certs.'
+    trap 'rm -rf "$stage/new"; rmdir "$stage" 2>/dev/null || :' EXIT
+    trap 'exit 1' INT TERM HUP
+    mkdir "$stage/new" 2>/dev/null || fail 'Check folder permissions and retry make certs.'
+    for name in "$order" "$api"; do
+        result=$(mkcert -cert-file "$stage/new/$name.pem" -key-file "$stage/new/$name-key.pem" "$name" 2>&1) ||
+            fail "Cannot issue certificate for $name. Check the authority and retry make certs."
+        case "$result" in *"not installed"*|*"not trusted"*) echo 'The local authority is not trusted. See the README.' >&2;; esac
+        chmod 600 "$stage/new/$name-key.pem" 2>/dev/null || fail "Cannot protect the key for $name. Retry make certs."
+        check_files "$stage/new" "$name"
+        check_certificate "$stage/new" "$name"
+        expiry=$(/usr/bin/openssl x509 -in "$stage/new/$name.pem" -noout -enddate)
+        echo "$name expires ${expiry#*=}"
+    done
+    # Defer interrupts during the two renames. Roll back if publishing fails.
+    trap '' INT TERM HUP
+    if [ -e "$tls_dir" ]; then
+        mv "$tls_dir" "$stage/old" 2>/dev/null || fail 'Cannot back up certificates. Check permissions.'
+    fi
+    if ! mv "$stage/new" "$tls_dir" 2>/dev/null; then
+        if [ -d "$stage/old" ]; then
+            mv "$stage/old" "$tls_dir" 2>/dev/null ||
+                fail 'Restore the backup from ~/.config/logicshades/dev-tls.renew/old before retrying.'
+        fi
+        fail 'Cannot publish certificates. Check permissions and retry make certs.'
+    fi
+    if [ -d "$stage/old" ]; then
+        for name in "$order" "$api"; do
+            rm -f "$stage/old/$name.pem" "$stage/old/$name-key.pem" 2>/dev/null
+        done
+        rmdir "$stage/old" 2>/dev/null
+    fi
+}
+
+if [ "$1" = certs ]; then
+    make_certs
+    exit
+fi
 
 install_frontend() {
     unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL DATABASE_URL
@@ -44,6 +155,7 @@ start_frontend() {
 }
 
 if [ "$1" = dev-frontend ]; then
+    check_hosts "$order"
     (install_frontend)
     start_frontend
 fi
@@ -76,10 +188,23 @@ migrate() {
     fi
 }
 
+case "$1" in
+dev|dev-backend|run)
+    unset CAROOT TRUST_STORES TLS_CERT_FILE TLS_KEY_FILE
+    if [ "$1" = dev ]; then check_hosts "$order" "$api"; else check_hosts "$api"; fi ;;
+esac
+
+serve_backend() {
+    export TLS_CERT_FILE="$tls_dir/$api.pem" TLS_KEY_FILE="$tls_dir/$api-key.pem"
+    echo "API https://$api:8080"
+    cd backend
+    SQLX_OFFLINE=true exec cargo run --locked --example development
+}
+
 start_backend() {
     unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL
-    cd backend
-    CORS_ALLOWED_ORIGINS=http://127.0.0.1:5173 PORT=8080 FRONTEND_DIR=/dev/null SQLX_OFFLINE=true exec cargo run --locked
+    export CORS_ALLOWED_ORIGINS="https://$order:5173" PORT=8080 FRONTEND_DIR=/dev/null
+    serve_backend
 }
 
 stop_dev() {
@@ -155,8 +280,8 @@ run)
         fi
         npm run build
     )
-    cd backend
-    SQLX_OFFLINE=true exec cargo run --locked
+    export PORT=8080 CORS_ALLOWED_ORIGINS= FRONTEND_DIR=../frontend/dist
+    serve_backend
     ;;
 check)
     admin -c 'SELECT 1' >/dev/null 2>&1 || offline

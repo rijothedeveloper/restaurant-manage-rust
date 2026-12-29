@@ -23,15 +23,30 @@ pub struct Config {
     pub log_level: tracing::Level,
 }
 
+// Selected by the executable, never by an environment setting.
+pub enum OriginRule {
+    Loopback,
+    Development,
+}
+
 impl Config {
     pub fn load() -> Result<Self, Invalid> {
-        Self::parse(|name| match env::var(name) {
+        Self::load_for(OriginRule::Loopback)
+    }
+    pub(crate) fn load_for(rule: OriginRule) -> Result<Self, Invalid> {
+        Self::parse_for(rule, |name| match env::var(name) {
             Ok(v) => Ok(Some(v)),
             Err(env::VarError::NotPresent) => Ok(None),
             Err(_) => Err(Invalid(name)),
         })
     }
     pub fn parse(
+        get: impl Fn(&'static str) -> Result<Option<String>, Invalid>,
+    ) -> Result<Self, Invalid> {
+        Self::parse_for(OriginRule::Loopback, get)
+    }
+    fn parse_for(
+        rule: OriginRule,
         get: impl Fn(&'static str) -> Result<Option<String>, Invalid>,
     ) -> Result<Self, Invalid> {
         if get("APP_ENV")?.as_deref() != Some("local") {
@@ -63,14 +78,18 @@ impl Config {
         };
         let origins = get("CORS_ALLOWED_ORIGINS")?.unwrap_or_default();
         let mut cors_allowed_origins = Vec::new();
+        let (prefix, default_port) = match rule {
+            OriginRule::Loopback => ("http://127.0.0.1:", 80),
+            OriginRule::Development => ("https://order.logicshades.test:", 443),
+        };
         if !origins.is_empty() {
             for origin in origins.split(',') {
                 let port = origin
-                    .strip_prefix("http://127.0.0.1:")
+                    .strip_prefix(prefix)
                     .and_then(|s| s.parse::<u16>().ok())
                     .ok_or(Invalid("CORS_ALLOWED_ORIGINS"))?;
-                // Browsers omit HTTP's default port, but local entries require an explicit port.
-                if matches!(port, 0 | 80) || origin != format!("http://127.0.0.1:{port}") {
+                // Browsers omit the default port, but local entries require an explicit port.
+                if port == 0 || port == default_port || origin != format!("{prefix}{port}") {
                     return Err(Invalid("CORS_ALLOWED_ORIGINS"));
                 }
                 cors_allowed_origins.push(origin.to_owned());

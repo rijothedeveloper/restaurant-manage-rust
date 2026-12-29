@@ -4,7 +4,7 @@ Status: Draft. Awaiting the owner's approval. Not authorized for implementation.
 
 | | |
 |---|---|
-| Depends on | M1-06, M1-07 |
+| Depends on | M1-23, M1-07. M1-23 is the cart and details half of M1-06, split by the owner on 2026-12-28. The plan's section 13, "M1-06 reviewed and split on 2026-12-28", records what this task now adds to the quote: its statuses beyond current and superseded, the first-confirmation time, the confirmed details version and the recorded outcome |
 | Owner's decisions | P-2 approved, for the simulated M1 demonstration only. P-4 approved as modified. P-5 approved provisionally. P-8 pending for this task. It is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use. P-10 approved. P-11 approved, for the simulated M1 demonstration only. P-13 approved. Recorded in the plan's section 12. This task cannot be approved until P-8 is settled for the parts it uses |
 | Checkpoint | None |
 | Estimate | Founder 15 hours. Codex about 5 hours of working time. Review about 1 hour, more for a correction round. The founder's hours already include approving the task and reading the review. Codex's and the review's time are not founder hours and are not added |

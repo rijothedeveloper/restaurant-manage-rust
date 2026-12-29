@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24, and merged into `main` that day. **M1-04 is Completed,** accepted by the owner on 2026-12-26. **M1-05 is Approved,** by the owner on 2026-12-26. **M1-19, added on 2026-12-27, is Approved,** by the owner that day, and is built before M1-05. Its implementation was paused by the owner later that day for a revision, and the owner approved the revised specification that day. Codex stays paused until the owner says it may resume. **M1-06 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18, M1-03 and M1-04 have been built and run.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24, and merged into `main` that day. **M1-04 is Completed,** accepted by the owner on 2026-12-26. **M1-19, added on 2026-12-27, is Completed,** accepted by the owner on 2026-12-28. **M1-05 is Completed,** accepted by the owner on 2026-12-28 and merged into `main` that day. **M1-06 is Approved,** by the owner on 2026-12-28, **and paused:** its first feasibility check stopped the work that day, and the owner added **M1-25,** trusted local HTTPS and development domains, which runs before it and which the owner **approved** that day. **M1-25 is Completed,** accepted by the owner on 2026-12-29, and M1-06 resumes once `main` holds it. **M1-07 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. On 2026-12-28 the owner split M1-06 in two, which added **M1-23,** also Draft. Later that day the owner added **M1-24,** customer data retention and deletion, Draft, which must be complete before any real customer's data is processed. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18, M1-03, M1-04, M1-19 and M1-05 have been built and run.
 
 ## How to read this document
 
@@ -76,7 +76,7 @@ The approved documents leave some M1 details open, or state them in two places w
 | An order action that is not a permitted step from the order's current status, at the current version | 409 with `invalid_transition`. The screen never offers one. `blocked` is not used in M1, because flags and pauses are M2 |
 | Order number | The day's counter for the location, shown with at least three digits, for example `042` |
 | A location's public code | 3 to 40 characters: lowercase ASCII letters, digits and hyphens, with no hyphen first or last. Unique across the platform, and never changed once issued. Decided by the owner on 2026-12-21, for M1-02 |
-| A credential that begins with a public code | The public code, a period, and then the rest of the credential. A period cannot occur in a public code, so the first period ends the code. This is the form of the ordering session credential (M1-06), the device credential (M1-11) and the per-call value (M1-15). Decided by the owner on 2026-12-21 |
+| A credential that begins with a public code | The public code, a period, and then the rest of the credential. A period cannot occur in a public code, so the first period ends the code. This is the form of the ordering session credential (M1-06, where the rest is 43 characters of URL-safe base64), the device credential (M1-11) and the per-call value (M1-15). Decided by the owner on 2026-12-21 |
 | A pairing code | The location's public code, a hyphen, and eight random digits. A public code may itself contain hyphens, so the eight digits are read from the end. A wrong, used or expired code is answered 401 with `unauthorized` |
 | The private link | `/o/{code}/order#` followed by the session's identifier, a dot, and a keyed hash of it. One key in M1 |
 | Kinds of cart problem | `unavailable`, `sold_out`, `option_unavailable`, `choice_required`, `too_many_options`, `quantity`, which the customer must change. `needs_staff`, which staff must decide. Approved on 2026-12-26, for M1-05, which added `unavailable` for an item that can no longer be ordered and `option_unavailable` for a chosen option that is archived. The conditions, the precedence and what each carries are in the interface design, "Fixed for pricing" |
@@ -148,9 +148,9 @@ The address is the connection's own. No forwarded header is read in M1. How the 
 
 | Setting | Default |
 |---|---|
-| Requests for an address | 120 a minute on the public profile and menu, on one shared counter, approved on 2026-12-22. Every request to those paths is counted, whatever its method (2026-12-23). The limiter and its settings are built in M1-18, and M1-03 puts the two routes behind it. 60 a minute on session requests, still provisional |
+| Requests for an address | 120 a minute on the public profile and menu, on one shared counter, approved on 2026-12-22. Every request to those paths is counted, whatever its method (2026-12-23). The limiter and its settings are built in M1-18, and M1-03 puts the two routes behind it. 60 a minute on session requests, on a counter of its own. **Approved provisionally by the owner on 2026-12-28.** M1-10 measures the requests a realistic order makes and assesses addresses that many customers share, before any production deployment |
 | Confirmations | 10 in ten minutes for an address. 5 in ten minutes for a contact number |
-| Most of one item on a cart line | 50, approved on 2026-12-26 for M1-05. It applies to each line: two lines of 30 satisfy it, and the order-wide safeguard is the automatic acceptance limit, in M1-08. Pricing takes the value as an argument, and M1-06 adds the named setting |
+| Most of one item on a cart line | 50, approved on 2026-12-26 for M1-05. It applies to each line: two lines of 30 satisfy it, and the order-wide safeguard is the automatic acceptance limit, in M1-08. Pricing takes the value as an argument, and M1-23 adds the named setting |
 | Text lengths | Pickup name 60 characters. Kitchen note 140. The words given to `find-items` 100 |
 | A contact number | A ten-digit United States number, with or without `+1`, whose area code and exchange do not begin with 0 or 1. Stored as `+1` and ten digits |
 | The job runner | Wakes every second. A claim lasts five minutes. Five attempts. After a failure the job is due again 30 seconds later for each attempt made |
@@ -311,7 +311,7 @@ A new dependency needs the owner's approval (AGENTS.md). **The owner approved th
 | `sha2` | 0.11 | 06 | Hashing credentials before they are stored |
 | `hmac` | 0.13 | 06 | The private link's keyed hash |
 | `rand` | 0.10 | 06 | Making secrets and codes |
-| `subtle` | 2 | 06 | Comparing secrets in constant time |
+| `subtle` | 2 | The first task that compares a secret in the application | Comparing secrets in constant time. **Moved on 2026-12-28 from M1-06,** where nothing compares one: the session is found by its hash in the database, and the link's keyed hash is only made. The approval stands, and the crate is added when a task needs it |
 | `base64` | 0.23 | 06 | Writing a secret or a hash as text for a cookie or a link, and reading a provider's signature. **Added in this revision.** The earlier list had no way to do either |
 | `ed25519-dalek` | 3 | 15 | Checking a provider's signature on a notification |
 
@@ -351,11 +351,24 @@ A new dependency needs the owner's approval (AGENTS.md). **The owner approved th
 | Node, the current long-term release, with npm | 26 | 04 | Building and testing the frontend |
 | GitHub Actions, with GitHub's own checkout action pinned to a commit | | 01, written and not run | The checks workflow |
 
+**Approved by the owner on 2026-12-28 for M1-25,** as its decision D1, **and amended later that day to AWS-LC,** as section 13 records. The table shows the set that stands. Exact resolved versions, licences, maintenance and feature compatibility are confirmed by the task's feasibility checks. The task holds the comparison and the reasons.
+
+| Dependency | Version today | For | Ships |
+|---|---|---|---|
+| mkcert | 1.4.4 | A local certificate authority and two certificates, on a developer's computer | No |
+| `axum-server`, with `tls-rustls`. Amended on 2026-12-28, from `tls-rustls-ring` | 0.9.2 | Local TLS, in a development-only program beside `seed` and `probe`. It brings `rustls` 0.23 with aws-lc-rs, `tokio-rustls` 0.26 and `rustls-pki-types` | No. A development dependency |
+| `rustls`, with no default features and `aws_lc_rs`, `std` and `tls12`. Amended on 2026-12-28, from `ring` | 0.23, at 0.23.49 or later | Naming the one cryptography provider | No. A development dependency |
+| `rcgen`, with no default features and `aws_lc_rs` and `pem`. Amended on 2026-12-28 | 0.14 | A throwaway authority and certificate inside a test | No. Tests only |
+| `reqwest`, its `rustls` feature. Amended on 2026-12-28, from `rustls-no-provider` | 0.13, already used by the tests | The tests' client over TLS | No. Tests only |
+| aws-lc-rs and aws-lc-sys, through the four above | 1.20 and 0.48 | The cryptography. They need a C compiler to build, and nothing else | No. Development dependencies |
+
+A fallback for `axum-server` is named in the task: `tokio-rustls` with `rustls` and `hyper-util`, in a hand-written accept loop. It is not approved. If `axum-server` fails its check, the work stops and the owner is asked. `rustls-pemfile` is not used: it is unmaintained (RUSTSEC-2025-0134).
+
 Not proposed: a state library, a component library, a styling framework, a browser test runner, an object-relational mapper, a migration library other than dbmate, a test-container library, a time-zone library, a configuration or settings-file library, an error-handling framework.
 
 ## 7. Build sequence
 
-Eighteen tasks of the local milestone, three added on 2026-12-27, and one added on 2026-12-28: M1-19, which the owner approved on 2026-12-27; M1-20 and M1-21, which are Draft and outside the local milestone; and M1-22, which is Draft. **The sequence was revised again by the owner on 2026-12-28:** M1-22 runs after M1-06 and before M1-07, so the order is M1-05, M1-06, M1-22, M1-07, M1-08. **The sequence was revised by the owner on 2026-12-27:** after M1-04 comes M1-19, then M1-05, then M1-06 onward by the dependencies below. Identifiers are unchanged. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
+Eighteen tasks of the local milestone, three added on 2026-12-27, and two added on 2026-12-28: M1-19, which the owner approved on 2026-12-27; M1-20 and M1-21, which are Draft and outside the local milestone; M1-22, which is Draft; and M1-23, which is Draft and is the second half of M1-06 as it was first written. **M1-25, trusted local HTTPS and development domains, was added on 2026-12-28 and approved by the owner that day. It runs immediately before M1-06,** which is paused for it. **M1-24, customer data retention and deletion, was added as Draft later on 2026-12-28.** The owner approved its place, after M1-16 and before M1-17, and its estimate, on 2026-12-28. **The sequence was revised a third time by the owner on 2026-12-28, when M1-06 was split:** the order is M1-05, completed and merged; M1-06, ordering sessions and request security; M1-23, cart management and customer details; M1-22; M1-07; M1-08. Earlier that day the owner had placed M1-22 after M1-06 and before M1-07. **The sequence was revised by the owner on 2026-12-27:** after M1-04 comes M1-19, then M1-05, then M1-06 onward by the dependencies below. Identifiers are unchanged. A number names a task and does not give its place: M1-18 runs third, after M1-02 and before M1-03. The order gets a working web order as early as the dependencies allow, and introduces each table with the first task that needs it.
 
 | # | Task | Depends on | Tables introduced | Requests |
 |---|---|---|---|---|
@@ -365,28 +378,31 @@ Eighteen tasks of the local milestone, three added on 2026-12-27, and one added 
 | M1-03 | Menu, hours and the public menu | 18 | `menu_category`, `menu_item`, `modifier_group`, `modifier_option`, `item_modifier_group`, `service_period` | C1, C2 |
 | M1-04 | Frontend shell and the menu page | 03 | None | |
 | M1-05 | Pricing and tax | 03 | None | |
-| M1-06 | Ordering session, cart and details | 05 | `ordering_session`, `quote`, `quote_line` | C3, C4, C5, C7 |
+| M1-06 | Ordering sessions and request security. Split on 2026-12-28. Paused that day, for M1-25 | 05, 25 | `ordering_session` | C3, and C7 for the session alone |
+| M1-23 | Cart management and customer details. Added on 2026-12-28, from the split of M1-06. It runs here, after M1-06 | 06 | `quote`, `quote_line` | C4, C5, and C7's quote and details |
 | M1-07 | Durable jobs. By the owner's sequence of 2026-12-28 it follows M1-22, and uses its tooling | 02 | `job` | H6 |
-| M1-08 | Confirmation and acceptance | 06, 07 | `customer_order`, `order_line`, `order_event`, `location_ordering_state` | C6 |
+| M1-08 | Confirmation and acceptance | 23, 07 | `customer_order`, `order_line`, `order_event`, `location_ordering_state` | C6 |
 | M1-09 | Completing a confirmation: the job and the 120-second limit | 08 | None | C6 `processing`, `expired` |
 | M1-10 | Web ordering flow and the confirmation page | 04, 09 | None | C8 |
 | M1-11 | Device pairing and the order screen's state | 09 | `device`, `audit_event` | S1, S2 |
 | M1-12 | Order lifecycle and sold-out | 11 | None | S3, S4, S5, S10 |
 | M1-13 | Order screen | 10, 12 | None | |
 | M1-14 | Simulated texts | 10, 11 | `text_message` | |
-| M1-15 | Call sessions | 06, 07 | `call_record`, `provider_event` | H1, H2 |
+| M1-15 | Call sessions | 23, 07 | `call_record`, `provider_event` | H1, H2 |
 | M1-16 | Voice operations and the simulated caller | 09, 13, 15 | None | V1, V2, V3, V4 |
 | M1-17 | Recovery tests, scenario suite and demonstration | 14, 16 | None | |
 | M1-19 | Independent local development. Added on 2026-12-27. By the owner's sequence of that day it runs next, before M1-05 | 04 | None | None |
 | M1-20 | Production architecture prototype. Added on 2026-12-27. Outside the local milestone. It needs the owner's authorization to provision | Nothing in the repository | None | None |
 | M1-21 | First deployed environment. Added on 2026-12-27. Outside the local milestone. It needs the owner's authorization to provision | 20. And 07, for the scheduled call's token | None | None new. Cross-origin answers and `no-store` on every answer |
-| M1-22 | Development tooling modernization. Added on 2026-12-28. By the owner's sequence of that day it runs after M1-06 and before M1-07 | 06 | None | None |
+| M1-22 | Development tooling modernization. Added on 2026-12-28. By the owner's sequence of that day it runs after M1-23 and before M1-07 | 23 | None | None |
+| M1-25 | Trusted local HTTPS and development domains. Added and approved on 2026-12-28. By the owner's decision of that day it ran next, immediately before M1-06. Completed on 2026-12-29 | 19 | None | None |
+| M1-24 | Customer data retention and deletion. Added on 2026-12-28. It must be complete before any real customer's data is processed. By the owner's decision of 2026-12-28 it runs after M1-16 and before M1-17 | 07, 23, 08, 14, 15, 16 | None new, or one of its own for the record of a run | None |
 
-**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Completed, accepted by the owner on 2026-12-28. M1-06 to M1-17 are Draft. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13. M1-19 is Completed, accepted by the owner on 2026-12-28. It was approved on 2026-12-27, revised that day for direct calls, and built before M1-05, which is next. M1-22 was added as Draft on 2026-12-28.
+**Status.** M1-01 is Completed, accepted by the owner on 2026-12-21. M1-02 is Completed, accepted by the owner on 2026-12-22. M1-18 is Completed, accepted by the owner on 2026-12-24. M1-03 is Completed, accepted by the owner on 2026-12-24. M1-04 is Completed, accepted by the owner on 2026-12-26, and merged into `main` that day. M1-05 is Completed, accepted by the owner on 2026-12-28, and merged into `main` that day by pull request 5. M1-06 is Approved, by the owner on 2026-12-28, and paused. M1-25, added and approved that day, is Completed, accepted by the owner on 2026-12-29, and M1-06 resumes after it is merged. M1-07 to M1-17 are Draft, and so are M1-23 and M1-24, added on 2026-12-28. M1-19, M1-20 and M1-21 were added as Draft on 2026-12-27, with the architecture change recorded in section 13. M1-19 is Completed, accepted by the owner on 2026-12-28. It was approved on 2026-12-27, revised that day for direct calls, and built before M1-05. M1-22 was added as Draft on 2026-12-28.
 
-**Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. From 2026-12-28, M1-22 runs between 06 and 07, so it is on this path. The telephone tasks, 15 and 16, need 06, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
+**Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. From 2026-12-28, M1-25 comes before 06, M1-23 follows 06, and M1-22 runs between 23 and 07, so all three are on this path. The telephone tasks, 15 and 16, need 23, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
-**Two tasks are large, and are reviewed in two parts under one approval.** M1-06: the session, its credential and the cross-site checks first, then the cart and details. M1-10: the tracking request first, then the page. Each part is reviewed and committed before the next begins.
+**One task is large, and is reviewed in two parts under one approval.** M1-10: the tracking request first, then the page. Each part is reviewed and committed before the next begins. M1-06 was the other. On 2026-12-28 the owner made its two parts two independent tasks, M1-06 and M1-23, each with its own approval, review, acceptance and pull request.
 
 **Checkpoints.** Each is the earliest point at which the owner can do the thing on the owner's own computer.
 
@@ -408,8 +424,8 @@ All 23 M1 tables, each with the task that introduces it.
 | Table | Task | Table | Task |
 |---|---|---|---|
 | `restaurant` | 02 | `ordering_session` | 06 |
-| `location` | 02 | `quote` | 06 |
-| `owner_account` | 02 | `quote_line` | 06 |
+| `location` | 02 | `quote` | 23 |
+| `owner_account` | 02 | `quote_line` | 23 |
 | `admin_account` | 02 | `job` | 07 |
 | `menu_category` | 03 | `customer_order` | 08 |
 | `menu_item` | 03 | `order_line` | 08 |
@@ -423,7 +439,7 @@ All 23 M1 tables, each with the task that introduces it.
 - M1 creates only the fields M1 uses. A field that the data design marks as arriving in M2 or M3 is added by a migration in that milestone.
 - `owner_account` and `admin_account` have no M1 request. They are created in M1-02 because the data design allocates them to M1. No account is seeded in M1-02: its seed holds the three restaurants and their locations, and the first task that reads or writes an account adds its seed data. The application's role is given no access to either until an approved task needs it, and the resolver's policy on `owner_account` waits for M2, with its lookup function. Both were decided by the owner on 2026-12-21.
 - The migration that creates `location_ordering_state` also creates its row for every existing location.
-- **Eighteen of the 23 exist when a web order can first be placed,** at checkpoint C: four from M1-02, six from M1-03, three from M1-06, one from M1-07 and four from M1-08. The other five arrive with the order screen, the simulated texts and calls.
+- **Eighteen of the 23 exist when a web order can first be placed,** at checkpoint C: four from M1-02, six from M1-03, one from M1-06, two from M1-23, one from M1-07 and four from M1-08. The other five arrive with the order screen, the simulated texts and calls.
 
 ### Requests
 
@@ -434,10 +450,10 @@ All 21 M1 requests.
 | C1 profile | 03 | S1 pairing | 11 |
 | C2 menu | 03 | S2 state, with the alert | 11 |
 | C3 start a session | 06 | S3 acknowledge | 12 |
-| C4 replace the cart | 06 | S4 ready | 12 |
-| C5 details | 06 | S5 collect | 12 |
+| C4 replace the cart | 23 | S4 ready | 12 |
+| C5 details | 23 | S5 collect | 12 |
 | C6 confirmation | 08, completed in 09 | S10 item availability | 12 |
-| C7 read the session | 06 | V1 `find_items` | 16 |
+| C7 read the session | 06, and 23 for the quote and details | V1 `find_items` | 16 |
 | C8 tracking | 10 | V2 `price_cart` | 16 |
 | H1 call start | 15 | V3 `set_order_details` | 16 |
 | H2 call events | 15 | V4 `confirm_order` | 16 |
@@ -455,8 +471,8 @@ Every control the security design lists for M1, with its task. Its section E and
 | The content policy and no framing by other sites, on served pages | 04 |
 | The secure-transport header | With the first deployed environment. The application starts only as `local` in M1 |
 | The header every changing request must carry, and the check of where a request came from | 06 for customer requests, 11 and 12 for screen requests |
-| A session must exist before a cart is priced | 06 |
-| A limit on requests for an address, counted in memory | 18 builds it and 03 applies it to the public pages. 06 for sessions and carts |
+| A session must exist before a cart is priced | 06 for the session, 23 for the cart |
+| A limit on requests for an address, counted in memory | 18 builds it and 03 applies it to the public pages. 06 for sessions, on a counter that 23's cart and details requests share |
 | A limit on confirmations, for an address and for a contact number | 08 |
 | Lengths and types of every input checked on the server, and free text stored and shown as text, never interpreted | Each task that takes input |
 | The customer session's lifetime: 2 hours without use, 24 hours at most | 06 |
@@ -474,7 +490,8 @@ Every control the security design lists for M1, with its task. Its section E and
 | 02 | I1 to I7 isolation, A1 by hand |
 | 03 | B1, B4, B5 as data, E1 |
 | 05 | B2, B3 |
-| 06 | E2, E3, E4, B7 the allergy question |
+| 06 | E2, the session |
+| 23 | E3, E4, B7 the allergy question |
 | 08, 09 | C1 to C4 for pay at pickup, ER2 and ER3 eligibility, C12 technical retries, decision D-28 |
 | 10 | E7 the confirmation page, E9 |
 | 11 | A2 one device, C7 the alert |
@@ -544,13 +561,13 @@ Every external provider is simulated. No test needs a paid service, a provider a
 | Database constraints | Integration | Each task that adds a table |
 | Authorization: another session, a link used to change something, another location's device, another call's value, a missing or wrong credential | Integration | 06, 10, 11, 16 |
 | Money and tax | Unit, and over the seeded menu | 05 |
-| Modifier validation | Unit, integration | 05, 06 |
-| Stale requests and quote revisions | Integration | 06 |
+| Modifier validation | Unit, integration | 05, 23 |
+| Stale requests and quote revisions | Integration | 23 |
 | Concurrent confirmations | Concurrency | 08 |
-| Lost responses and duplicate submissions | Integration | 06, 08, 12, 16 |
+| Lost responses and duplicate submissions | Integration | 23, 08, 12, 16 |
 | The D-28 confirmation limit | Integration | 09 |
 | Menu and availability changes during checkout | Integration | 08, 12 |
-| The allergy question and the kitchen note | Unit, integration | 06, 08, 16 |
+| The allergy question and the kitchen note | Unit, integration | 23, 08, 16 |
 | Order-state transitions | Unit, integration | 12 |
 | Concurrent staff actions | Concurrency | 12 |
 | Job claims and restart recovery | Concurrency, integration | 07, 09, 17 |
@@ -573,7 +590,8 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-03 Menu, hours and the public menu | 16 | 8 to 12 |
 | M1-04 Frontend shell and the menu page | 8 | 6 to 8 |
 | M1-05 Pricing and tax | 6 | 4 to 6 |
-| M1-06 Ordering session, cart and details | 14 | 4 |
+| M1-06 Ordering sessions and request security | 13 | 12 to 16 |
+| M1-23 Cart management and customer details, added on 2026-12-28 from the split of M1-06, which runs after it | 11 | 9 to 12 |
 | M1-07 Durable jobs | 8 | 3 |
 | M1-08 Confirmation and acceptance | 15 | 5 |
 | M1-09 Completing a confirmation | 10 | 3 |
@@ -586,16 +604,18 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-16 Voice operations and the simulated caller | 14 | 5 |
 | M1-17 Recovery tests, scenario suite and demonstration | 16 | 4 |
 | M1-19 Independent local development, added on 2026-12-27 | 5 | 10 to 14 |
-| M1-22 Development tooling modernization, added on 2026-12-28, which runs after M1-06 | 10 | 16 to 24 |
-| **Tasks** | **221** | **101 to 123** |
+| M1-22 Development tooling modernization, added on 2026-12-28, which runs after M1-23 | 10 | 16 to 24 |
+| M1-24 Customer data retention and deletion, added on 2026-12-28, which runs after M1-16 and before M1-17 | 12 | 10 to 14 |
+| M1-25 Trusted local HTTPS and development domains, added on 2026-12-28, which runs before M1-06 | 8 | 11 to 16 |
+| **Tasks** | **251** | **139 to 177** |
 
 | Founder hours | Optimistic | Realistic | Conservative |
 |---|---|---|---|
-| The eighteen tasks | 150 | 206 | 293 |
-| M1-19 and M1-22, the two tasks added to the local milestone | 13 | 15 | 21 |
+| The eighteen tasks | 150 | 205 | 291 |
+| M1-19, M1-22, M1-23, M1-24 and M1-25, the five tasks added to the local milestone | 38 | 46 | 67 |
 | Problems that appear only when tasks meet | 8 | 15 | 30 |
 | Updating the handoff at the six checkpoints, and recording at the end which exit criteria are met and which stay open. The demonstration itself is in M1-17's hours | 4 | 6 | 9 |
-| **Total** | **175** | **242** | **353** |
+| **Total** | **200** | **272** | **397** |
 
 - **Corrected on 2026-12-21: task approvals had been counted twice.** They were in each task's hours and again in the last row, which was 8, 12 and 18. That row now holds only the handoff updates and the closing record. The warning for an allergy disclosed after acceptance (P-4) added one hour each to M1-08 and M1-13. Together the realistic total moved from 211 to 207.
 - **Revised on 2026-12-22: M1-03 was 8 founder hours and 3 Codex hours, and is now two tasks of 12 and 4, and 16 and 6.** The owner split the HTTP groundwork into M1-18. Before the split the owner accepted 22 and 8 for the combined task. The two together are 28 and 10. The difference is the cost of a second approval, review, verification report and closure, about four founder hours, and scope added after the 22 was set: two classes of database failure, each outage mechanism tested by itself, and the hours rules rewritten for the nights the clocks change. The realistic total moved from 207 to 227. The optimistic and conservative figures were moved in the same proportion. The owner accepted 12 and 4, and 16 and 6, on 2026-12-22, as planning figures and not limits. **Reconciled with the earlier baseline.** The 207 was 186 for the seventeen tasks, 15 for problems that appear when tasks meet, and 6 for the handoff updates. Only the task hours changed: 186, less the 8 that M1-03 had, plus 12 and 16, is 206. 206 + 15 + 6 is 227. The optimistic and conservative task hours keep their earlier ratio to the realistic figure, 135 and 265 against 186, which gives 150 and 293. With their own unchanged other rows, 8 and 4, and 30 and 9, the totals are 162 and 332. Each checkpoint moved by the same 20 hours, because both tasks come before every checkpoint after A. No other task's estimate was revisited, although M1-02 showed that the early tasks take more than one correction round.
@@ -611,19 +631,38 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
   - Both tasks come before checkpoint C, so every checkpoint moves by their 15 hours: C from 125 to 140, D and E from 160 to 175, and F from 190 to 205.
   - **Nothing is counted twice.** M1-19's 5 hours are counted once, at the approved figure, in all three columns. Review and Codex time are not founder hours. M1-20 and M1-21 are outside the local milestone and stay outside these totals.
 
+- **Revised on 2026-12-28, when the owner split M1-06.** The owner accepted these planning figures, and the totals they give, later that day. M1-24 was outside these figures until the owner approved its own, in the next entry.
+  - M1-06 was 14 founder hours and 4 Codex hours for the session, the cart and the details together. Its pre-implementation review judged that low once the contracts were written out: 16 to 20 founder hours, 14 to 20 Codex hours and 4 to 5 of review, before any split.
+  - It is now two tasks. M1-06, ordering sessions and request security: 13 founder hours, between 10 and 18, 12 to 16 Codex hours and about 4 of review. M1-23, cart management and customer details: 11 founder hours, between 9 and 16, 9 to 12 Codex hours and about 3 of review. Together they are 24 founder hours, 21 to 28 Codex hours and about 7 of review.
+  - The 24 is the top of the review's range, 20, and about 4 for a second approval, review, acceptance, closure and pull request, as when M1-03 was split. Codex's hours include its runtime verification, and for M1-06 the browser checks in Chrome and Safari.
+  - **M1-06 was first proposed at 11 and 9 to 12, and raised after the independent recheck of the two specifications.** It judged that low against M1-19, which took 10 to 14 Codex hours for a smaller contract in the same layer: M1-06 adds a migration, six settings, a second counter, shell work, browser checks in two browsers and its deliberate faults, twenty-five then and thirty-one after the owner's refinements. If its cookie check stops the work, the hours rise again.
+  - The tasks' founder hours go from 221 to 231: 221, less the 14 that M1-06 had, plus 13 and 11. The totals go from 175, 242 and 353 to 184, 252 and 367. The optimistic and conservative figures replace M1-06's old share, 10 and 20, with 10 and 18 for M1-06 and 9 and 16 for M1-23. Codex's total goes from between 101 and 123 to between 118 and 147.
+  - Both tasks come before checkpoint C, so every checkpoint moves by 10 hours: C from 140 to 150, D and E from 175 to 185, and F from 205 to 215.
+  - **Nothing is counted twice.** M1-06's 14 hours are removed before the two tasks' hours are added. M1-06 stays in the row of the eighteen tasks at 13, and M1-23 joins the row of added tasks at 11. Review and Codex time are not founder hours.
+
+- **Revised on 2026-12-28, when the owner approved M1-24's place and estimate.** M1-24, customer data retention and deletion: 12 founder hours, between 9 and 18, 10 to 14 Codex hours and about 4 of review.
+  - The tasks' founder hours go from 231 to 243. The totals go from 184, 252 and 367 to 193, 264 and 385, by the task's 9, 12 and 18. Codex's total goes from between 118 and 147 to between 128 and 161.
+  - **The checkpoints were recalculated, and none moves.** Each is the realistic task hours up to it, in the order of section 7. C, after M1-10: 8, 12, 12, 16, 8, 5, 6, 13, 11, 10, 8, 15, 10 and 16, which is 150. D and E, after M1-13: 12, 10 and 13 more, which is 185. F, after M1-16: 7, 9 and 14 more, which is 215. M1-24 follows F, at 227, and M1-17 ends the tasks at 243. With 15 for problems that appear when tasks meet and 6 for the handoff updates, the total is 264.
+  - **Nothing is counted twice.** M1-24 is counted once, in the row of added tasks.
+
+- **Revised on 2026-12-28, when the owner approved M1-25 and its estimate.** M1-25, trusted local HTTPS and development domains: 8 founder hours, between 7 and 12, 11 to 16 Codex hours and about 4 of review. The independent review judged the first figures, 10 to 14 and about 3, low against M1-19: two browsers, new crates with a licence review, and hands-on setup. The founder's hours include the one-time setup of the owner's computer.
+  - The tasks' founder hours go from 243 to 251. The totals go from 193, 264 and 385 to 200, 272 and 397, by the task's 7, 8 and 12. Codex's total goes from between 128 and 161 to between 139 and 177.
+  - **It comes before M1-06, so every checkpoint moves by its 8 hours,** recalculated in the order of section 7: C from 150 to 158, D and E from 185 to 193, and F from 215 to 223. M1-24 then follows at 235, and M1-17 ends the tasks at 251. With 15 for problems that appear when tasks meet and 6 for the handoff updates, the total is 272.
+  - **M1-06's own figures stand.** Its first feasibility check ran once and is run once more, which its range allows for. The disposable cookie probe over HTTPS is counted in M1-25 and nowhere else.
+
   **For M1-07 and later tasks.** M1-07 waits for M1-22, which by the calendar formula adds about five days at 15 founder hours a week before it starts, and saves writing the scheduler's local stand-in twice: once in the shell script and again in its replacement. Every later task runs its gate through the new tool, so a fault in the tool would stop all of them. That is why M1-22's verification is as heavy as it is.
 - **Codex's working time is not added to the founder's.** It is elapsed time in which code is being written and tests run, much of it unattended. The founder hours already assume that Codex writes the code.
 - **Independent review** by Claude Code is included in the founder hours as the time the owner spends starting a review, reading its findings and deciding. The review itself takes about an hour of elapsed time for a task, and that hour is not a founder hour and is not added. Review time is counted once.
 - **Not included:** real voice testing, the real-tablet test, a cloud environment, and anything in M2.
-- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 242 is above it, and 15 of those hours are the two tasks added in December 2026.
+- **Against the delivery plan.** Its realistic 280 hours included about 62 hours of specification and design, now done, and 22 hours of deployment, now outside the plan. What remained was about 196 hours. This plan's 272 is above it. Of those hours, 15 are the two tasks added in December 2026, 10 are the split and re-estimate of M1-06, 12 are M1-24, and 8 are M1-25.
 
 **Calendar,** by the delivery plan's own formula: months = hours ÷ (weekly hours × 4.33 − 5).
 
-| Hours a week | C: web order accepted (140 h) | D and E: on the order screen, to collection (175 h) | F: telephone order (205 h) | M1 complete (242 h) | Conservative (353 h) |
+| Hours a week | C: web order accepted (158 h) | D and E: on the order screen, to collection (193 h) | F: telephone order (223 h) | M1 complete (272 h) | Conservative (397 h) |
 |---|---|---|---|---|---|
-| 15 | 2.3 months | 2.9 | 3.4 | 4.0 | 5.9 |
-| 25 | 1.4 | 1.7 | 2.0 | 2.3 | 3.4 |
-| 40 | 0.8 | 1.0 | 1.2 | 1.4 | 2.1 |
+| 15 | 2.6 months | 3.2 | 3.7 | 4.5 | 6.6 |
+| 25 | 1.5 | 1.9 | 2.2 | 2.6 | 3.8 |
+| 40 | 0.9 | 1.1 | 1.3 | 1.6 | 2.4 |
 
 The hours at each checkpoint are the realistic task hours up to it, in the order of section 7.
 
@@ -676,7 +715,7 @@ Decided by the owner on 2026-12-21, except where the status says otherwise.
 | P-5 | A kitchen note sends the order to staff when it contains one of a short, fixed list of word stems, compared without regard to case: `allerg`, `anaphyl`, `epipen`, `intoleran`, `celiac`, `coeliac` | **Approved provisionally.** It is an added escalation only. It never replaces the explicit allergy question, and it is never used to infer that food is safe |
 | P-6 | This plan ends at "built and demonstrated locally". That is not the delivery plan's M1 exit. Its telephone criteria with a real voice candidate, and the tablet test, stay open and need their own authorization | **Approved** |
 | P-7 | The dependencies in section 6, including Docker Compose for local PostgreSQL, a Makefile, and a GitHub Actions workflow that only runs checks | **Approved.** The list in section 6 is approved. Each dependency is introduced only when its assigned task needs it. Exact stable versions and compatibility are verified during implementation, `Cargo.lock` is preserved, and nothing further is added without approval |
-| P-8 | The interface details and the values in section 2, to be added to the interface design when approved | **Approved for M1-01, with one modification.** `APP_ENV` accepts explicitly supported values only, and a missing, empty or unknown value is rejected. For M1-01 the application binds to loopback, and no deployment configuration is introduced. The health path is `GET /health` in every environment, which the owner chose on 2026-12-21 over `/healthz` because of Cloud Run's reserved paths, with no alias. **On 2026-12-22 the owner approved the parts M1-18 and M1-03 use:** 404 for an unknown, invalid or undecodable public code and for a restaurant that is suspended or offboarded; 429 with `rate_limited`; 503 with `unavailable` for confirmed temporary database unavailability; 500 with `internal` for an unexpected failure and for a panic; the `request_failed` log event with its four kinds; no `Allow` header on a 404; 120 requests a minute for a client address on one counter shared by the public profile and menu, counted on the connection's own address with no forwarded header trusted, in bounded memory; C1's reasons `outside_hours` and `no_hours`; and an empty `notices` in C1. **On 2026-12-23 the owner revised the limit and the failure event for M1-18:** every request to a limited path is counted whatever its method, with 404 within the limit and 429 past it for a method the path does not take, and HEAD refused explicitly and answered with no body; every 5xx answer has exactly one failure event, with the kind `status` where no cause was recorded; and a limited route reached without a connection address is answered 500. The owner also approved, that day, the field names, naming conventions and structure of C1 and C2, with the clarifications recorded in section 13. **On 2026-12-26 the owner approved the parts M1-05 uses,** with the decisions recorded in section 13: the seven kinds of cart problem; a quantity below one, an unknown item or option and a repeated option as a malformed cart; an empty cart priced as zero; and 50 as the most of one item on a line. **The rest of P-8 is pending,** and each part is needed before the task that first uses it |
+| P-8 | The interface details and the values in section 2, to be added to the interface design when approved | **Approved for M1-01, with one modification.** `APP_ENV` accepts explicitly supported values only, and a missing, empty or unknown value is rejected. For M1-01 the application binds to loopback, and no deployment configuration is introduced. The health path is `GET /health` in every environment, which the owner chose on 2026-12-21 over `/healthz` because of Cloud Run's reserved paths, with no alias. **On 2026-12-22 the owner approved the parts M1-18 and M1-03 use:** 404 for an unknown, invalid or undecodable public code and for a restaurant that is suspended or offboarded; 429 with `rate_limited`; 503 with `unavailable` for confirmed temporary database unavailability; 500 with `internal` for an unexpected failure and for a panic; the `request_failed` log event with its four kinds; no `Allow` header on a 404; 120 requests a minute for a client address on one counter shared by the public profile and menu, counted on the connection's own address with no forwarded header trusted, in bounded memory; C1's reasons `outside_hours` and `no_hours`; and an empty `notices` in C1. **On 2026-12-23 the owner revised the limit and the failure event for M1-18:** every request to a limited path is counted whatever its method, with 404 within the limit and 429 past it for a method the path does not take, and HEAD refused explicitly and answered with no body; every 5xx answer has exactly one failure event, with the kind `status` where no cause was recorded; and a limited route reached without a connection address is answered 500. The owner also approved, that day, the field names, naming conventions and structure of C1 and C2, with the clarifications recorded in section 13. **On 2026-12-26 the owner approved the parts M1-05 uses,** with the decisions recorded in section 13: the seven kinds of cart problem; a quantity below one, an unknown item or option and a repeated option as a malformed cart; an empty cart priced as zero; and 50 as the most of one item on a line. **On 2026-12-27 the owner approved the cross-origin contract M1-19 uses.** **On 2026-12-28 the parts M1-06 and M1-23 use were written out in full,** by the owner's decision D1 of that day, and are in each task under "Exact values". **The owner accepted those values later on 2026-12-28,** with the refinements section 13 records, and both tasks stay Draft. Three values were added by the refinements, and the owner approved them at a third review that day: the challenge sent with a 401, and the supported largest unit price and tax rate. **The rest of P-8 is pending,** and each part is needed before the task that first uses it |
 | P-9 | The telephone tasks and voice testing. Either authorize testing of a voice candidate before M1-15, so that the call notifications are built against a provider that has been tried; or build M1-15 against Telnyx's documented format and accept that its adapter may be rewritten | **Deferred.** To be decided before M1-15. No paid provider testing is authorized |
 | P-10 | A cart with no lines cannot be confirmed: the outcome is `incomplete`. And the provisional wording in section 2 | **Approved.** The wording stays provisional |
 | P-11 | Verification codes in M1: no verification step at all | **Approved, for the isolated, simulated M1 demonstration only.** The production requirement is unchanged: an unpaid web order needs a verified number (E6, ER2). It is built in M2, before any real order |
@@ -1283,7 +1322,7 @@ M1-20 and M1-21 are outside the local milestone (P-1), and M1's exit criteria do
 - The launcher must pass the existing lint unchanged, and installs before anything starts under `make dev`.
 - The estimate was raised from 8 founder hours to 10, and the review from 4 to 5.
 
-**Decided by the owner on 2026-12-28, after the Draft.** The architecture, the place in the sequence and the planning estimates are accepted. That is not approval for implementation, and M1-22 stays Draft. Its formal pre-implementation review runs after M1-06 is merged.
+**Decided by the owner on 2026-12-28, after the Draft.** The architecture, the place in the sequence and the planning estimates are accepted. That is not approval for implementation, and M1-22 stays Draft. Its formal pre-implementation review runs after M1-06 is merged. **From the split of M1-06 later that day, M1-22 follows M1-23,** and its review runs after M1-23 is merged.
 
 | # | Decision |
 |---|---|
@@ -1307,7 +1346,7 @@ The owner added five requirements, which the task carries as R1 to R5: database 
 
 | Task | What changes |
 |---|---|
-| M1-07 | It follows M1-22. It adds the scheduler's local stand-in to the three commands that start the backend, in the tool, and the generated secret to the settings the tool writes. It must decide how an existing settings file gains that secret, because `make db-up` never rewrites one. Its own text still says "`make dev` if it is later built", which its review corrects |
+| M1-07 | It follows M1-22. It adds the scheduler's local stand-in to the three commands that start the backend, in the tool, and the generated secret to the settings the tool writes. How an existing settings file gains a generated secret was decided by the owner on 2026-12-28, for M1-06's link key: `make db-up` adds a missing one as a new last line, and never changes an existing line. M1-22 carries that rule into the tool, and M1-07's secret follows it. Its own text still says "`make dev` if it is later built", which its review corrects |
 | M1-21 and the checks workflow | The gate is one command, so a workflow calls what a developer calls. A native Linux run is required before the workflow is adopted, and it and the workflow's first run need the owner's authorization. M1-21 also decides whether the backend refuses PostgreSQL's client variables itself |
 | Every task after M1-22 | Its regression baseline includes the tool's own tests, beside the backend's and the frontend's |
 
@@ -1315,7 +1354,9 @@ M1-05 ran before M1-22, so its two references to `dev/local.sh` stay correct.
 
 ### M1-05 closed on 2026-12-28
 
-**Closed on 2026-12-28.** Codex implemented M1-05. A static review found no required finding and two advisory ones, which need no change. Codex's runtime verification passed all 35 criteria, the 9 failure scenarios, the 5 feasibility checks and the 17 deliberate faults, with 112 backend and 59 frontend tests in each of two gates. A clean checkout of the implementation commit, `a9ebdc6ffa2b5fe00d4a2c0d65a0fba149921ee6`, then passed the same 171 tests by name. Beside the commit beneath it, on one database, it gave the same public menu byte for byte, and left the schema snapshot and the query metadata unchanged. The owner accepted M1-05 on 2026-12-28. The task's "Completion" holds the record. The owner authorized pushing the branch, with the documentation commit `4f2001e3011d9fadfd628925e8e61a4aba38637f` beneath it, and opening a pull request into `main`. The merge is the owner's separate decision.
+**Closed on 2026-12-28.** Codex implemented M1-05. A static review found no required finding and two advisory ones, which need no change. Codex's runtime verification passed all 35 criteria, the 9 failure scenarios, the 5 feasibility checks and the 17 deliberate faults, with 112 backend and 59 frontend tests in each of two gates. A clean checkout of the implementation commit, `a9ebdc6ffa2b5fe00d4a2c0d65a0fba149921ee6`, then passed the same 171 tests by name. Beside the commit beneath it, on one database, it gave the same public menu byte for byte, and left the schema snapshot and the query metadata unchanged. The owner accepted M1-05 on 2026-12-28. The task's "Completion" holds the record. The owner authorized pushing the branch, with the documentation commit `4f2001e3011d9fadfd628925e8e61a4aba38637f` beneath it, and opening a pull request into `main`.
+
+**Merged on 2026-12-28.** The owner merged pull request 5 into `main` as merge commit `0cd854debd2734a252952527f6e77d0d5e0a65d5`. Its content is that of the verified head, `feca7a52f341d188a96c7589dc4d4ce8ccf92f16`: the two trees are the same. No workflow ran and no tag was added. With the owner's authorization the local `main` was brought up to it by fast-forward.
 
 **The regression baseline is now 112 backend and 59 frontend tests, 171 in all,** by the owner's decision. A later task inherits these by name, with no assertion changed. M1-22 still takes whatever `main` holds when it starts.
 
@@ -1326,4 +1367,329 @@ M1-05 ran before M1-22, so its two references to `dev/local.sh` stay correct.
 | O1 | The overflow check on the taxable subtotal cannot fail by itself. The taxable subtotal is never larger than the subtotal, so the subtotal's own check, in the same pass, catches the same overflow. The check is correct and stays | If a price or an addition can ever be negative, if the order in which the two sums are built changes, or if each check must be shown to fail independently |
 | O2 | The ban on written floating-point types is a scan of the one file's bytes, under the lint step only. It refuses those characters anywhere in the file, a comment included, and it covers only the file it names | Before `backend/src/pricing.rs` is split into a folder or gains a second file, and whenever a harmless spelling is refused |
 
-**What M1-05 fixes for later tasks.** An amount is calculated by `pricing::price` and nowhere else. It is pure: the caller reads the menu, the business day and the rate, and passes them. Whether an item can be ordered is `menu::orderable`, which the public menu and pricing both call. The names of the kinds of problem, the reasons and the field paths are what M1-06 and M1-16 send. M1-03's deferred finding about the menu filter is taken up in its filter half, and the read of the current moment stays where it is.
+**What M1-05 fixes for later tasks.** An amount is calculated by `pricing::price` and nowhere else. It is pure: the caller reads the menu, the business day and the rate, and passes them. Whether an item can be ordered is `menu::orderable`, which the public menu and pricing both call. The names of the kinds of problem, the reasons and the field paths are what M1-23 and M1-16 send. M1-03's deferred finding about the menu filter is taken up in its filter half, and the read of the current moment stays where it is.
+
+### M1-06 reviewed and split on 2026-12-28
+
+**The pre-implementation review** of M1-06, as it was first written, returned "changes required before approval". The outline named what to build and left the contracts for Codex to invent: nine blockers, five corrections and one optional finding. The owner accepted every finding on 2026-12-28, decided the nine questions the review put, and split the task in two.
+
+**The two tasks.** M1-06 is now ordering sessions and request security: C3, the session's own read in C7, the credential, the cookie, the forged-request check, credentials across origins, the three new error rows, the limits and the link key. M1-23 is cart management and customer details: C4, C5, and the quote and details in C7. Each has its own approval, implementation, review, acceptance, closure and pull request. Both are Draft. The file of M1-06 keeps its first name, so that references to it still resolve.
+
+**The owner's decisions.**
+
+| # | Decision | Where |
+|---|---|---|
+| D1 | The contracts, messages, limits, lifetimes and lengths are written out in full and presented for the owner's final approval | Both tasks, "Exact values" |
+| D2 | One session cookie for each location: secure, unreadable by the page, `SameSite=Strict`, host-only, with an explicit expiry and cleanup, safe against fixation, correct with sessions at several restaurants, bounded in number, and never in a log | M1-06 |
+| D3 | A changing browser request must name an origin on the exact allowlist, or the backend's own configured origin where the backend serves the page. A missing, `null`, malformed or unlisted origin is refused. The cross-origin policy and the server's own check stay separate protections. M1-19's O2 and O3 are resolved | M1-06, and M1-23 for the two PUT routes |
+| D4 | Every cart sent is priced again. A revision is reused only when the whole normalized cart and the whole priced snapshot, problems included, are equivalent. Equal totals are not enough | M1-23 |
+| D5 | A database column that only a later task needs is left to that task | Both |
+| D6 | Each inherited assertion that must change is named, and every other protection is kept | Both: four named changes each, in the catalogue test alone |
+| D7 | `make db-up` adds a missing generated link key. Every existing line is preserved, and an existing key is never replaced, rotated or regenerated | M1-06, and carried into M1-22 |
+| D8 | Two independent tasks | This section |
+| D9 | Chrome and Safari on macOS for the cookie check. If a secure cookie fails over local HTTP, the work stops and the alternatives are presented, local HTTPS among them. Production's cookie protections are never weakened silently | M1-06, check V1 |
+
+**Where each finding went.**
+
+| Finding | Resolved in |
+|---|---|
+| B1 No contract for C3, C5 or C7, and an error layer that cannot send 400, 401, 403 or `fields` | M1-06: the three rows, `fields`, C3 and C7. M1-23: C4, C5 and what each 400 says |
+| B2 The cookie, credentials across origins and the forged-request check were unspecified, and "localhost" was named where the project uses `127.0.0.1` | M1-06 |
+| B3 "The same cart" was undefined | M1-23, "The cart's revisions", under D4 |
+| B4 The database section: the first writes and grants, the catalogue assertion, the rate, method and taxable subtotal, types and indexes, and structured columns without SQLx's JSON feature | M1-06 for the session. M1-23 for the quote and its lines |
+| B5 What binds a credential to a restaurant and a location | M1-06, "The credential" |
+| B6 Concurrency: the session's lock, the unique rules, the clock and the number of runs | M1-06 for the lock and the clock. M1-23 for the unique rules and 50 runs |
+| B7 Limits: lines, body size, setting names, the limiter's counter and its routes | M1-06 for the body and the counter. M1-23 for lines and quantity |
+| B8 The link's algorithm, its encoding and the key's setting | M1-06 |
+| B9 P-8 unsettled | Both, as proposed values |
+| C1 Structure. C2 Estimate. C3 Stale text. C4 The baseline of 112 and 59 | Both tasks, and section 10 |
+| C5 Three conflicts between documents | Corrected in the interface and data designs: nothing about the link is stored; the QR channel is M2; and `last_outcome` is `null`, never absent |
+| O1 `subtle` is not needed yet | Section 6. The crate waits for the first task that compares a secret in the application |
+
+**The review's seven feasibility checks, by owner.** The cookie in two browsers, a page on `localhost`, the crates, and a body over the limit are M1-06's V1, V2, V5 and V4. The preliminary request for PUT, an unreadable or mistyped body, and structured columns without the JSON feature are M1-23's V1, V2 and V3. The session's lock under the application's role is checked in both: M1-06's V6 for the lock and the one-column grant, and M1-23's V4 for 50 pairs of carts.
+
+**M1-19's deferred findings.** O2 is closed in M1-06: `make run` removes a hand-set allowlist, and with the allowlist empty the only trusted origin is the backend's own. O3 is closed in M1-06 for the routes it adds and for the two public ones: a preliminary request is permitted only for the method its route takes. M1-23 adds its two PUT routes under the same rule, and M1-08 its POST.
+
+**One point of interpretation, settled by the owner later that day.** The owner's list named the cart as C5 and the details as C7. The interface design numbers the cart C4, the details C5 and the session's state C7, both tasks keep that numbering, and the owner confirmed it. C7 is shared: M1-06 builds it for the session alone, so that a credential can be verified without any cart request, and M1-23 adds the quote and the details to it.
+
+**For later tasks.**
+
+| Task | What changes |
+|---|---|
+| M1-08 | It depends on M1-23. The quote's statuses beyond `current` and `superseded`, the first-confirmation time, the confirmed details version and the recorded outcome arrive with it, by D5, and so do `locked` and the three rows of the interface design's table that follow a refusal, an expiry or a pause. It prices the cart again and compares by M1-23's equivalence. Its POST route joins the session group, with a row for its preliminary request |
+| M1-09 | The quote status "confirmation expired" does not exist from M1-06. M1-08 adds the statuses, and M1-09 uses it |
+| M1-10 | The page first starts a session, sends `X-LS-Request`, and calls with credentials. It decides how a provisional total is shown, and reads `problem` as a code and chooses its own words |
+| M1-11 | It reuses the forged-request check that M1-06 puts in `http`, and decides the device cookie's name by the same rules |
+| M1-15 | It depends on M1-23. It makes the session's credential hash optional for a telephone session, and adds the channel and the call's reference |
+| M1-21 | Deployed origins, the cookie verified over HTTPS between two host names, and whether any origin but the web host's is ever trusted |
+| M1-22 | It follows M1-23. It carries the settings file's rules of D7 into the tool, and its baseline is what `main` holds then |
+| M1-24 | Ended sessions, with a customer's name and number, are removed by this task, added later that day. Neither M1-06 nor M1-23 gives the application's role a delete |
+
+**A focused independent recheck of the two rewritten specifications,** by the `architecture-reviewer` on 2026-12-28, found nothing of Critical severity, one High finding and six of Medium. Each was verified against the code before it was applied. It recalculated every literal amount from the seed, worked every step of the two revision tables against the stated rules, and found them correct. It found neither task overengineered.
+
+| Finding | Correction |
+|---|---|
+| High. The forged-request check was scoped to every changing request under the customer's addresses, which would have answered 403 where an inherited test expects 404 for a POST to the public menu | It applies to the session group's routes only. The public profile and menu are outside it, with a criterion and a fault |
+| The catalogue test needs four changes, not three, and "one exception" could have hidden other privileges | Four named changes in each task. The test asserts the exact privileges on each new table, and never skips one |
+| The stated order of checks would have held a database connection while a body arrived, and the pool has ten | The order is the order a refusal is reported. No connection is held while a body is read, with a criterion and a fault |
+| `Cache-Control: no-store` had no criterion in either task | Added to the criteria and the faults, for errors too. M1-18's layer keeps it, and the cookie a 401 clears, when it rebuilds an error |
+| Two isolation criteria could pass on the code comparison alone, and one could not be built, because a restaurant has one active location | Each now names the exact credential presented, and the fixture |
+| M1-23's permitted files left out what a new route and a new test module need | Added. M1-06 builds `fields` for any entry, and registers the group's routes in its own file |
+| Smaller points: an outcome for a repeat, normalization before comparison, when a use is recorded, the bound of a version, how a name's length is counted, the key's bytes, and the criteria that do not fit a harness that listens on port 0 and one address | Each stated |
+
+**Two questions from the recheck are the owner's,** and each task carries the recommendation as a proposed value. A quantity is bounded at 9999 in the cart's contract, so that a customer's own number cannot overflow the calculation and be answered 500. And the first defect of a body is chosen by the contract's order, not by the order in which the sender wrote the fields, which the approved JSON library does not keep.
+
+**Not verified by reading, and left to the tasks' checks:** what Chrome and Safari do with a secure, host-bound cookie from `http://127.0.0.1`, which is M1-06's first feasibility check and may stop the work; and that the four crates' planned versions are published.
+
+### The owner's second review of M1-06 and M1-23, on 2026-12-28
+
+The owner accepted the split, the direction, the exact values both tasks proposed, their planning estimates and the revised totals, with five decisions and six refinements. Both tasks stay Draft, and M1-06 is the next implementation task.
+
+**The decisions.**
+
+| # | Decision | Where |
+|---|---|---|
+| 1 | The contract numbering is preserved: C3 session creation and resumption, C4 cart management, C5 customer details, C7 the session's state | Both tasks, and the interface design |
+| 2 | 9999 is the largest quantity a request may carry. The limit of 50 on a line stays, with provisional pricing above it. The largest supported cart must not be able to cause an unexpected 500, input that cannot be represented has one stated answer, and M1-16 carries the same bound | M1-23, "A quantity, exactly" and "The calculation cannot overflow for supported values". M1-16 |
+| 3 | The first defect of a body is chosen by the contract's field order | M1-23 |
+| 4 | 60 session requests a minute, provisionally. M1-10 measures the requests of a realistic order and assesses shared addresses before any production deployment | M1-06, M1-10, section 2 |
+| 5 | A new task, M1-24, for customer data retention and deletion. Draft. Complete before any real customer's data is processed. No legal retention period is invented | `tasks/M1-24-customer-data-retention-and-deletion.md` |
+
+**The refinements, and what each added.**
+
+| | Refinement | Added |
+|---|---|---|
+| A | Cookie security | The cookie's exposure across ports 5173 and 8080, checked in both directions in both browsers. Its three ways of leaving a browser, and its bound: one for each location visited in 24 hours, with a check that 50 are accepted. The safe alternatives if a secure cookie fails locally, each for the owner's approval |
+| B | Session expiry | A table of exactly what refreshes the idle time. `expires_at` as the earlier of two moments. The making time written once, with no privilege to change it, and the cookie's lifetime sent once, so that activity cannot extend 24 hours. A table for an ended session and for coming back |
+| C | Private links | The link's authority set beside the cookie's: read-only, one order's status, bound to a restaurant and a location, outliving the session, ended in M1 only by a change of key, and kept out of paths, queries, logs, errors and `Referer`. It is in the browser's history by design |
+| D | HTTP standards | RFC 9110, section 15.5.2, requires `WWW-Authenticate` on a 401. It defines no scheme for a cookie, and the registry holds none. The 401 therefore carries a scheme of our own with a realm. This value was new, and the owner approved it at the third review that day |
+| E | Cart concurrency | Seven cases, each traced to the rule that decides it and the criterion that shows it, and a statement of what is never reset |
+| F | Contract consistency | Every answer of C3 and C7, before and after M1-23, for a new, a resumed and an ended session, with each `null` and each empty list. The body limit measured against the largest cart |
+
+**What the arithmetic showed.** With 50 lines, 9999 on a line, a unit price up to 100,000,000 cents, counted as an item's base price with every option attached to it, and a rate up to 100%, the largest number the tax calculation forms is 4,999,500,000,000,050,000, a little over half of what a signed 64-bit number holds. No customer's input can overflow it. A stored price or rate outside those values still can: the columns have no upper limit, the owner decided on 2026-12-26 that the rate has none in M1, and nothing in M1 writes either but the seed and a migration. That case is answered 500 deliberately, as M1-05 approved, and M2's menu and tax editors enforce the two values when they first become editable. The two supported values were new, and the owner approved them at the third review that day.
+
+**What the body limit showed.** In JSON with no spaces, 16384 bytes holds 50 lines with 6 options on each, and not 7. The most any seeded item allows is 5. The setting for the number of lines was first proposed with a range up to 200, which the body limit could never have carried, and is now 1 to 50.
+
+**For later tasks.**
+
+| Task | What changes |
+|---|---|
+| M1-10 | It measures the session limit against a realistic order, builds the link's limits within the authority M1-06 fixes, sends carts with no spaces, and replaces an ended session without an error |
+| M1-16 | The same bound of 9999 on a quantity, and the same answer for a value that cannot be represented |
+| M1-24 | New. Its own pre-implementation review writes its contracts and settles nine open points, among them how the cleanup writes when the application's role may not delete |
+| M2, the menu and tax editors | They enforce 100,000,000 cents for a unit's price and 100,000 for the rate |
+| M1-21 | Two link keys honoured while one is replaced, before a deployed environment depends on links |
+
+**A focused consistency check** of these decisions, by the `architecture-reviewer` on 2026-12-28, covered only the new text. It found nothing of Critical or High severity and no architectural blocker. It reworked the arithmetic, the four body sizes, the quantity table against the JSON library, and every concurrency row by hand, and confirmed them. Its corrections are applied, each verified first:
+
+| Finding | Correction |
+|---|---|
+| The contract's field order contradicted the order of the steps: a defect only pricing can find could come first in the body and be reported second | A defect of the form is reported before any that only pricing can find, and the field order applies within a step, with a literal case in the criterion |
+| The bound on a unit's price read as a valid choice's price, but a customer may choose every option attached to an item | The bound is the base price with every attached option. The seeded figure is corrected from 1025 to 1325 |
+| Leftovers: an error keeping "two headers", a `stale` answer said to change nothing, an `expires_at` said to be later where it can be equal, two citations, and old totals in the handoff | Each corrected |
+| M1-24: it uses M1-16's kitchen note without depending on it; a call with no order has nothing to count 90 days from; and the session's record of consent to texts was on no list | The dependency is added, and the two questions are open points 8 and 9 |
+| `-0` is read as a fraction by the JSON library, and the table had no row for it | A row, and the literal in the criterion and the feasibility check |
+| The two supported values were new and not marked | Marked as awaiting the owner, in the task, here and in the handoff |
+
+It also judged the weight of the specification a planning risk: M1-06 now has 53 criteria, 31 deliberate faults and 9 feasibility checks. The owner accepted its estimate before the last ten criteria were written. They fall within the accepted range, towards its upper half.
+
+### The owner's third review, on 2026-12-28: conditions for approving M1-06
+
+The owner accepted the proposals of the second review, and authorized the approval of M1-06 on conditions.
+
+| # | Decision | Where |
+|---|---|---|
+| 1 | The challenge `WWW-Authenticate: LS-Session realm="ordering"` is approved, as a custom application authentication scheme. Chrome and Safari are verified to raise no sign-in prompt | M1-06, "Errors" and criterion 54 |
+| 2 | The supported bounds are approved: a complete unit price of at most $1,000,000, with every applicable option, and a tax rate of at most 100%. Checked arithmetic and M1-05's overflow behaviour are kept. The future menu and tax editors enforce the bounds, and M1-23 adds no database constraint for them | M1-23 |
+| 3 | `CART_MAX_LINES` has a range of 1 to 50 and a default of 50. The 16 KB body limit stays independent, and both apply | M1-23 |
+| 4 | M1-24 runs after M1-16 and before M1-17, with its proposed estimate. Its open points stay open for its own review, and it stays mandatory before any real customer's information is processed | M1-24, sections 7 and 10 |
+| 5 | Before M1-06 is approved, confirm that a private link has a finite expiry enforced by the server, independent of the cookie's; what stays readable after the session ends; and that a link can authorize no change. If a link's validity is indefinite, stop | Below |
+| 6 | If every condition is met, M1-06 is marked Approved, with every feasibility check and stop rule kept, the cookie check first, production's cookie security unweakened, and the baseline of 112 and 59 tests | Done at the fourth review, below |
+
+**Of M1-24's nine open points, the owner answered one in the same decision:** its place in the sequence. It stays in the task's table with its answer, and the other eight are open.
+
+**Condition 5: what the approved design says.**
+
+| The session led to | The link ends | Enforced by |
+|---|---|---|
+| An accepted order | When the order is resolved and 14 days more, and never more than 60 days after the order's business date | The server, on every read: C8 answers a link past its limit as it answers a wrong one (M1-10) |
+| No order | When the session's row is deleted, at 7 days by the retention design | The deletion alone. Nothing checks the time on a read, and the deletion is M1-24's, built after M1-10 |
+
+- **After the session has ended, a link shows** one order's number, status, lines, totals, pickup time and notices, or for a checkout with no order its last outcome and its notices. It never shows the name, the number, the allergy answer, the details or an unaccepted cart. One notice can say that an allergy was disclosed after acceptance.
+- **A link authorizes no change.** No request that edits a cart, changes a detail or submits an order reads it, and M1-23 and M1-10 each carry a criterion.
+- **The second row does not meet the condition.** A link for a session with no order has a finite life in the design and nothing that enforces it at the moment of reading. Until the cleanup exists and has run, it does not end. By the owner's stop rule, M1-06 was not marked Approved and nothing was committed.
+
+**Recommended, for the owner's decision.** C8 refuses a link whose session has no order once 7 days have passed since the session was made, checked on every read, whether or not the row has been deleted. Seven days is the period the retention design already gives such a session, so no new period is introduced. The minimum changes are one rule and its criteria in M1-10, where C8 is built, and one sentence each in the security and data designs. M1-06's scope does not change: it makes links and accepts none, and it already stores when a session was made.
+
+### The owner's fourth review, on 2026-12-28: M1-06 approved
+
+The owner decided the one open condition, and M1-06 was marked Approved.
+
+| # | Decision | Where |
+|---|---|---|
+| 1 | A private link whose session never led to an accepted order ends exactly 168 hours after the session was made. The server enforces it on every read. Reading or resuming the session never extends it. It works independently of M1-24's deletion. It is tested immediately before, exactly at and after the limit, with the database row still present | M1-10. The security design, section B. The data design, section 5. M1-06, "Two authorities" |
+| 2 | The expiry of a link for an accepted order, and every read-only restriction, are unchanged | The same |
+| 3 | What a link can show of an allergy disclosed after acceptance is recorded for a privacy review during M1-10 | M1-10 |
+| 4 | **M1-06 is Approved.** M1-23, M1-22 and M1-24 stay Draft | Section 7, and the tasks |
+| 5 | One local documentation commit on `main` of exactly eighteen files, not pushed | The handoff |
+
+**Why 168 hours is safe to check from the making time.** A session lives at most 24 hours, so whether it led to an accepted order is settled long before 168 hours. The making time is written once by M1-06, and the application's role has no privilege to change it, so no use of the session or of the link can move the limit.
+
+**The conditions of M1-06's approval, as met.** The 401's challenge approved and verified in two browsers by criterion 54. The arithmetic bounds approved, with no new constraint. The line setting's range approved. M1-24 placed and estimated, with eight points open for its own review. The private link's expiry finite and enforced by the server in every case. Every feasibility check and stop rule kept, with the cookie check in Chrome and Safari first. Production's cookie security unchanged. The regression baseline at 112 backend and 59 frontend tests.
+
+**Codex starts** from `main` at the commit that holds this text, on a new branch `task/M1-06-ordering-sessions-and-request-security`, with feasibility check V1 before anything is built.
+
+### M1-06 stopped at its cookie check, and M1-25 added, on 2026-12-28
+
+**The documentation commit** that approved M1-06, split the cart into M1-23 and planned M1-24 is `4e556d6dee1463b40f2e9163c49aaa049a3c4628`, on `main`, local and not pushed.
+
+**What happened.** Codex ran M1-06's first feasibility check on 2026-12-29 at 01:43 UTC, with two disposable listeners on `127.0.0.1` and no change to the repository. The record is `M1-06-V1-cookie-probe-20261229T0143Z.md`, in the owner's verification folder.
+
+| Browser | The approved cookie, set over `http://127.0.0.1:8080` | An ordinary cookie beside it |
+|---|---|---|
+| Chrome 157 | Stored, returned to the API, and also sent to port 5173 | Returned to both ports |
+| Safari 27.3 | Not returned to either port | Returned to both ports |
+
+The stop rule applied. No branch was made and no implementation file was changed.
+
+**The owner's decision.** Trusted local HTTPS, with separate host names for the frontend and the backend: `https://order.logicshades.test:5173` and `https://api.logicshades.test:8080`, both resolving to the loopback address only. Every production cookie protection stays. A prerequisite task, M1-25, runs immediately before M1-06, which is paused.
+
+**What the reading established,** on 2026-12-28, from the sources the task lists.
+
+- A name under `.test` is reserved and is never resolved by a public resolver, so each needs an entry on the developer's own computer.
+- A name that merely resolves to the loopback address is not a secure context without HTTPS. So both servers need a certificate a browser trusts.
+- Two HTTPS hosts under one registrable domain are one site, and two host names have separate cookies. That is what production has, and what two ports on `127.0.0.1` could not give. Whether the browsers count two names under `.test` as one site was not established by reading, and is the task's second feasibility check.
+- Vite 8 serves HTTPS from a key and a certificate, skips its host check under HTTPS, and keeps hot module replacement on the same server. That reading was incomplete: the WebSocket checks the host whatever the scheme. "M1-25 amended on 2026-12-28", below, corrects it.
+- `axum::serve` has no TLS. axum's own example uses `axum-server`. The default cryptography of `rustls` needs cmake to build, and `ring` does not. That sentence was wrong for macOS, and is corrected in "M1-25 approved on 2026-12-28", below.
+- Cloud Run ends TLS itself, and its contract says a container should not. So the backend's TLS must not be in the build that ships.
+- mkcert's authority key "gives complete power to intercept secure requests from your machine".
+
+**The approach the Draft recommends.** TLS ended directly by Vite and by the backend, with no program between them. On the backend's side it is a development-only program, an example target beside `seed` and `probe`, that calls the same library as the shipped program and accepts connections through TLS. Its crates are development dependencies, so the shipped program has no TLS code by construction. Automated tests keep plain HTTP on `127.0.0.1`, with a throwaway authority made inside the few tests that need TLS, so the gate needs no trusted authority. One certificate for each host name, made with mkcert, kept in the developer's own folder. No command touches the trust store or the hosts file.
+
+**For other tasks.**
+
+| Task | What changes |
+|---|---|
+| M1-06 | Paused. "Amendment: trusted local HTTPS", which the owner approved later that day: the local addresses, its browser criteria and its first two feasibility checks. Its business decisions and production requirements do not change. It runs V1 again on M1-25 as built |
+| M1-19 | Completed, and unchanged. Its completion record notes what its deferred question turned out to be |
+| M1-22 | A sixth requirement: the tool keeps every behaviour of M1-25 |
+| M1-23 | Its one browser criterion and its first feasibility check use the new addresses |
+| M1-13 | The order screen's secure WebSocket connects to the API's name |
+| M1-21 | Still verifies what a local authority cannot: real host names, a public certificate and the load balancer |
+
+**An independent review of the Draft,** by the `architecture-reviewer` on 2026-12-28, found nothing of Critical severity, one High finding and six of Medium, and judged the core design close to the smallest reliable one. Each finding was verified against the code before it was applied.
+
+| Finding | Correction |
+|---|---|
+| High. The Draft claimed that no assertion changes. `frontend/tests/dev-server.test.js` compares the whole of the development server's settings, and serving HTTPS adds one | The assertion is named as the one that changes, the file is permitted, and a build and a test run are required to read no certificate |
+| The first Draft put TLS behind a Cargo feature. That meant two builds in the gate, an undefined second test run, and one program path written by both builds, so that `make dev` during `make check` could replace the program under test | The recommendation is now a development-only program. The gate's commands do not change, and the alternatives are set out for the owner |
+| The dependency list was incomplete: the provider was not named, the tests' TLS feature was not named, and development dependencies cannot be optional | Listed, with a check that exactly one provider is built and that no unmaintained crate arrives |
+| The Draft gave the backend an "own origin" that nothing uses before M1-06 | Removed. M1-06 builds it, and its amendment says so |
+| Several criteria could not be shown without editing the hosts file, deleting the real authority or tracing a process | Each now says how it is shown: a disposable copy of the script, an empty authority folder, a stand-in for mkcert, a sandbox, and inspection |
+| The local authority's key was not stated as a standing risk | Stated, with three options for the owner |
+| Smaller points: the order of messages on a fresh computer, Vite's cleared environment, the allowlist's exact form, HTTP/1.1 locally, the trust stores `mkcert -install` writes to, and the scheduler's stand-in in M1-07 | Each stated |
+
+**Not established by reading, and left to the task's checks:** that the two browsers trust the certificates and count the two names as one site; how mkcert's authority is removed; what Vitest passes to the configuration; and what `axum-server` offers a browser.
+
+### M1-25 approved on 2026-12-28
+
+The owner approved M1-25's architecture, with six decisions and five refinements. M1-06 stays Approved and paused until M1-25 is implemented, verified and merged. **D1's crate features, and what follows from `ring` in the tables below, were amended later that day. The next section has what stands.**
+
+| # | Decision |
+|---|---|
+| D1 | The development-only dependencies: mkcert 1.4.4; `axum-server` 0.9.2 with `tls-rustls-ring`; `rustls` 0.23 with `ring`; `rcgen` 0.14; and `reqwest` 0.13 with `rustls-no-provider`, on condition that its compatibility is verified |
+| D2 | The development-only example program for local backend HTTPS. Cloud Run's ending of TLS in production is unchanged |
+| D3 | mkcert, with an authority that belongs to each developer; a separate certificate and key for each host name; the folder `~/.config/logicshades/dev-tls/`; the authority's signing key outside the repository and apart from the servers' certificates; optional offline storage of that key, with the renewal procedure; and no automatic deletion or replacement of an authority |
+| D4 | The estimate of 8 founder hours, 11 to 16 Codex hours and about 4 of review, and the totals of 200, 272 and 397 founder hours |
+| D5 | M1-06's amendment |
+| D6 | The setup of the owner's own computer is authorized separately |
+
+**What the owner's refinements had verified, on 2026-12-28.**
+
+| Question | Source | Finding | Consequence in the task |
+|---|---|---|---|
+| Does mkcert create an authority by itself? | mkcert's source, `cert.go` and `main.go` | Yes. Asked for a certificate when its folder holds no authority certificate, it makes a new authority silently. With the certificate present and the key missing, it stops and creates nothing. Making a certificate never touches a trust store. `mkcert -CAROOT` only prints. `mkcert -uninstall` leaves the files | `make certs` looks for both of the authority's files before it calls mkcert, and stops if either is missing. Shown with a disposable authority folder |
+| What does `rustls-no-provider` do in reqwest? | reqwest 0.13.5's source | Building any client panics unless a provider was installed in the process first, even a client that only calls plain HTTP | One support function installs `ring`, and each of the six places that build a client calls it first. Each existing test is also run alone in a fresh process. If that is not enough the work stops, and the alternative goes to the owner |
+| Does aws-lc-rs need CMake on macOS? | AWS-LC's build requirements | No. "CMake: Never required" for an ordinary build. Only a C compiler | The first Draft's reason for choosing `ring` was wrong, and is withdrawn. `ring` stays, as the owner's decision. aws-lc-rs through `reqwest`'s `rustls` feature needs no installation at all, and is the named alternative |
+| What can macOS's own `openssl` check? | The tool on the founder's computer, read and not used to make anything | LibreSSL 3.3.6. It has `-checkend`, `-enddate`, `-text` and `-pubkey`, and no `-checkhost` | A certificate's names are read from its text form |
+| What stands in for Vite's host check, which is off under HTTPS? | Vite 8.4.6's documentation | The check is skipped when HTTPS is on. **This was true of ordinary requests only, and is amended below** | The certificate names one host, the browser checks it before any request, and the server listens on loopback only |
+
+**The totals and the checkpoints** are in section 10, recalculated in the order of section 7.
+
+**A focused consistency check** of the refinements, by the `architecture-reviewer` on 2026-12-28, found no blocker and nothing of Critical or High severity. It confirmed every figure of section 10 by hand: the task hours of 251, Codex's 139 to 177, the totals of 200, 272 and 397, the checkpoints of 158, 193 and 223, and all fifteen cells of the calendar. Its corrections are applied, each verified first:
+
+| Finding | Correction |
+|---|---|
+| Three deliberate faults, shown literally, would have changed the real trust store and hosts file | They are shown with a stand-in for mkcert and a temporary hosts path. The real ones are never written to show a fault |
+| The fallback for `axum-server` was neither approved nor refused | It is not approved. If the check fails the work stops and the owner is asked |
+| The permitted files did not cover the six places that must install the provider | The three test files are named |
+| "Exactly one name" was required of `make certs` and not of the check before starting | Both now require it |
+| What Codex may run before the owner's setup was stated three ways | One statement, by check. And every call to mkcert sets a disposable authority folder until the owner has made an authority, because mkcert would otherwise create the real one silently |
+| Status sentences that still called M1-25 a Draft or its values proposed | Corrected in the handoff, the README and section 7 |
+
+### M1-25 amended on 2026-12-28: Vite's allowed host, and AWS-LC
+
+**The approval commit** is `68793e79618bb4a267b0a3e91163a45ea0dc0e97`, on `main`, local and not pushed.
+
+**What happened.** Codex began M1-25's feasibility checks and stopped at V3, on its stop condition: hot reload failed over HTTPS. Separately, the approved `ring` provider turned out to be deprecated in the rustls that resolves today. Codex is paused, and no branch exists. Codex left no report in the owner's verification folder for this stop, so what follows rests on the owner's account and on the sources read that day.
+
+**The owner's decisions.**
+
+| # | Decision |
+|---|---|
+| 1 | Vite gains a sixth setting of its development server, `allowedHosts: ['order.logicshades.test']`, and the inherited frontend assertion follows. The loopback address, the strict port, Vite's cross-origin setting off, certificate checking, no proxy and the separation of the two host names all stay. Hot reload is proved by a source change that arrives, not by a handshake. Codex repeats check V3 |
+| 2 | AWS-LC replaces `ring` for development and test TLS: `axum-server` 0.9.2 with `tls-rustls`; `rustls` 0.23 with `aws_lc_rs`; `rcgen` 0.14 with its defaults off and `aws_lc_rs` and `pem`; `reqwest` 0.13 with `rustls`. No warning is suppressed, rustls is not downgraded, and warnings stay errors. A provider requirement is dropped only after it is verified to be unnecessary. Codex repeats checks V4 and V8 |
+
+M1-25 stays Approved, and M1-06 Approved and paused.
+
+**What was verified, on 2026-12-28.**
+
+| Question | Source | Finding |
+|---|---|---|
+| Why did hot reload fail when the page loaded? | Vite's source, `server/index.ts` and `server/ws.ts` | The host check for ordinary requests is installed only when HTTPS is off. The WebSocket for hot module replacement calls the same check itself, with nothing conditional on HTTPS. Only `localhost`, names under `.localhost` and addresses pass by default. So the documentation's sentence, "when using HTTPS, this check is skipped", holds for pages and not for hot reload. The first reading of 2026-12-28 took it for both |
+| Is one name enough, and exact? | Vite's documentation | A name without a leading dot allows that name alone. A leading dot would allow every name beneath it, and `true` any name |
+| What did rustls deprecate? | rustls's release notes and reference | 0.23.48: "`rustls::crypto::ring::default_provider()` is now deprecated, because ring does not support post-quantum algorithms". 0.23.49 also deprecates the constructors that leave the provider unnamed. Nothing of aws-lc-rs is deprecated |
+| Do the four crates fit together on AWS-LC alone? | Each crate's feature list | Yes, on paper. `axum-server`'s `tls-rustls` turns on aws-lc-rs and no `ring`, and does not use `rustls-pemfile`. `rcgen`'s defaults include `ring`, so they are turned off, and `aws_lc_rs` with `pem` is the smallest set that signs and writes PEM. `reqwest`'s `rustls` brings aws-lc-rs itself. `tokio-rustls` is given no default features by `axum-server` |
+| Does the tests' client still need a provider installed? | reqwest 0.13.5's source | No, by the source: with `rustls` it falls back to aws-lc-rs when the process has none. The panic belonged to `rustls-no-provider`. Check V8 confirms it before the requirement is dropped |
+| What does AWS-LC need to build? | AWS-LC's requirements, for macOS and for Linux | A C compiler. "CMake: Never required", and no Go and no bindgen, for an ordinary build, on glibc and musl alike |
+| Licence and upkeep | docs.rs, and the project's own pages | aws-lc-rs 1.20.0 and aws-lc-sys 0.48.0, both released on 2026-12-12, kept by AWS's cryptography team. aws-lc-rs is Apache-2.0 or ISC. aws-lc-sys points to AWS-LC's own licence, which was not read, and which check V4 confirms |
+
+**Still to be shown by Codex, and not by reading:** that the four crates resolve to one provider with no deprecation printed; that every existing test builds its client with no provider installed, alone in a fresh process; that a source change arrives over the secure WebSocket with the one name allowed; and AWS-LC's own licence text.
+
+**Estimates do not change.** The amendment removes work as likely as it adds it: the provider function and its six calls may go, and one setting and one assertion are added. The three repeated checks are within the task's range.
+
+**A focused consistency check** of the two amendments, by the `architecture-reviewer` on 2026-12-28, found no blocker and nothing of Critical or High severity. It confirmed that the task still has its 42 criteria, 12 failure scenarios and 10 feasibility checks, that nothing written turns `ring` on, and that the six client builders are where the task says. Its corrections are applied, each verified first:
+
+| Finding | Correction |
+|---|---|
+| "No warning suppressed" was a rule that the acceptance criterion could not detect, because a silenced deprecation prints nothing | The criterion now requires a search for a suppression in any form, and that the gate's lint command is unchanged |
+| The task stated the cause of the stop as observed. No report of it exists | The task says what the owner reported and what the source explains, and V3 gains a stop for its control: if hot reload works without the allowed host, the cause was something else |
+| "Repeat V3 first" did not say which part, and its browser part needs a setup that is not authorized | Before the setup, V3 is repeated without a browser. The browser part and its criterion wait |
+| The allowed host was unconditional and `https` conditional, and the criterion did not say how many settings each case has | Six when Vite serves, five otherwise, and the test compares both |
+| Leftovers that still read as current in the handoff and in this section | Marked as amended |
+
+**Known, and accepted with the task's Linux deferral:** AWS-LC's requirements for Linux are read from its documentation and not shown by a build. The checks workflow is written and has never run.
+
+### M1-25 reviewed, accepted and closed on 2026-12-29
+
+**Reviewed.** Codex implemented M1-25 on its task branch. Claude Code's static review, with the `architecture-reviewer`, returned FAIL with nothing Critical or High: R1, Medium, `make certs` forced a dedicated authority folder that the task did not describe; R2 and R3, Low, two checks that depended on the caller's path, and a test that started servers with no port retry and no time limit. **The owner decided R1 by keeping the code:** each developer's authority lives in `$HOME/.config/logicshades/mkcert`, and the task, the handoff and the README were amended to it. Codex corrected R2 and R3, and the recheck found no required finding.
+
+**Closed on 2026-12-29.** Codex's runtime verification passed all 42 criteria, the 12 failure scenarios, the 10 feasibility checks and the 25 deliberate faults, with 118 backend and 60 frontend tests in each of three gates, and Chrome and Safari checked by the owner. A clean checkout of the implementation commit, `a20e71c1ba7c53673489b43cf21806e051a72034`, then passed the same 178 tests by name, served the page and the API over HTTPS through `make dev` and `make run` with the wrong names refused and only the page's origin granted, and left the schema snapshot and the query metadata unchanged. The shipped program's dependency tree and the built page are identical to `main`'s. The owner accepted M1-25 on 2026-12-29. The task's "Completion" holds the record. The owner authorized pushing the branch, with the three documentation commits beneath it, and opening a pull request into `main`. The merge is the owner's separate decision.
+
+**The regression baseline is now 118 backend and 60 frontend tests, 178 in all,** by the owner's decision, with all 171 inherited tests kept by name and one named frontend assertion changed. M1-06's criterion 42 and the notes in M1-23 and M1-22 carry the new count. No approved scope changed.
+
+**The owner's decisions at acceptance.**
+
+| # | Decision |
+|---|---|
+| 1 | The equivalent demonstrations for deliberate faults 10 and 13 are accepted. Recorded limits: fault 10's detector is not a retained test, and for fault 13 turning certificate verification off was not itself demonstrated |
+| 2 | Fault 24 is accepted on its `ring` mutation and the completed search for a suppression. A suppression inserted to show the search failing was not demonstrated. No further demonstration is required |
+| 3 | The stricter validation is accepted as built, and is the task's "Amendment: validation as built": a key's mode is exactly 600; certificates and keys are regular files and not links; the key is matched to its certificate before starting; the certificates' folder is a real folder holding only its four files; and `make run` uses port 8080 and checks for Node first. The README documents the `.DS_Store` case and its recovery |
+| 4 | O2, O3 and O4 of the review stay deferred, each with when it returns, and O5's four leftovers in the documents are corrected |
+| 5 | Four unmatched 404 answers in one `make run` log are recorded as an observation, with no cause claimed |
+
+**Recorded for M1-22, and not approved.** Subjects for an architecture reassessment at its pre-implementation review: Docker Compose, Caddy and Cargo xtask as alternatives; portability to a fresh computer; and developer onboarding. Smaller points for the same review: a key at mode 400, `.DS_Store`, a read-only `make doctor`, and Linux compatibility with readiness for the checks workflow. M1-22's file lists them. The implementation sequence does not change, and M1-22 stays Draft.
+
+**Limitations.** Everything was verified on macOS, on the founder's computer. No fresh computer was tried, Linux stays deferred, and the browser results are the owner's own observations.
+
+**M1-06 stays Approved and paused** until `main` holds M1-25.

@@ -1,10 +1,10 @@
 # M1-22: Development tooling modernization
 
-Status: Draft. Not authorized for implementation. Created on 2026-12-28, by the owner's decision to replace `dev/local.sh` with Cargo xtask. Independently reviewed that day, and corrected. The owner then accepted its architecture, its place in the sequence and its planning estimates, settled decisions D1 to D9, and added five requirements. That acceptance is not approval for implementation. Its formal pre-implementation review runs after M1-06 is merged.
+Status: Draft. Not authorized for implementation. Created on 2026-12-28, by the owner's decision to replace `dev/local.sh` with Cargo xtask. Independently reviewed that day, and corrected. The owner then accepted its architecture, its place in the sequence and its planning estimates, settled decisions D1 to D9, and added five requirements. That acceptance is not approval for implementation. Its formal pre-implementation review runs after M1-06 is merged. **Amended on 2026-12-28, when the owner split M1-06:** the task now follows M1-23, its review runs after M1-23 is merged, and it carries the settings-file rule the owner decided for M1-06's link key. **On 2026-12-29, when M1-25 closed, the owner recorded subjects for an architecture reassessment at that review,** with some smaller points: "For the pre-implementation review", near the end, lists them. Nothing is approved or changed by it.
 
 | | |
 |---|---|
-| Depends on | M1-06, completed. By the owner's sequence of 2026-12-28 it runs after M1-06 and before M1-07. It builds on M1-19, completed and merged |
+| Depends on | M1-06 and M1-23, completed. By the owner's sequence of 2026-12-28, as revised that day when M1-06 was split, it runs after M1-23 and before M1-07. It builds on M1-19, completed and merged, and from 2026-12-28 on M1-25, trusted local HTTPS, which runs before M1-06 |
 | Owner's decisions | Decided on 2026-12-28 and recorded below. None is open |
 | Checkpoint | None of the plan's. Two stage checks inside the task, under D6 |
 | Branch | `task/M1-22-development-tooling-modernization`. Not created |
@@ -33,7 +33,7 @@ Decided on 2026-12-28.
 |---|---|
 | 1 | `dev/local.sh` is replaced by Cargo xtask. The intended outcome is that the script is removed |
 | 2 | Every public `make` command is kept, and the `Makefile` becomes a thin entry point. The commands can also be invoked directly |
-| 3 | The task runs after M1-06 and before M1-07. M1-07 uses the new tooling and does not bring the script back |
+| 3 | The task runs after M1-06 and before M1-07. M1-07 uses the new tooling and does not bring the script back. **From the split of M1-06 on 2026-12-28, it runs after M1-23** |
 | 4 | `make dev-frontend` stays usable with the frontend's own toolchain. It needs no Rust, Cargo, PostgreSQL, Docker, backend, settings file or database credential. `make dev-backend` needs nothing of Node |
 | 5 | Every guarantee of M1-19 that applies still holds |
 | 6 | No command runner is installed globally. The tooling starts with the Rust toolchain the repository already pins |
@@ -65,11 +65,12 @@ Decided by the owner on 2026-12-28, on the Draft's recommendations, with D6 refi
 | R2 | **Cargo and the tests' helper.** The tool is shown to work from the repository root and from the backend's integration tests. The four internal actions are shown under the tests' own concurrency. Starting Cargo from inside the tool cannot deadlock. The tool is not compiled again for each test database. Paths with spaces and a clean checkout both work |
 | R3 | **Rust safety.** Safe Rust wherever practical. Unsafe code is as small as it can be, kept in one place, and every unsafe block states the conditions that make it sound. Process-group ownership, signal handling and clean-up are reviewed independently. A safe wrapper is compared, and preferred if it lowers the risk without adding dependencies for their own sake |
 | R4 | **Maintainability.** A thin `Makefile`. A small tool with one purpose. No abstraction that the work does not need. Frontend and backend stay independent. No development tooling in a production artifact. The tool has automated tests, and its formatting, lint and tests run in the gate |
-| R5 | **Regression protection.** Every applicable guarantee of M1-19 and the whole command interface are kept. The baseline is what `main` holds after M1-05 and M1-06. `dev/local.sh` is removed only after equivalence has been shown |
+| R5 | **Regression protection.** Every applicable guarantee of M1-19 and the whole command interface are kept. The baseline is what `main` holds after M1-05, M1-06 and M1-23. `dev/local.sh` is removed only after equivalence has been shown |
+| R6 | **Trusted local HTTPS, added on 2026-12-28.** Everything [M1-25](M1-25-trusted-local-https-and-development-domains.md) gives the script is kept by the tool, and is part of the matrix its first step corrects: the three checks before a serving command starts, which are a key's permissions, a certificate's expiry and a name's addresses; `make certs`; the certificate settings given to the backend and to Vite; and the development program that ends TLS locally, in place of the shipped one, for the three serving commands. The tool automates the checks before starting, which M1-25 shows by hand. The tool never reads the certificate authority's key, never changes the system trust store or the hosts file, and never turns a certificate check off. The frontend's launcher makes the frontend's own checks with no Rust. How the tool reads a certificate's expiry is decided at this task's review |
 
 ## What `dev/local.sh` does today
 
-Read from the script as merged at `a3df048`, 216 lines, and the four-line `Makefile`. Step 1 of the work reads it again at the commit the task starts from, because M1-05 and M1-06 are merged first.
+Read from the script as merged at `a3df048`, 216 lines, and the four-line `Makefile`. Step 1 of the work reads it again at the commit the task starts from, because M1-05, M1-06 and M1-23 are merged first. M1-06 changes the script: `make db-up` adds a missing link key to an existing settings file, and `make run` removes a hand-set allowlist. Both are in the matrix the step corrects.
 
 **Common to every command.** It moves to the repository root. It puts Homebrew's PostgreSQL 18 client programs first on the path when they are installed.
 
@@ -177,7 +178,7 @@ Unchanged in what it promises, and now written in Rust.
 
 ### The database, and what must stay safe
 
-- The container, the volume and the working database are never removed, reset or recreated by any command. `make db-down` stops the container and keeps everything. An existing settings file is never rewritten.
+- The container, the volume and the working database are never removed, reset or recreated by any command. `make db-down` stops the container and keeps everything. No existing line of a settings file is ever changed, moved or removed. **One addition is made, by the owner's decision of 2026-12-28 for M1-06:** `make db-up` adds a missing generated `PRIVATE_LINK_KEY` as a new last line, from the system's random source. A key that is present is never replaced, rotated or regenerated, whether it is valid or not: an invalid key, a key on two lines, and a file that others can read each stop the command with a plain message that holds no secret, and change nothing. The exact rules are M1-06's, under "The link key, and the settings file".
 - The compose project's isolation, the three roles, the database-level privileges, dbmate's strict mode, the snapshot comparison, the query check, the seed's repeatability, and the test databases' naming and removal are all as they are.
 - A password or a database address is never in an argument, a log line, a message or a diagnostic. It travels to a child only in that child's environment.
 - Each child's environment follows the rule and the matrix, and is no wider than today's. The frontend's processes get no database setting of any kind.
@@ -234,7 +235,7 @@ The integration tests keep their four internal actions. They start the built too
 
 One task, in two internal stages (D6). A stage check is the stage's passing verification checkpoint: Codex's own record that the gate passes and that the commands moved so far match the reference. It is evidence in Codex's report. It is not a separate review, acceptance or pull request: the implementation review, the runtime verification and the closing pull request each happen once, for the whole task.
 
-1. Read the script again at the starting commit and correct the matrix if M1-05 or M1-06 changed it. Record what every command does today, in a disposable copy with its own database, as the reference for comparison: output by stream, status, files written, and the names of the variables each child receives.
+1. Read the script again at the starting commit and correct the matrix if M1-05, M1-06 or M1-23 changed it. Record what every command does today, in a disposable copy with its own database, as the reference for comparison: output by stream, status, files written, and the names of the variables each child receives.
 2. Add the package and the alias. Nothing uses them yet.
 3. **Stage A.** Move the database commands, then migration, preparation and seed, then the gate and `make run`, and the tests' helper. The `Makefile` sends those commands to the tool. The three development commands still use the script. **Stage check A:** `make check` passes, and each moved command matches the reference.
 4. **Stage B.** Add the launcher and supervision. Move the three development commands. **Stage check B:** `make check` passes, and every command matches the reference. Only then is `dev/local.sh` removed, with every remaining reference to it outside completed tasks' records.
@@ -308,7 +309,7 @@ Cargo xtask is the owner's choice. This records what each alternative would and 
 
 **The database**
 
-10. `make db-up` with no settings file writes one, readable by its owner alone, in the form today's script writes. With a file present it never rewrites it.
+10. `make db-up` with no settings file writes one, readable by its owner alone, in the form the script writes at the starting commit, the link key included. With a file present, every byte it held is unchanged afterwards. A missing link key is added as one new last line, and a second run adds nothing. A valid key is left alone. An invalid key, a key on two lines, and a file that others can read each stop the command and change nothing.
 11. `make db-up` twice in a row succeeds and changes nothing the second time.
 12. No command removes a container, a volume or the working database. After every command of the matrix has been run against an isolated project, the developer's own project, volume and data are untouched.
 13. A setup address that is not in the generated form stops every command but `make dev-frontend`, with the existing message.
@@ -323,7 +324,7 @@ Cargo xtask is the owner's choice. This records what each alternative would and 
 19. The integration tests still reach the four internal actions, with the name check and `disable`'s output unchanged, and their own environment still holds no setup credential.
 20. The backend tests' elapsed time in the gate is within a quarter of its time before this task, measured on the same machine.
 21. `make check` leaves `db/schema.sql` and `backend/.sqlx/` unchanged, leaves no test database behind after a pass, and removes those left by a run that was killed.
-22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, and more after M1-06. The feasibility report records it.
+22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, 118 and 60 after M1-25, and more after M1-06 and M1-23. The feasibility report records it.
 
 **The built site**
 
@@ -453,7 +454,7 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 16. A password is placed in an argument: it is visible in the process list.
 17. The name check on a test database is removed: another database's name is accepted.
 18. The check of the setup address is removed, or database administration takes its host from the address: a stand-in server on another port is reached.
-19. An existing settings file is rewritten by `make db-up`.
+19. An existing line of a settings file is changed by `make db-up`. An existing link key is replaced.
 20. The setup credential is left in the environment of the backend's tests.
 21. `PGHOSTADDR` is left in the environment of an administrative connection: the tool's test of that environment fails. With the connection's own address also taken away, the stand-in listener is reached.
 22. The variables that select a service are left in place, with a service file that names the stand-in: the tool's test of that environment fails. With the connection's own address also taken away, the stand-in is reached.
@@ -465,9 +466,30 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 
 - **A native Linux run, and the checks workflow.** The run is required before the workflow is adopted, and the owner authorizes it separately.
 - **The backend itself.** Its database library reads the same client variables for whatever its address leaves out. This task keeps them from the backend when a development command starts it. Whether the backend should refuse them itself, however it is started, is a question for M1-21, where it is first deployed. It is not built here.
-- **M1-07** adds the scheduler's local stand-in to the commands that start the backend: `cargo xtask run`, `cargo xtask dev-backend` and `cargo xtask dev`. It adds the generated secret to the settings the tool writes, and it must decide how an existing settings file gains that secret, because `make db-up` never rewrites one.
+- **M1-07** adds the scheduler's local stand-in to the commands that start the backend: `cargo xtask run`, `cargo xtask dev-backend` and `cargo xtask dev`. It adds the generated secret to the settings the tool writes. An existing settings file gains it as the link key does: as a new last line, with no existing line changed.
 - **`README.md`** describes the commands that work. It is updated when this task is merged, and not before.
+
+## For the pre-implementation review
+
+Recorded by the owner on 2026-12-29, when M1-25 closed. **Nothing here is approved or decided.** The task stays Draft, the owner's decisions above stand until the owner changes them, no architecture changes, and the implementation sequence is unchanged. The pre-implementation review takes each point up and puts it to the owner.
+
+**Subjects for an architecture reassessment.**
+
+| Subject | What the review weighs |
+|---|---|
+| Docker Compose, Caddy and Cargo xtask, as alternatives for the development tooling | What each would give and cost for local HTTPS, the two host names, certificate handling and supervision, against the choice recorded under "Alternatives". Caddy was not considered there |
+| Portability to a fresh computer | M1-25 was verified on the founder's computer only. No second computer and no fresh installation of the system's trust was tried, and Linux is unverified |
+| Developer onboarding | What a new developer must install and do by hand before the first command works, and how much of it a tool can check or explain without changing the computer |
+
+**Smaller points for the same review.**
+
+- **A key at mode 400.** M1-25 requires a key's mode to be exactly 600, so a key that only its owner can read, and nobody can write, is refused. Whether the tool should accept it.
+- **`.DS_Store`.** `make certs` refuses to renew while the certificates' folder holds any file but its four, a hidden one included, and Finder leaves a `.DS_Store` in a folder it has opened. Whether that one file can safely be ignored.
+- **A read-only `make doctor`,** from finding O4 of M1-25's implementation review: it reports which tools are present, whether the authority exists and is whole, whether the two names resolve to the loopback address, and whether the certificates are valid, and it changes nothing. It is new scope. A command that installed mkcert, trusted an authority or edited the hosts file is not proposed.
+- **Linux compatibility and readiness for the checks workflow.** With M1-25's own deferrals: one test case assumes it is not run as root, and AWS-LC's requirements for Linux are read from its documentation and not shown by a build.
+- **A renewal cut off between its two renames,** finding O1 of that review: the message should name the folder to restore.
+- **Observed at M1-25's closure:** mkcert asks Homebrew for a path each time it starts on macOS, so `make certs` reaches outside its two folders through mkcert, and may be slow or fail to look anything up offline.
 
 ## How this task moves
 
-It is Draft. Its formal pre-implementation review runs after M1-06 is merged, against the script and the tests as they then are. After the owner's approval, Codex runs the feasibility checks, implements stage A and then stage B on the branch above, recording a passing stage check for each, and reports once. Claude Code reviews the whole implementation and its evidence, once. The owner accepts. With the owner's authorization the branch is pushed, one pull request is opened and merged into `main`, and the task is closed.
+It is Draft. Its formal pre-implementation review runs after M1-23 is merged, against the script and the tests as they then are. After the owner's approval, Codex runs the feasibility checks, implements stage A and then stage B on the branch above, recording a passing stage check for each, and reports once. Claude Code reviews the whole implementation and its evidence, once. The owner accepts. With the owner's authorization the branch is pushed, one pull request is opened and merged into `main`, and the task is closed.
