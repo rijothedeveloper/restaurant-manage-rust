@@ -351,15 +351,16 @@ A new dependency needs the owner's approval (AGENTS.md). **The owner approved th
 | Node, the current long-term release, with npm | 26 | 04 | Building and testing the frontend |
 | GitHub Actions, with GitHub's own checkout action pinned to a commit | | 01, written and not run | The checks workflow |
 
-**Approved by the owner on 2026-12-28 for M1-25,** as its decision D1. The `reqwest` feature is approved on condition that the task's check V8 passes. Exact resolved versions, licences, maintenance and feature compatibility are confirmed by the task's feasibility checks. The task holds the comparison and the reasons.
+**Approved by the owner on 2026-12-28 for M1-25,** as its decision D1, **and amended later that day to AWS-LC,** as section 13 records. The table shows the set that stands. Exact resolved versions, licences, maintenance and feature compatibility are confirmed by the task's feasibility checks. The task holds the comparison and the reasons.
 
 | Dependency | Version today | For | Ships |
 |---|---|---|---|
 | mkcert | 1.4.4 | A local certificate authority and two certificates, on a developer's computer | No |
-| `axum-server`, with `tls-rustls-ring` | 0.9.2 | Local TLS, in a development-only program beside `seed` and `probe`. It brings `rustls` 0.23, `tokio-rustls` 0.26 and `rustls-pki-types` | No. A development dependency |
-| `rustls`, with no default features and `ring` | 0.23 | Naming the one cryptography provider | No. A development dependency |
-| `rcgen` | 0.14 | A throwaway authority and certificate inside a test | No. Tests only |
-| `reqwest`, its `rustls-no-provider` feature | 0.13, already used by the tests | The tests' client over TLS | No. Tests only |
+| `axum-server`, with `tls-rustls`. Amended on 2026-12-28, from `tls-rustls-ring` | 0.9.2 | Local TLS, in a development-only program beside `seed` and `probe`. It brings `rustls` 0.23 with aws-lc-rs, `tokio-rustls` 0.26 and `rustls-pki-types` | No. A development dependency |
+| `rustls`, with no default features and `aws_lc_rs`, `std` and `tls12`. Amended on 2026-12-28, from `ring` | 0.23, at 0.23.49 or later | Naming the one cryptography provider | No. A development dependency |
+| `rcgen`, with no default features and `aws_lc_rs` and `pem`. Amended on 2026-12-28 | 0.14 | A throwaway authority and certificate inside a test | No. Tests only |
+| `reqwest`, its `rustls` feature. Amended on 2026-12-28, from `rustls-no-provider` | 0.13, already used by the tests | The tests' client over TLS | No. Tests only |
+| aws-lc-rs and aws-lc-sys, through the four above | 1.20 and 0.48 | The cryptography. They need a C compiler to build, and nothing else | No. Development dependencies |
 
 A fallback for `axum-server` is named in the task: `tokio-rustls` with `rustls` and `hyper-util`, in a hand-written accept loop. It is not approved. If `axum-server` fails its check, the work stops and the owner is asked. `rustls-pemfile` is not used: it is unmaintained (RUSTSEC-2025-0134).
 
@@ -1558,7 +1559,7 @@ The stop rule applied. No branch was made and no implementation file was changed
 - A name under `.test` is reserved and is never resolved by a public resolver, so each needs an entry on the developer's own computer.
 - A name that merely resolves to the loopback address is not a secure context without HTTPS. So both servers need a certificate a browser trusts.
 - Two HTTPS hosts under one registrable domain are one site, and two host names have separate cookies. That is what production has, and what two ports on `127.0.0.1` could not give. Whether the browsers count two names under `.test` as one site was not established by reading, and is the task's second feasibility check.
-- Vite 8 serves HTTPS from a key and a certificate, skips its host check under HTTPS, and keeps hot module replacement on the same server.
+- Vite 8 serves HTTPS from a key and a certificate, skips its host check under HTTPS, and keeps hot module replacement on the same server. That reading was incomplete: the WebSocket checks the host whatever the scheme. "M1-25 amended on 2026-12-28", below, corrects it.
 - `axum::serve` has no TLS. axum's own example uses `axum-server`. The default cryptography of `rustls` needs cmake to build, and `ring` does not. That sentence was wrong for macOS, and is corrected in "M1-25 approved on 2026-12-28", below.
 - Cloud Run ends TLS itself, and its contract says a container should not. So the backend's TLS must not be in the build that ships.
 - mkcert's authority key "gives complete power to intercept secure requests from your machine".
@@ -1592,7 +1593,7 @@ The stop rule applied. No branch was made and no implementation file was changed
 
 ### M1-25 approved on 2026-12-28
 
-The owner approved M1-25's architecture, with six decisions and five refinements. M1-06 stays Approved and paused until M1-25 is implemented, verified and merged.
+The owner approved M1-25's architecture, with six decisions and five refinements. M1-06 stays Approved and paused until M1-25 is implemented, verified and merged. **D1's crate features, and what follows from `ring` in the tables below, were amended later that day. The next section has what stands.**
 
 | # | Decision |
 |---|---|
@@ -1611,7 +1612,7 @@ The owner approved M1-25's architecture, with six decisions and five refinements
 | What does `rustls-no-provider` do in reqwest? | reqwest 0.13.5's source | Building any client panics unless a provider was installed in the process first, even a client that only calls plain HTTP | One support function installs `ring`, and each of the six places that build a client calls it first. Each existing test is also run alone in a fresh process. If that is not enough the work stops, and the alternative goes to the owner |
 | Does aws-lc-rs need CMake on macOS? | AWS-LC's build requirements | No. "CMake: Never required" for an ordinary build. Only a C compiler | The first Draft's reason for choosing `ring` was wrong, and is withdrawn. `ring` stays, as the owner's decision. aws-lc-rs through `reqwest`'s `rustls` feature needs no installation at all, and is the named alternative |
 | What can macOS's own `openssl` check? | The tool on the founder's computer, read and not used to make anything | LibreSSL 3.3.6. It has `-checkend`, `-enddate`, `-text` and `-pubkey`, and no `-checkhost` | A certificate's names are read from its text form |
-| What stands in for Vite's host check, which is off under HTTPS? | Vite 8.4.6's documentation | The check is skipped when HTTPS is on | The certificate names one host, the browser checks it before any request, and the server listens on loopback only |
+| What stands in for Vite's host check, which is off under HTTPS? | Vite 8.4.6's documentation | The check is skipped when HTTPS is on. **This was true of ordinary requests only, and is amended below** | The certificate names one host, the browser checks it before any request, and the server listens on loopback only |
 
 **The totals and the checkpoints** are in section 10, recalculated in the order of section 7.
 
@@ -1625,3 +1626,46 @@ The owner approved M1-25's architecture, with six decisions and five refinements
 | "Exactly one name" was required of `make certs` and not of the check before starting | Both now require it |
 | What Codex may run before the owner's setup was stated three ways | One statement, by check. And every call to mkcert sets a disposable authority folder until the owner has made an authority, because mkcert would otherwise create the real one silently |
 | Status sentences that still called M1-25 a Draft or its values proposed | Corrected in the handoff, the README and section 7 |
+
+### M1-25 amended on 2026-12-28: Vite's allowed host, and AWS-LC
+
+**The approval commit** is `68793e79618bb4a267b0a3e91163a45ea0dc0e97`, on `main`, local and not pushed.
+
+**What happened.** Codex began M1-25's feasibility checks and stopped at V3, on its stop condition: hot reload failed over HTTPS. Separately, the approved `ring` provider turned out to be deprecated in the rustls that resolves today. Codex is paused, and no branch exists. Codex left no report in the owner's verification folder for this stop, so what follows rests on the owner's account and on the sources read that day.
+
+**The owner's decisions.**
+
+| # | Decision |
+|---|---|
+| 1 | Vite gains a sixth setting of its development server, `allowedHosts: ['order.logicshades.test']`, and the inherited frontend assertion follows. The loopback address, the strict port, Vite's cross-origin setting off, certificate checking, no proxy and the separation of the two host names all stay. Hot reload is proved by a source change that arrives, not by a handshake. Codex repeats check V3 |
+| 2 | AWS-LC replaces `ring` for development and test TLS: `axum-server` 0.9.2 with `tls-rustls`; `rustls` 0.23 with `aws_lc_rs`; `rcgen` 0.14 with its defaults off and `aws_lc_rs` and `pem`; `reqwest` 0.13 with `rustls`. No warning is suppressed, rustls is not downgraded, and warnings stay errors. A provider requirement is dropped only after it is verified to be unnecessary. Codex repeats checks V4 and V8 |
+
+M1-25 stays Approved, and M1-06 Approved and paused.
+
+**What was verified, on 2026-12-28.**
+
+| Question | Source | Finding |
+|---|---|---|
+| Why did hot reload fail when the page loaded? | Vite's source, `server/index.ts` and `server/ws.ts` | The host check for ordinary requests is installed only when HTTPS is off. The WebSocket for hot module replacement calls the same check itself, with nothing conditional on HTTPS. Only `localhost`, names under `.localhost` and addresses pass by default. So the documentation's sentence, "when using HTTPS, this check is skipped", holds for pages and not for hot reload. The first reading of 2026-12-28 took it for both |
+| Is one name enough, and exact? | Vite's documentation | A name without a leading dot allows that name alone. A leading dot would allow every name beneath it, and `true` any name |
+| What did rustls deprecate? | rustls's release notes and reference | 0.23.48: "`rustls::crypto::ring::default_provider()` is now deprecated, because ring does not support post-quantum algorithms". 0.23.49 also deprecates the constructors that leave the provider unnamed. Nothing of aws-lc-rs is deprecated |
+| Do the four crates fit together on AWS-LC alone? | Each crate's feature list | Yes, on paper. `axum-server`'s `tls-rustls` turns on aws-lc-rs and no `ring`, and does not use `rustls-pemfile`. `rcgen`'s defaults include `ring`, so they are turned off, and `aws_lc_rs` with `pem` is the smallest set that signs and writes PEM. `reqwest`'s `rustls` brings aws-lc-rs itself. `tokio-rustls` is given no default features by `axum-server` |
+| Does the tests' client still need a provider installed? | reqwest 0.13.5's source | No, by the source: with `rustls` it falls back to aws-lc-rs when the process has none. The panic belonged to `rustls-no-provider`. Check V8 confirms it before the requirement is dropped |
+| What does AWS-LC need to build? | AWS-LC's requirements, for macOS and for Linux | A C compiler. "CMake: Never required", and no Go and no bindgen, for an ordinary build, on glibc and musl alike |
+| Licence and upkeep | docs.rs, and the project's own pages | aws-lc-rs 1.20.0 and aws-lc-sys 0.48.0, both released on 2026-12-12, kept by AWS's cryptography team. aws-lc-rs is Apache-2.0 or ISC. aws-lc-sys points to AWS-LC's own licence, which was not read, and which check V4 confirms |
+
+**Still to be shown by Codex, and not by reading:** that the four crates resolve to one provider with no deprecation printed; that every existing test builds its client with no provider installed, alone in a fresh process; that a source change arrives over the secure WebSocket with the one name allowed; and AWS-LC's own licence text.
+
+**Estimates do not change.** The amendment removes work as likely as it adds it: the provider function and its six calls may go, and one setting and one assertion are added. The three repeated checks are within the task's range.
+
+**A focused consistency check** of the two amendments, by the `architecture-reviewer` on 2026-12-28, found no blocker and nothing of Critical or High severity. It confirmed that the task still has its 42 criteria, 12 failure scenarios and 10 feasibility checks, that nothing written turns `ring` on, and that the six client builders are where the task says. Its corrections are applied, each verified first:
+
+| Finding | Correction |
+|---|---|
+| "No warning suppressed" was a rule that the acceptance criterion could not detect, because a silenced deprecation prints nothing | The criterion now requires a search for a suppression in any form, and that the gate's lint command is unchanged |
+| The task stated the cause of the stop as observed. No report of it exists | The task says what the owner reported and what the source explains, and V3 gains a stop for its control: if hot reload works without the allowed host, the cause was something else |
+| "Repeat V3 first" did not say which part, and its browser part needs a setup that is not authorized | Before the setup, V3 is repeated without a browser. The browser part and its criterion wait |
+| The allowed host was unconditional and `https` conditional, and the criterion did not say how many settings each case has | Six when Vite serves, five otherwise, and the test compares both |
+| Leftovers that still read as current in the handoff and in this section | Marked as amended |
+
+**Known, and accepted with the task's Linux deferral:** AWS-LC's requirements for Linux are read from its documentation and not shown by a build. The checks workflow is written and has never run.
