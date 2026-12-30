@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE quote SET status='superseded' WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3 AND status='current'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e5070102d63398dd0839cf5b8685e4ccaa0e5dc0528e68cf5fc3579fb43edcea"
+}

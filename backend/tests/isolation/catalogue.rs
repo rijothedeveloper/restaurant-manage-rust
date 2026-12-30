@@ -65,6 +65,8 @@ async fn every_table_and_policy() {
         "restaurant",
         "location",
         "ordering_session",
+        "quote",
+        "quote_line",
         "owner_account",
         "admin_account",
         "schema_migrations",
@@ -78,6 +80,9 @@ async fn every_table_and_policy() {
         assert!(names.contains(&name));
     }
     for (table, definition) in [
+        ("quote", "UNIQUE (restaurant_id, location_id, id)"),
+        ("quote", "UNIQUE (ordering_session_id, revision)"),
+        ("quote_line", "UNIQUE (quote_id, \"position\")"),
         ("ordering_session", "UNIQUE (credential_hash)"),
         (
             "ordering_session",
@@ -141,7 +146,7 @@ async fn roles_and_effective_privileges() {
         has_table_privilege('ls_app',t.oid,'INSERT') AS app_insert,
         has_column_privilege('ls_app',t.oid,a.attnum,'UPDATE') AS app_update,
         EXISTS (SELECT FROM unnest(ARRAY['ls_app','ls_resolver']) AS r
-            WHERE CASE WHEN relname='ordering_session' AND r='ls_app' THEN
+            WHERE CASE WHEN relname IN ('ordering_session','quote','quote_line') AND r='ls_app' THEN
                 has_table_privilege(r::name,t.oid,
                     'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION')
                 OR has_column_privilege(r::name,t.oid,a.attnum,
@@ -163,6 +168,8 @@ async fn roles_and_effective_privileges() {
             "restaurant"
                 | "location"
                 | "ordering_session"
+                | "quote"
+                | "quote_line"
                 | "schema_migrations"
                 | "menu_category"
                 | "menu_item"
@@ -173,11 +180,27 @@ async fn roles_and_effective_privileges() {
         );
         assert_eq!(row.get::<bool, _>("app_table"), app, "{name}");
         assert!(!row.get::<bool, _>("resolver_table"));
-        if name == "ordering_session" {
+        if matches!(name, "ordering_session" | "quote" | "quote_line") {
             assert!(row.get::<bool, _>("app_insert"));
             assert_eq!(
                 row.get::<bool, _>("app_update"),
-                col == Some("last_used_at")
+                match name {
+                    "ordering_session" => matches!(
+                        col,
+                        Some(
+                            "last_used_at"
+                                | "pickup_name"
+                                | "contact_number"
+                                | "allergy_answer"
+                                | "allergy_answered_at"
+                                | "wants_texts"
+                                | "wants_texts_at"
+                                | "details_version"
+                        )
+                    ),
+                    "quote" => col == Some("status"),
+                    _ => false,
+                }
             );
         }
         assert!(!row.get::<bool, _>("extra"), "{name} {col:?}");
