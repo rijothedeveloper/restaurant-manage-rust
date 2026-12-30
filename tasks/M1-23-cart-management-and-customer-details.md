@@ -559,7 +559,7 @@ Nothing else. In particular: no change to `backend/src/pricing.rs` or `backend/s
 
 **Earlier work**
 
-31. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed but the four named. The count is what `main` holds then: 112 and 59 on 2026-12-28, 118 and 60 once it holds M1-25, 127 and 60 once it holds M1-26, and more after M1-06.
+31. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed but the four named. The count is what `main` holds then: 112 and 59 on 2026-12-28, 118 and 60 once it holds M1-25, 127 and 60 once it holds M1-26, and 147 and 60, 207 in all, once it holds M1-06.
 32. `backend/src/pricing.rs` and `backend/src/menu/` are unchanged.
 
 **Added by the owner's refinements of 2026-12-28**
@@ -656,3 +656,12 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 ## How this task moves
 
 It is Draft. The owner accepted its values on 2026-12-28. It still needs the owner's approval as a task. After the owner's approval, and after M1-06 is merged, Codex runs the feasibility checks, implements on the branch above, and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.
+
+## Carried from M1-06's closure, on 2026-12-29
+
+For this task's pre-implementation review. Nothing here changes its scope, and the task stays Draft.
+
+- **The baseline.** `main` holds 147 backend and 60 frontend tests, 207 in all, once it holds M1-06.
+- **How a 400 names its fields, as M1-06 built it.** A handler answers with `validation_failed` in `backend/src/http.rs` and its own list of entries, each a field path and a reason code held as text, and the request layer carries the list into the error. This task adds entries and does not change the type. An entry holds a path and a short code only: never a sentence, and never a value a customer sent. Nothing in the type enforces that, so this task's review checks it.
+- **The session group, as built.** One handler serves both of M1-06's routes, and tells them apart by the method. The preliminary-request rule knows those two routes. The routes that take PUT need both opened up, which "Files this task may change" allows.
+- **Deferred to this task by the owner, from M1-06's review (O3).** Two behaviours are correct and have no committed test: a body over the limit is answered 400 before the credential is looked at on the session's read, and one request may carry 50 session cookies of the longest name and value. Both were shown live when M1-06 was verified. This task changes the same handler, and its review decides whether to add the two tests.

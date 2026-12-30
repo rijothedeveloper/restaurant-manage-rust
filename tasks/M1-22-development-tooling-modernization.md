@@ -324,7 +324,7 @@ Cargo xtask is the owner's choice. This records what each alternative would and 
 19. The integration tests still reach the four internal actions, with the name check and `disable`'s output unchanged, and their own environment still holds no setup credential.
 20. The backend tests' elapsed time in the gate is within a quarter of its time before this task, measured on the same machine.
 21. `make check` leaves `db/schema.sql` and `backend/.sqlx/` unchanged, leaves no test database behind after a pass, and removes those left by a run that was killed.
-22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, 118 and 60 after M1-25, 127 and 60 after M1-26, and more after M1-06 and M1-23. The feasibility report records it.
+22. Every backend and frontend test that passes on `main` when the task starts is present by name and passes, with no assertion changed. The count is whatever `main` holds then: 112 and 59 after M1-05, 118 and 60 after M1-25, 127 and 60 after M1-26, 147 and 60 after M1-06, and more after M1-23. The feasibility report records it.
 
 **The built site**
 
@@ -504,6 +504,15 @@ Recorded by the owner on 2026-12-29, when M1-25 closed. **Nothing here is approv
 | Developer onboarding | What a new developer must install and do by hand before the first command works, and how much of it a tool can check or explain without changing the computer |
 
 **Smaller points for the same review.**
+
+- **From M1-06's closure, on 2026-12-29,** deferred to this task by the owner, with when each returns:
+
+  | Finding | What it is | Returns |
+  |---|---|---|
+  | O1 | Most of the settings-file rules of `make db-up` have no committed test: a new file's key and mode, the refusal by mode bits, an invalid key, the line break added before the key, and a second run that changes nothing. One test, on macOS only, covers the access-control refusal and one append. The task classes these checks as by hand, and they were made by hand on the final script | M1-22, at its formal review, with the tooling's tests |
+  | O2 | The key path of `make db-up` uses macOS's forms of `stat` and `ls`, and every first `make db-up` reaches it. Elsewhere it stops with "Cannot check .env permissions": it fails closed. The access-control check is kept | M1-22, in its second experiment, when the gate first runs on Linux |
+
+- **The settings file's rules, as M1-06 left them, and inherited here:** twenty-one accepted names, the fifteen of M1-26 and M1-06's six. `PRIVATE_LINK_KEY` is exactly 64 lower-case hexadecimal characters. `make db-up` adds a missing one as a single line, to a file it has validated, and never replaces one. It stops for an invalid key, a key given twice, and a file without a key that others can read, by its mode or by an access-control entry. Frontend processes are not given the key.
 
 - **From M1-26's closure, on 2026-12-29,** deferred to this task by the owner, with when each returns:
 
