@@ -1,6 +1,6 @@
 # M1-07: Durable jobs
 
-Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the new development commands. Nothing in this task has changed for it. The plan's section 13, "M1-22 added on 2026-12-28", records what this task's own review must take from the replacement of the development script: by the owner's sequence this task follows M1-22, builds the scheduler's local stand-in and the generated secret in that tooling, and does not bring `dev/local.sh` back. Nothing in this task has changed for it.
+Status: Draft. Awaiting the owner's approval. Not authorized for implementation. The plan's section 13, "Architecture changed on 2026-12-27", records what this task's own review must take from the new development commands. Nothing in this task has changed for it. The plan's section 13, "M1-22 added on 2026-12-28", records what this task's own review must take from the replacement of the development script: by the owner's sequence this task follows M1-22, builds the scheduler's local stand-in and the generated secret in that tooling, and does not bring `dev/local.sh` back. Nothing in this task has changed for it. **On 2026-12-30 the owner kept `dev/local.sh`:** "Carried from M1-22's narrowing", at the end, replaces that sentence for this task's own review.
 
 | | |
 |---|---|
@@ -81,3 +81,13 @@ H6 answers 204 when it has run, and 401 for a missing or wrong secret.
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+
+## Carried from M1-22's narrowing, on 2026-12-30
+
+For this task's pre-implementation review. Nothing here changes its scope or its status.
+
+- **The script is kept.** On 2026-12-30 the owner withdrew the replacement of `dev/local.sh` with Cargo xtask. This task follows [M1-22](M1-22-development-tooling-modernization.md) and builds in the tooling as M1-22 leaves it: the `Makefile` and `dev/local.sh`. The plan's section 13, "M1-22 narrowed, reviewed and rewritten on 2026-12-30", holds the record.
+- **Where the scheduler's local stand-in runs is this task's review to settle.** The owner permitted the existing development program as an option on 2026-12-29. Supervision in `make dev` handles two servers, and M1-22 does not change it: a stand-in that needs a third supervised process would reopen supervision, which needs the owner's decision.
+- **The generated secret** joins the settings file as the link key does: as a new last line, with no existing line changed, and never replacing one that is present. M1-22 does not generalize that path. It leaves committed tests on it, which this task extends, and its name joins the three lists that hold the accepted names.
+- **`make doctor`,** which M1-22 adds, gains a check for whatever this task makes a developer need.
+- **The baseline** is what `main` holds when this task starts.
