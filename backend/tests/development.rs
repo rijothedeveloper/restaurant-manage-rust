@@ -30,6 +30,7 @@ fn development(files: &Certificates) -> Command {
 
 fn refused(cmd: &mut Command, reason: &str) {
     let output = cmd
+        .env("PRIVATE_LINK_KEY", "0".repeat(64))
         .env("APP_ENV", "local")
         .env("DATABASE_URL", "postgres://ls_app@127.0.0.1/example")
         .env("PORT", "0")
@@ -152,7 +153,8 @@ fn free_port() -> u16 {
 }
 
 fn start(cmd: &mut Command, db: &CopyDb) -> Started {
-    cmd.env("APP_ENV", "local")
+    cmd.env("PRIVATE_LINK_KEY", "0".repeat(64))
+        .env("APP_ENV", "local")
         .env("DATABASE_URL", db.url("DATABASE_URL"));
     start_on(
         cmd,
@@ -210,6 +212,7 @@ fn retries_an_occupied_startup_port() {
     let occupied = held.local_addr().unwrap().port();
     let mut cmd = Command::new(BINARY);
     cmd.env_clear()
+        .env("PRIVATE_LINK_KEY", "0".repeat(64))
         .env("APP_ENV", "local")
         .env("DATABASE_URL", "postgres://ls_app@127.0.0.1/example");
     let ports = std::iter::once(occupied).chain(std::iter::repeat_with(free_port));
@@ -387,3 +390,6 @@ fn idle_connection(files: &Certificates, port: u16) -> TcpStream {
     conn.complete_io(&mut stream).unwrap();
     stream
 }
+
+#[path = "development/sessions.rs"]
+mod sessions;

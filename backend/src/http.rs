@@ -60,12 +60,25 @@ pub fn utc_now() -> String {
 struct ErrorBody<'a> {
     code: &'static str,
     message: &'static str,
-    fields: [(); 0],
+    fields: Vec<Field>,
     request_id: &'a str,
+}
+
+#[derive(Clone, Serialize)]
+struct Field {
+    field: String,
+    problem: String,
+}
+
+fn validation_failed(fields: Vec<Field>) -> Response {
+    (StatusCode::BAD_REQUEST, axum::Extension(fields), ()).into_response()
 }
 
 fn error_row(status: StatusCode) -> Option<(&'static str, &'static str)> {
     Some(match status {
+        StatusCode::BAD_REQUEST => ("validation_failed", "The request could not be read."),
+        StatusCode::UNAUTHORIZED => ("unauthorized", "Authentication is required."),
+        StatusCode::FORBIDDEN => ("forbidden", "This request is not allowed."),
         StatusCode::NOT_FOUND => ("not_found", "Not found."),
         StatusCode::SERVICE_UNAVAILABLE => ("unavailable", "Service unavailable."),
         StatusCode::TOO_MANY_REQUESTS => ("rate_limited", "Too many requests."),
@@ -74,11 +87,11 @@ fn error_row(status: StatusCode) -> Option<(&'static str, &'static str)> {
     })
 }
 
-fn error(status: StatusCode, id: &str) -> Response {
+fn error(status: StatusCode, id: &str, fields: Vec<Field>) -> Response {
     let (code, message) = error_row(status).unwrap();
     (
         status,
-        Json(json!({"error":ErrorBody{code,message,fields:[],request_id:id}})),
+        Json(json!({"error":ErrorBody{code,message,fields,request_id:id}})),
     )
         .into_response()
 }
@@ -136,7 +149,35 @@ async fn request(req: Request, next: Next) -> Response {
         }
     }
     if status.is_client_error() || status.is_server_error() {
-        response = error(status, &id);
+        let fields = if status == StatusCode::BAD_REQUEST {
+            response
+                .extensions_mut()
+                .remove::<Vec<Field>>()
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let mut rebuilt = error(status, &id, fields);
+        for name in [
+            axum::http::header::SET_COOKIE,
+            axum::http::header::WWW_AUTHENTICATE,
+            axum::http::header::CACHE_CONTROL,
+        ] {
+            if let Some(value) = response.headers_mut().remove(&name) {
+                rebuilt.headers_mut().insert(name, value);
+            }
+        }
+        response = rebuilt;
+    }
+    if matches!(
+        route.as_ref().map(MatchedPath::as_str),
+        Some(sessions::START | sessions::READ)
+    ) && status != StatusCode::NO_CONTENT
+    {
+        response.headers_mut().insert(
+            axum::http::header::CACHE_CONTROL,
+            axum::http::HeaderValue::from_static("no-store"),
+        );
     }
     response
         .headers_mut()
@@ -152,6 +193,7 @@ mod cors;
 mod files;
 mod limit;
 pub mod ordering;
+mod sessions;
 use crate::{config::Config, db::DbFailure};
 use std::sync::{Arc, OnceLock};
 
@@ -249,6 +291,7 @@ pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Conf
     let app = Router::new()
         .route("/health", get(health))
         .merge(public)
+        .merge(sessions::routes(cfg))
         .with_state(db)
         .merge(files::routes(cfg.frontend_dir.clone()))
         .merge(extra)
@@ -312,12 +355,36 @@ fn error_serialization() {
     let value = serde_json::to_value(ErrorBody {
         code: "internal",
         message: "Internal error.",
-        fields: [],
+        fields: vec![],
         request_id: "test",
     })
     .unwrap();
     assert_eq!(
         value,
         json!({"code":"internal","message":"Internal error.","fields":[],"request_id":"test"})
+    );
+}
+
+#[tokio::test]
+async fn validation_fields_survive_request_layer() {
+    let handler = || async {
+        let index = 3;
+        validation_failed(vec![Field {
+            field: format!("lines[{index}].quantity"),
+            problem: ["below", "one"].join("_"),
+        }])
+    };
+    let response = handler
+        .layer(middleware::from_fn(request))
+        .call(Request::default(), ())
+        .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let bytes = axum::body::to_bytes(response.into_body(), 1024)
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        body["error"]["fields"],
+        json!([{"field":"lines[3].quantity","problem":"below_one"}])
     );
 }

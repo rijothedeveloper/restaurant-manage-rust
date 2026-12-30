@@ -1,6 +1,6 @@
 # M1-26: Local database destination safety
 
-Status: Completed. Accepted by the owner on 2026-12-29. "Completion", at the end, records the outcome. What follows is the status as it was written before the closure. Approved by the owner on 2026-12-29, and authorized for implementation by Codex within this scope. Created on 2026-12-29, by the owner's decision after the early reassessment of M1-22: the database's destination in today's development tooling is corrected before M1-06, in a separate and narrow task. It runs immediately before M1-06, which stays Approved and unpaused and begins after this task is merged. Independently reviewed that day, and corrected. The owner then approved it with five decisions and three refinements, which are applied below, and a focused recheck found no blocker, with one Medium and several smaller corrections, which are applied.
+Status: Completed. Accepted by the owner on 2026-12-29, and merged into `main` that day. "Completion", at the end, records the outcome. What follows is the status as it was written before the closure. Approved by the owner on 2026-12-29, and authorized for implementation by Codex within this scope. Created on 2026-12-29, by the owner's decision after the early reassessment of M1-22: the database's destination in today's development tooling is corrected before M1-06, in a separate and narrow task. It runs immediately before M1-06, which stays Approved and unpaused and begins after this task is merged. Independently reviewed that day, and corrected. The owner then approved it with five decisions and three refinements, which are applied below, and a focused recheck found no blocker, with one Medium and several smaller corrections, which are applied.
 
 | | |
 |---|---|
@@ -307,6 +307,7 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 - **The regression baseline for later tasks,** by the owner's decision: 127 backend and 60 frontend tests, 187 in all. Criterion 30 above names the 118 and 60 that this task inherited.
 - **Limitations.** Verified on macOS, on the founder's computer, only. Linux stays deferred. The protections hold within "Trusted, and not defended": the caller's other environment and path, tracked files, a developer's own Cargo and Docker configuration, and what listens on the loopback port.
 - **Publication.** On 2026-12-29 the owner authorized pushing this branch, with the two documentation commits beneath it, and opening a pull request into `main`. The merge is the owner's separate decision, and had not been made when this was written.
+- **Merged on 2026-12-29.** The owner merged pull request 7 into `main` as merge commit `cb9ff030e9e3af845b8f09eff4d749203728967c`, whose parents are `8268fbc1523ca4f58fed42999d0cd7f1edeedd66` and the verified head, `775110c0efae048ba09188960ff4df68a678e8d5`. Its content is that of the verified head: the two trees are the same. No workflow ran and no tag was added. With the owner's authorization the local `main` was brought up to it by fast-forward. This bullet, and the words about the merge in the status line, were added after the merge.
 
 ### Deferred, and when each returns
 

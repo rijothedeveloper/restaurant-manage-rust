@@ -44,7 +44,8 @@ read_settings() {
             APP_ENV|PGPORT|SETUP_DATABASE_URL|MIGRATION_DATABASE_URL|DATABASE_URL|PORT|\
             DB_POOL_MAX|DB_ACQUIRE_TIMEOUT_MS|HEALTH_TIMEOUT_MS|LOG_LEVEL|\
             PUBLIC_RATE_LIMIT_REQUESTS|PUBLIC_RATE_LIMIT_WINDOW_MS|RATE_LIMIT_MAX_ADDRESSES|\
-            FRONTEND_DIR|CORS_ALLOWED_ORIGINS) ;;
+            FRONTEND_DIR|CORS_ALLOWED_ORIGINS|SESSION_IDLE_SECONDS|SESSION_MAX_SECONDS|\
+            SESSION_RATE_LIMIT_REQUESTS|SESSION_RATE_LIMIT_WINDOW_MS|REQUEST_BODY_MAX_BYTES|PRIVATE_LINK_KEY) ;;
             *) settings_error "Line $line_no: unknown setting, check the list" ;;
         esac
         case "$seen" in *" $name "*) settings_error "Line $line_no: duplicate $name" ;; esac
@@ -198,7 +199,7 @@ if [ "$1" = certs ]; then
 fi
 
 install_frontend() {
-    unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL DATABASE_URL
+    unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL DATABASE_URL PRIVATE_LINK_KEY
     cd frontend
     if [ ! -x node_modules/.bin/vite ] || [ ! -f node_modules/.package-lock.json ] ||
         [ -n "$(find package-lock.json -newer node_modules/.package-lock.json -print)" ]; then
@@ -316,6 +317,35 @@ dev)
     fi
     stop_dev "$frontend" "$backend" ;;
 db-up)
+    case "$seen" in
+        *" PRIVATE_LINK_KEY "*)
+            case "$PRIVATE_LINK_KEY" in *[!0123456789abcdef]*) settings_error 'Invalid PRIVATE_LINK_KEY' ;; esac
+            [ "${#PRIVATE_LINK_KEY}" = 64 ] || settings_error 'Invalid PRIVATE_LINK_KEY' ;;
+        *)
+            mode=$(/usr/bin/stat -f '%Lp' .env) || settings_error 'Cannot check .env permissions'
+            case "$mode" in
+                *[4567]?|*?[4567]) settings_error 'Others can read .env. Protect it before adding PRIVATE_LINK_KEY' ;;
+            esac
+            # macOS ACLs can grant file reads independently of the mode bits.
+            acl=$(LC_ALL=C /bin/ls -ldne .env) || settings_error 'Cannot check .env permissions'
+            while IFS= read -r entry; do
+                case "$entry" in
+                    *" allow "*)
+                        case ",${entry##* }," in
+                            *,read,*) settings_error 'Others can read .env. Protect it before adding PRIVATE_LINK_KEY' ;;
+                        esac ;;
+                esac
+            done <<EOF
+$acl
+EOF
+            new_key=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+            [ "${#new_key}" = 64 ] || settings_error 'Cannot generate PRIVATE_LINK_KEY'
+            sep=''
+            last=$(tail -c 1 .env) || settings_error 'Cannot check .env ending'
+            if [ -n "$last" ]; then sep='
+'; fi
+            printf '%sPRIVATE_LINK_KEY=%s\n' "$sep" "$new_key" >> .env ;;
+    esac
     compose up -d --wait
     APP_PASSWORD="$(secret "$DATABASE_URL")" MIGRATION_PASSWORD="$(secret "$MIGRATION_DATABASE_URL")" \
         admin -f dev/roles.sql 2>/dev/null || { echo 'Role setup failed' >&2; exit 1; }
@@ -336,14 +366,15 @@ seed)
 run)
     unset SETUP_DATABASE_URL MIGRATION_DATABASE_URL
     (
-        unset DATABASE_URL FRONTEND_DIR
+        unset DATABASE_URL FRONTEND_DIR PRIVATE_LINK_KEY
         cd frontend
         if [ ! -x node_modules/.bin/vite ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
             npm ci
         fi
         npm run build
     )
-    export PORT=8080 CORS_ALLOWED_ORIGINS= FRONTEND_DIR=../frontend/dist
+    unset CORS_ALLOWED_ORIGINS
+    export PORT=8080 FRONTEND_DIR=../frontend/dist
     serve_backend
     ;;
 check)
@@ -378,7 +409,7 @@ SQL
     schema_body db/schema.sql > "$snapshots/expected"
     schema_body "$snapshots/dump" > "$snapshots/actual"
     cmp "$snapshots/expected" "$snapshots/actual"
-    unset MIGRATION_DATABASE_URL DATABASE_URL FRONTEND_DIR
+    unset MIGRATION_DATABASE_URL DATABASE_URL FRONTEND_DIR PRIVATE_LINK_KEY
     cd frontend
     npm ci
     npm run lint

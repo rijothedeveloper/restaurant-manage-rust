@@ -217,6 +217,22 @@ CREATE TABLE public.modifier_option (
 
 
 --
+-- Name: ordering_session; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ordering_session (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    credential_hash bytea NOT NULL,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    last_used_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT ordering_session_check CHECK ((last_used_at >= created_at)),
+    CONSTRAINT ordering_session_credential_hash_check CHECK ((octet_length(credential_hash) = 32))
+);
+
+
+--
 -- Name: owner_account; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -407,6 +423,30 @@ ALTER TABLE ONLY public.modifier_option
 
 
 --
+-- Name: ordering_session ordering_session_credential_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ordering_session
+    ADD CONSTRAINT ordering_session_credential_hash_key UNIQUE (credential_hash);
+
+
+--
+-- Name: ordering_session ordering_session_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ordering_session
+    ADD CONSTRAINT ordering_session_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ordering_session ordering_session_restaurant_id_location_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ordering_session
+    ADD CONSTRAINT ordering_session_restaurant_id_location_id_id_key UNIQUE (restaurant_id, location_id, id);
+
+
+--
 -- Name: owner_account owner_account_email_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -564,6 +604,14 @@ ALTER TABLE ONLY public.modifier_option
 
 
 --
+-- Name: ordering_session ordering_session_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ordering_session
+    ADD CONSTRAINT ordering_session_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
+
+
+--
 -- Name: owner_account owner_account_restaurant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -630,6 +678,12 @@ ALTER TABLE public.modifier_group ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.modifier_option ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: ordering_session; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ordering_session ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: owner_account; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -690,6 +744,13 @@ CREATE POLICY tenant ON public.modifier_option TO ls_app USING ((restaurant_id =
 
 
 --
+-- Name: ordering_session tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.ordering_session TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
 -- Name: owner_account tenant; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -725,4 +786,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202612210001'),
     ('202612210002'),
     ('202612240001'),
-    ('202612240002');
+    ('202612240002'),
+    ('202612290001');

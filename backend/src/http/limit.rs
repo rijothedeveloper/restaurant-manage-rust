@@ -39,6 +39,14 @@ impl From<&Config> for Limit {
 }
 
 impl Limit {
+    pub(super) fn sessions(c: &Config) -> Self {
+        Self {
+            requests: c.session_rate_limit_requests,
+            window: c.session_rate_limit_window,
+            ..Self::from(c)
+        }
+    }
+
     fn admit(&self, ip: IpAddr, clock: impl FnOnce() -> Instant) -> bool {
         let mut table = self.table.lock().unwrap();
         // Read the clock under the lock so arrivals cannot run out of order.

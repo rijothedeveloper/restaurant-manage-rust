@@ -40,6 +40,9 @@ impl CopyDb {
         Config::parse(|name| {
             Ok(match name {
                 "APP_ENV" => Some("local".into()),
+                "PRIVATE_LINK_KEY" => {
+                    Some("0000000000000000000000000000000000000000000000000000000000000000".into())
+                }
                 "DATABASE_URL" => Some(self.url(name)),
                 _ => None,
             })
