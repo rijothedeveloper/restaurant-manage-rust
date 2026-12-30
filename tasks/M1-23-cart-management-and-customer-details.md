@@ -1,6 +1,6 @@
 # M1-23: Cart management and customer details
 
-Status: Approved by the owner on 2026-12-29, with the decisions recorded below, and authorized for implementation by Codex within this scope. It was Draft until then. Created on 2026-12-28, when the owner split [M1-06](M1-06-ordering-session-cart-details.md) in two after its pre-implementation review. This task is the cart and the details. On 2026-12-28 the owner accepted the split, the direction and the exact values under "Exact values", with refinements that are applied below. Its pre-implementation review ran on 2026-12-29, and the owner decided its points that day: they are recorded under "The owner's decisions" and applied throughout. The owner approved the corrected specification that day.
+Status: Completed. The owner accepted it on 2026-12-30, and "Completion", at the end, holds the record. It was approved by the owner on 2026-12-29, with the decisions recorded below, and authorized for implementation by Codex within this scope. It was Draft until then. Created on 2026-12-28, when the owner split [M1-06](M1-06-ordering-session-cart-details.md) in two after its pre-implementation review. This task is the cart and the details. On 2026-12-28 the owner accepted the split, the direction and the exact values under "Exact values", with refinements that are applied below. Its pre-implementation review ran on 2026-12-29, and the owner decided its points that day: they are recorded under "The owner's decisions" and applied throughout. The owner approved the corrected specification that day.
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@ Status: Approved by the owner on 2026-12-29, with the decisions recorded below, 
 | Followed by | M1-22, then M1-07 and M1-08 |
 | Owner's decisions | Decided on 2026-12-28, in two rounds, and on 2026-12-29, at the pre-implementation review, and recorded below. P-8 is accepted for the values this task uses. The owner approved, later that day, the two values the refinements had added: the supported largest price of one unit and the supported largest tax rate |
 | Checkpoint | None of the plan's |
-| Branch | `task/M1-23-cart-management-and-customer-details`. Not created |
+| Branch | `task/M1-23-cart-management-and-customer-details` |
 | Estimate | Accepted by the owner on 2026-12-28, as planning figures: founder 11 hours, between 9 and 16. Codex 9 to 12 hours of working time, which covers its feasibility checks, the implementation with focused checks, its static self-review and the one final runtime verification. Review about 3 hours. The corrections of 2026-12-29 add tests and no component, and the figures are not changed |
 
 ## Objective
@@ -744,3 +744,69 @@ For this task's pre-implementation review, which ran on 2026-12-29. Nothing here
 - **How a 400 names its fields, as M1-06 built it.** A handler answers with `validation_failed` in `backend/src/http.rs` and its own list of entries, each a field path and a reason code held as text, and the request layer carries the list into the error. This task adds entries and does not change the type. An entry holds a path and a short code only: never a sentence, and never a value a customer sent. Nothing in the type enforces that, so this task's review checks it. The review did, and decision R3 follows from it.
 - **The session group, as built.** One handler serves both of M1-06's routes, and tells them apart by the method. The preliminary-request rule knows those two routes. The routes that take PUT need both opened up, which "Files this task may change" allows.
 - **Deferred to this task by the owner, from M1-06's review (O3).** Two behaviours are correct and have no committed test: a body over the limit is answered 400 before the credential is looked at on the session's read, and one request may carry 50 session cookies of the longest name and value. Both were shown live when M1-06 was verified. This task changes the same handler. **Decided on 2026-12-29 (R4): both are tested here,** by criteria 45 and 46.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-30,** on the acceptance review's verdict, "ready with minor issues". This section records the outcome. When the task was closed, the text above this section was changed in two places only: the status line and the branch's row. This is the first task closed under the workflow of `AGENTS.md` as amended on 2026-12-29: one runtime verification, tied to a Git tree, and no gate at closure.
+
+- **Specification commit:** `6354d62654ec17738f3ed7cae3c2f861ca684412`, "docs: approve M1-23 cart management and customer details". It was local on `main` and is published with this task's branch.
+- **Implementation commit:** `f2f2cdb111ec8316af2ef91e6087e9f6812c0696`, "feat(ordering): add cart management and customer details (M1-23)", on the branch above. Thirty paths: twelve changed and eighteen new. Its tree is `c843ef8505b17fd6748887d6da4977f6c8518287`, which is the tree that was reviewed, verified and accepted, and its parent is the specification commit.
+- **What was built.**
+  - **C4,** `PUT /api/v1/o/{code}/session/cart`. `backend/src/ordering/cart.rs` reads the location, the hours and the menu in the request's transaction, after the session's lock, prices the cart with `pricing::price`, and decides by "The cart's revisions": equivalent, new, or stale. Equivalence is the equality of the whole priced snapshot, with the stored problems and options parsed and compared as values.
+  - **C5,** `PUT /api/v1/o/{code}/session/details`. `backend/src/ordering/details.rs` holds the rule on `details_version`, the name's and the number's rules, and the two times.
+  - **C7 and a resumed C3** return the current quote as stored, its problems and the details.
+  - **Reading a body** is in `backend/src/http/changes.rs`: sent as JSON, the contract's field order, the canonical identifier, the bound of 9999, and a field the contract does not name reported at its parent's path. Only a path the contract names can leave that file in an error.
+  - **The session group.** One handler in `backend/src/http/sessions.rs` serves all four routes. The two PUT routes are added to the preliminary-request rule and the credentials header in `backend/src/http/cors.rs`, and to `Cache-Control: no-store` in `backend/src/http.rs`.
+  - **The database.** Migration `202612300001_cart.sql` adds seven columns to `ordering_session`, and the tables `quote` and `quote_line` with row-level security, the unique rules and the grants of "Database changes". No delete is granted.
+  - **Two settings,** `CART_MAX_LINES` and `CART_LINE_MAX_QUANTITY`, in the configuration, the example settings, the script's list and the tooling test's list.
+  - No new crate or crate feature, nothing in `backend/src/pricing.rs` or `backend/src/menu/`, no seed change, nothing under `frontend/`, and no workflow.
+- **Independent review:** Claude Code's static review with the `architecture-reviewer`, finished on 2026-12-30. Its verdict was PASS WITH MINOR ISSUES: no required finding, so nothing was corrected and no recheck was needed. Of the 60 rows of its table, 58 were supported by inspection and two needed a run, criteria 25 and 31. One optional finding, O1, is below. The review found that Codex's one gate while implementing, with 168 backend tests, predated the last change to `backend/tests/foundation/carts/quotes.rs`, which added one test. The final verification ran on the reviewed tree and supersedes it.
+- **Runtime verification by Codex, once,** on 2026-12-30 from 16:41 to 16:55 UTC, on an exact export of the candidate tree, with an empty home folder, a build from nothing, offline, and a database project of its own.
+  - **All 47 acceptance criteria, the 13 failure scenarios, the 8 feasibility checks and the 29 deliberate faults were supported. Every one was run, and none was reused.**
+  - **The gate,** `make db-up`, `make migrate`, `make prepare` and `make check`, passed once, with 169 backend tests (49 in the library, 8 development, 72 foundation, 13 isolation, 16 menu and 11 tooling) and 60 frontend tests, none failed, ignored, skipped or filtered.
+  - **All 207 inherited tests are present by name,** with no assertion changed but the five named. Twenty-two are new: five unit tests and seventeen in `backend/tests/foundation/carts/`.
+  - **By hand, with `curl`,** at each of the three seeded locations: C3 201, C4 200 `priced`, C5 200 `saved`, and C7 200 with both.
+  - **A session made under M1-06's schema** kept its link after this task's migration, with `not_answered` and version 0.
+  - **Each fault** failed its named test in a disposable copy, and the restored files then passed all seventeen of the task's integration tests.
+  - After each `make` command all 200 exported files were byte for byte the same, the schema snapshot and the query metadata among them.
+- **Criterion 25, observed by the owner on 2026-12-30,** in Chrome and in Safari on macOS, on the candidate with `make dev` and the trusted local HTTPS: from port 5173 a session was started with 201, the cart was answered 200 `priced` and the details 200 `saved`, each after the browser's own preliminary request, and from port 5174 the read was blocked. The owner confirmed it in the acceptance.
+- **Acceptance review by Claude Code, on 2026-12-30.** It validated the evidence and ran nothing. The identity script built the same candidate tree from the checkout as the runtime report records, and the report's review digest was the digest of the review on disk.
+- **No gate at closure.** The staged index and then the implementation commit were each required to have the candidate tree, and did. This task completes no plan checkpoint.
+- **Failures and retries, none of them a fault of the product.**
+  - The first series of faults stopped in the test harness, because the disposable copies lacked the generated private settings. Those runs are excluded, and the series was run again after the restored suite passed.
+  - Fault 16's first attempt passed, because the injected line used a logging target the capture does not record. With the operational target the log assertion failed as intended.
+  - The last request of check V2 was answered 429: the series had sent 61 requests in the limiter's window of 60. After a restart with the same settings it was answered 400 at `body` with `unreadable`, as the gate also shows.
+  - The first variants of faults 1 and 3 failed another assertion than the named one. A second, narrower variant of each failed the named criterion.
+- **The owner's decisions at acceptance, on 2026-12-30.**
+  - **The candidate tree is accepted,** and one message authorized the closure: both commits, the two deferral notes, the push of the task branch and one pull request.
+  - **Criterion 25 is confirmed by the owner,** as above.
+  - **The four recorded limits are accepted.** They are under "Limitations" below.
+  - **O1 is deferred to M1-08,** and a reminder about the allergy answer's values goes to M1-16, as the table below has them.
+  - **The regression baseline for later tasks** is 169 backend and 60 frontend tests, 229 in all. Criterion 31 above names the 147 and 60 that this task inherited.
+- **Limitations.**
+  - Criterion 25 was observed by a slightly different method than the implementation record gave: the page on port 5173 imported a probe script served from port 5174, where the record had the script pasted into the console. The requests still came from the page's own origin, and the API's policy was unchanged.
+  - The server's log cannot say which browser sent each API request. That both browsers behaved as required rests on the owner's confirmation.
+  - Faults 8, 15a and 26b were caught by the database's own refusal, answered 500, and not by a direct assertion. Each still failed for its intended reason.
+  - Codex's gate while implementing covered 29 of the 30 files and is superseded by the final verification.
+  - Beside those four: verified on macOS, on the founder's computer, only.
+- **Publication.** On 2026-12-30 the owner authorized pushing this branch, with the specification commit beneath it, and opening one pull request into `main`. The task is published on its branch by that pull request, and the owner merges it in GitHub.
+
+### Deferred, and when each returns
+
+By the owner's decision of 2026-12-30. Neither blocks this task.
+
+| Item | What it is | Returns |
+|---|---|---|
+| O1 | The order in which a cart's defects are reported is right, and is tested for one pair only. No test sends a cart with a defective line together with a field the contract does not name, on that line, on an earlier line or on the root, or more lines than the limit together with a defective line. The unit test `contract_order` covers C5's reader only | M1-08, when it next changes the reading of a request body |
+| The allergy answer's values | `no`, `yes` and `uncertain` are checked where the HTTP body is read, in `backend/src/http/changes.rs`. `ordering::details::save` takes the value it is given, and the database's check is the only guard behind it | M1-16, at its pre-implementation review, which gives the voice operation its own check |
+
+### What later tasks rely on
+
+- **The functions know nothing of HTTP.** `ordering::cart::replace` and `ordering::cart::current`, and `ordering::details::save` and `ordering::details::read`, take values and return outcomes. They run inside the caller's transaction, after the session's row is locked.
+- **The bounds are applied where the body is read,** not in those functions: the 9999 quantity, the number of lines, the canonical identifier and the allergy answer's values. A new caller applies its own, as "Pending after this task" has it for M1-16.
+- **Equivalence** is the equality of the whole priced snapshot. M1-08 compares by it.
+- **`ordering::cart::current` locks the current quote's row,** for a read as for a change. The order of locks stays the session, then the quote.
+- **A new route with a body** extends `backend/src/http/changes.rs` and the preliminary-request rule. An entry of a 400 holds a path the contract names and a reason code, and never a sender's text.
+- **Two settings** joined the list a development command accepts, which makes twenty-three.
+- **The helper `check`** in `backend/tests/foundation/carts.rs` asserts `no-store`, the cross-origin headers and the absence of the private markers on every answer a test receives.
+- **Superseded quotes are never removed here.** M1-24 removes them.

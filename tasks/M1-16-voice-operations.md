@@ -86,3 +86,9 @@ The four operations, with the request and answer fields of the interface design.
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+
+## Carried from M1-23's closure, on 2026-12-30
+
+For this task's pre-implementation review. Nothing here changes its scope or its status.
+
+- **A reminder, by the owner's decision of 2026-12-30: the allergy answer's values need this task's own check.** M1-23 checks that an allergy answer is `no`, `yes` or `uncertain` where the HTTP body is read, in `backend/src/http/changes.rs`. `ordering::details::save`, which V3 calls, takes the value it is given. A value outside the three would reach the database's check and be answered as a failure, never stored. V3 therefore validates the value itself and answers the outcome `invalid`, as this group answers every malformed value. The same holds for the other bounds M1-23 applies where the body is read: the 9999 quantity, which the scope above already names, the number of lines, and the canonical form of an identifier.
