@@ -9,6 +9,16 @@ use std::sync::Arc;
 #[derive(Clone)]
 struct Allowed;
 
+pub(super) fn allowed(req: &Request) -> bool {
+    req.extensions().get::<Allowed>().is_some()
+}
+
+fn route(req: &Request) -> Option<&str> {
+    req.extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map(|p| p.as_str())
+}
+
 fn vary(headers: &mut HeaderMap, name: &'static str) {
     let present = headers
         .get_all(header::VARY)
@@ -41,10 +51,20 @@ pub(super) async fn headers(
     if allowed.is_some() {
         req.extensions_mut().insert(Allowed);
     }
+    let session = matches!(
+        route(&req),
+        Some(super::sessions::START | super::sessions::READ)
+    );
     let mut response = next.run(req).await;
     let headers = response.headers_mut();
     vary(headers, "Origin");
     if let Some(origin) = allowed {
+        if session {
+            headers.insert(
+                header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
+                HeaderValue::from_static("true"),
+            );
+        }
         headers.insert(
             header::ACCESS_CONTROL_ALLOW_ORIGIN,
             HeaderValue::from_str(origin).expect("validated origin"),
@@ -54,17 +74,25 @@ pub(super) async fn headers(
 }
 
 pub(super) async fn preflight(req: Request, next: Next) -> Response {
+    let start = route(&req) == Some(super::sessions::START);
+    let method = if start { "POST" } else { "GET" };
+    let requested = req
+        .headers()
+        .get_all(header::ACCESS_CONTROL_REQUEST_HEADERS);
+    let has_headers = requested.iter().next().is_some();
     if req.method() != Method::OPTIONS
-        || req.extensions().get::<Allowed>().is_none()
+        || !allowed(&req)
         || !req
             .headers()
             .get_all(header::ACCESS_CONTROL_REQUEST_METHOD)
             .iter()
-            .map(HeaderValue::as_bytes)
-            .eq([b"GET".as_slice()])
-        || req
-            .headers()
-            .contains_key(header::ACCESS_CONTROL_REQUEST_HEADERS)
+            .eq([method])
+        || !requested.iter().all(|v| {
+            start
+                && v.as_bytes()
+                    .split(|b| *b == b',')
+                    .all(|name| name.trim_ascii().eq_ignore_ascii_case(b"x-ls-request"))
+        })
     {
         return next.run(req).await;
     }
@@ -72,12 +100,18 @@ pub(super) async fn preflight(req: Request, next: Next) -> Response {
     let headers = response.headers_mut();
     headers.insert(
         header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET"),
+        HeaderValue::from_static(method),
     );
     headers.insert(
         header::ACCESS_CONTROL_MAX_AGE,
         HeaderValue::from_static("600"),
     );
+    if has_headers {
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_HEADERS,
+            HeaderValue::from_static("x-ls-request"),
+        );
+    }
     vary(headers, "Access-Control-Request-Method");
     vary(headers, "Access-Control-Request-Headers");
     response

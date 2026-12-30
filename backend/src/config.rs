@@ -13,6 +13,11 @@ pub struct Config {
     pub cors_allowed_origins: Vec<String>,
     pub frontend_dir: std::path::PathBuf,
     pub database: PgConnectOptions,
+    pub sessions: crate::ordering::Settings,
+    pub(crate) own_origin: String,
+    pub session_rate_limit_requests: u32,
+    pub session_rate_limit_window: Duration,
+    pub request_body_max_bytes: usize,
     pub port: u16,
     pub pool_max: u32,
     pub acquire_timeout: Duration,
@@ -95,13 +100,19 @@ impl Config {
                 cors_allowed_origins.push(origin.to_owned());
             }
         }
+        let port = number("PORT", 8080, u16::MAX.into())? as u16;
+        let own_origin = match rule {
+            OriginRule::Loopback => format!("http://127.0.0.1:{port}"),
+            OriginRule::Development => format!("https://api.logicshades.test:{port}"),
+        };
         Ok(Self {
             cors_allowed_origins,
             frontend_dir: get("FRONTEND_DIR")?
                 .unwrap_or_else(|| "../frontend/dist".into())
                 .into(),
             database,
-            port: number("PORT", 8080, u16::MAX.into())? as u16,
+            port,
+            own_origin,
             pool_max: number("DB_POOL_MAX", 10, 10)? as u32,
             acquire_timeout: Duration::from_millis(number(
                 "DB_ACQUIRE_TIMEOUT_MS",
@@ -126,6 +137,47 @@ impl Config {
                 .unwrap_or("info")
                 .parse()
                 .map_err(|_| Invalid("LOG_LEVEL"))?,
+            session_rate_limit_requests: number("SESSION_RATE_LIMIT_REQUESTS", 60, 100000)? as u32,
+            session_rate_limit_window: Duration::from_millis(number(
+                "SESSION_RATE_LIMIT_WINDOW_MS",
+                60000,
+                3600000,
+            )?),
+            request_body_max_bytes: {
+                let n = number("REQUEST_BODY_MAX_BYTES", 16384, 1048576)?;
+                if n < 1024 {
+                    return Err(Invalid("REQUEST_BODY_MAX_BYTES"));
+                }
+                n as usize
+            },
+            sessions: {
+                let max = number("SESSION_MAX_SECONDS", 86400, 604800)?;
+                if max < 60 {
+                    return Err(Invalid("SESSION_MAX_SECONDS"));
+                }
+                let idle = number("SESSION_IDLE_SECONDS", 7200, 86400)?;
+                if idle < 60 || idle > max {
+                    return Err(Invalid("SESSION_IDLE_SECONDS"));
+                }
+                let bad = Invalid("PRIVATE_LINK_KEY");
+                let text = get("PRIVATE_LINK_KEY")?
+                    .filter(|s| {
+                        s.len() == 64
+                            && s.bytes()
+                                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                    })
+                    .ok_or(bad)?;
+                let mut key = [0; 32];
+                for (i, byte) in key.iter_mut().enumerate() {
+                    *byte = u8::from_str_radix(&text[2 * i..2 * i + 2], 16)
+                        .map_err(|_| Invalid("PRIVATE_LINK_KEY"))?;
+                }
+                crate::ordering::Settings {
+                    max: max as i64,
+                    idle: idle as i64,
+                    key,
+                }
+            },
         })
     }
     pub fn address(&self) -> SocketAddr {
@@ -142,6 +194,9 @@ mod tests {
             Config::parse(|name| {
                 Ok(match name {
                     "APP_ENV" => Some("local"),
+                    "PRIVATE_LINK_KEY" => {
+                        Some("0000000000000000000000000000000000000000000000000000000000000000")
+                    }
                     "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example"),
                     "CORS_ALLOWED_ORIGINS" => origins,
                     _ => None,
@@ -185,6 +240,9 @@ mod tests {
         let config = Config::parse(|name| {
             Ok(match name {
                 "APP_ENV" => Some("local".into()),
+                "PRIVATE_LINK_KEY" => {
+                    Some("0000000000000000000000000000000000000000000000000000000000000000".into())
+                }
                 "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example".into()),
                 _ => None,
             })
@@ -199,6 +257,9 @@ mod tests {
             Config::parse(|k| {
                 Ok(match k {
                     "APP_ENV" => app,
+                    "PRIVATE_LINK_KEY" => {
+                        Some("0000000000000000000000000000000000000000000000000000000000000000")
+                    }
                     "DATABASE_URL" => db,
                     "DB_POOL_MAX" => max,
                     _ => None,
@@ -251,6 +312,10 @@ mod tests {
                 Config::parse(|k| {
                     Ok(match k {
                         "APP_ENV" => Some("local".into()),
+                        "PRIVATE_LINK_KEY" => Some(
+                            "0000000000000000000000000000000000000000000000000000000000000000"
+                                .into(),
+                        ),
                         "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example".into()),
                         _ if k == name => v.clone(),
                         _ => None,
@@ -276,5 +341,57 @@ mod tests {
                 )
             }
         }
+    }
+}
+
+#[test]
+fn session_idle_cannot_exceed_maximum() {
+    let parse = |idle: &str| {
+        Config::parse(|name| {
+            Ok(match name {
+                "APP_ENV" => Some("local".into()),
+                "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example".into()),
+                "PRIVATE_LINK_KEY" => Some("af".repeat(32)),
+                "SESSION_MAX_SECONDS" => Some("3600".into()),
+                "SESSION_IDLE_SECONDS" => Some(idle.into()),
+                _ => None,
+            })
+        })
+    };
+    assert!(parse("3600").is_ok());
+    assert!(matches!(
+        parse("3601"),
+        Err(Invalid("SESSION_IDLE_SECONDS"))
+    ));
+}
+
+#[test]
+fn session_bounds() {
+    let parse = |name: &str, value: &str| {
+        Config::parse(|k| {
+            Ok(match k {
+                "APP_ENV" => Some("local".into()),
+                "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example".into()),
+                "PRIVATE_LINK_KEY" => Some("af".repeat(32)),
+                _ if k == name => Some(value.into()),
+                "SESSION_IDLE_SECONDS" => Some("60".into()),
+                _ => None,
+            })
+        })
+    };
+    for (k, min, max) in [
+        ("SESSION_IDLE_SECONDS", 60, 86400),
+        ("SESSION_MAX_SECONDS", 60, 604800),
+        ("SESSION_RATE_LIMIT_REQUESTS", 1, 100000),
+        ("SESSION_RATE_LIMIT_WINDOW_MS", 1, 3600000),
+        ("REQUEST_BODY_MAX_BYTES", 1024, 1048576),
+    ] {
+        for n in [min, max] {
+            assert!(parse(k, &n.to_string()).is_ok())
+        }
+        for n in [min - 1, max + 1] {
+            assert_eq!(parse(k, &n.to_string()).err().unwrap().0, k)
+        }
+        assert_eq!(parse(k, "bad").err().unwrap().0, k);
     }
 }

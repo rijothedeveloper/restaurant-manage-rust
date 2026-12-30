@@ -9,6 +9,12 @@ use uuid::Uuid;
 const PORT: &str = "61234";
 const NAMES: &[&str] = &[
     "APP_ENV",
+    "SESSION_IDLE_SECONDS",
+    "SESSION_MAX_SECONDS",
+    "SESSION_RATE_LIMIT_REQUESTS",
+    "SESSION_RATE_LIMIT_WINDOW_MS",
+    "REQUEST_BODY_MAX_BYTES",
+    "PRIVATE_LINK_KEY",
     "PGPORT",
     "SETUP_DATABASE_URL",
     "MIGRATION_DATABASE_URL",
@@ -502,3 +508,6 @@ fn hostile_caller_cannot_redirect_test_database() {
     assert!(control("drop"));
     assert!(disabled && enabled);
 }
+
+#[path = "tooling/link_key.rs"]
+mod link_key;

@@ -192,7 +192,7 @@ async fn concurrent_copies_are_isolated() {
 
 fn binary() -> std::process::Command {
     let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_logicshades"));
-    cmd.env_clear();
+    cmd.env_clear().env("PRIVATE_LINK_KEY", "0".repeat(64));
     cmd
 }
 
@@ -237,6 +237,9 @@ async fn log_allowlist_and_marker_password() {
     let config = logicshades::config::Config::parse(|name| {
         Ok(match name {
             "APP_ENV" => Some("local".into()),
+            "PRIVATE_LINK_KEY" => {
+                Some("0000000000000000000000000000000000000000000000000000000000000000".into())
+            }
             "DATABASE_URL" => Some(url.clone()),
             "HEALTH_TIMEOUT_MS" => Some("250".into()),
             _ => None,
@@ -532,7 +535,7 @@ fn example() -> std::process::Command {
         .with_file_name("examples")
         .join("probe");
     let mut cmd = std::process::Command::new(path);
-    cmd.env_clear();
+    cmd.env_clear().env("PRIVATE_LINK_KEY", "0".repeat(64));
     cmd
 }
 
@@ -1270,3 +1273,6 @@ mod files;
 
 #[path = "foundation/cors.rs"]
 mod cors;
+
+#[path = "foundation/sessions.rs"]
+mod sessions;

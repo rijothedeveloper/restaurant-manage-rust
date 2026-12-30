@@ -2,6 +2,7 @@ pub mod config;
 pub mod db;
 pub mod http;
 pub mod menu;
+pub mod ordering;
 pub mod pricing;
 pub mod restaurants;
 

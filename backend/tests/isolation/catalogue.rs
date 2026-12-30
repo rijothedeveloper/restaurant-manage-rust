@@ -64,6 +64,7 @@ async fn every_table_and_policy() {
     for name in [
         "restaurant",
         "location",
+        "ordering_session",
         "owner_account",
         "admin_account",
         "schema_migrations",
@@ -77,6 +78,11 @@ async fn every_table_and_policy() {
         assert!(names.contains(&name));
     }
     for (table, definition) in [
+        ("ordering_session", "UNIQUE (credential_hash)"),
+        (
+            "ordering_session",
+            "UNIQUE (restaurant_id, location_id, id)",
+        ),
         ("location", "UNIQUE (restaurant_id, id)"),
         ("owner_account", "UNIQUE (restaurant_id, id)"),
         ("menu_category", "UNIQUE (restaurant_id, location_id, id)"),
@@ -132,10 +138,17 @@ async fn roles_and_effective_privileges() {
         has_table_privilege('ls_resolver',t.oid,'SELECT') AS resolver_table,
         has_column_privilege('ls_app',t.oid,a.attnum,'SELECT') AS app_col,
         has_column_privilege('ls_resolver',t.oid,a.attnum,'SELECT') AS resolver_col,
+        has_table_privilege('ls_app',t.oid,'INSERT') AS app_insert,
+        has_column_privilege('ls_app',t.oid,a.attnum,'UPDATE') AS app_update,
         EXISTS (SELECT FROM unnest(ARRAY['ls_app','ls_resolver']) AS r
-            WHERE has_table_privilege(r::name,t.oid,
+            WHERE CASE WHEN relname='ordering_session' AND r='ls_app' THEN
+                has_table_privilege(r::name,t.oid,
+                    'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION')
+                OR has_column_privilege(r::name,t.oid,a.attnum,
+                    'REFERENCES,SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION,UPDATE WITH GRANT OPTION')
+            ELSE has_table_privilege(r::name,t.oid,
                 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,SELECT WITH GRANT OPTION')
-               OR has_column_privilege(r::name,t.oid,a.attnum,'INSERT,UPDATE,REFERENCES,SELECT WITH GRANT OPTION')) AS extra,
+               OR has_column_privilege(r::name,t.oid,a.attnum,'INSERT,UPDATE,REFERENCES,SELECT WITH GRANT OPTION') END) AS extra,
         EXISTS (SELECT FROM aclexplode(t.relacl) WHERE grantee=0)
           OR EXISTS (SELECT FROM aclexplode(a.attacl) WHERE grantee=0) AS public_access
         FROM pg_class t LEFT JOIN pg_attribute a ON a.attrelid=t.oid AND a.attnum>0 AND NOT a.attisdropped
@@ -149,6 +162,7 @@ async fn roles_and_effective_privileges() {
             name,
             "restaurant"
                 | "location"
+                | "ordering_session"
                 | "schema_migrations"
                 | "menu_category"
                 | "menu_item"
@@ -159,6 +173,13 @@ async fn roles_and_effective_privileges() {
         );
         assert_eq!(row.get::<bool, _>("app_table"), app, "{name}");
         assert!(!row.get::<bool, _>("resolver_table"));
+        if name == "ordering_session" {
+            assert!(row.get::<bool, _>("app_insert"));
+            assert_eq!(
+                row.get::<bool, _>("app_update"),
+                col == Some("last_used_at")
+            );
+        }
         assert!(!row.get::<bool, _>("extra"), "{name} {col:?}");
         assert!(!row.get::<bool, _>("public_access"));
         if let Some(col) = col {
