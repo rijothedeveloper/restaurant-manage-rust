@@ -1,0 +1,9 @@
+interface:
+  display_name: Verify Task
+  short_description: Verify one LogicShades task for Claude acceptance
+  default_prompt: Use $verify-task with my task ID to verify the reviewed implementation
+    in isolation and save the evidence for Claude acceptance review.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  allow_implicit_invocation: false

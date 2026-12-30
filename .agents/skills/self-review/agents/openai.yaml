@@ -1,0 +1,14 @@
+interface:
+  display_name: Self Review
+  short_description: Inspect a LogicShades task before Claude review
+  default_prompt: Use $self-review with the task ID I provide to inspect the implementation,
+    tests, and untracked files without making changes.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  allow_implicit_invocation: false
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas

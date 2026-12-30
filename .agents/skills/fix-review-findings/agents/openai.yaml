@@ -1,0 +1,14 @@
+interface:
+  display_name: Fix Review Findings
+  short_description: Read the saved Claude review and fix confirmed issues
+  default_prompt: Use $fix-review-findings with the task ID I provide to open its
+    saved Claude review, verify required findings and test the fixes.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  allow_implicit_invocation: false
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas

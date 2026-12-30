@@ -48,7 +48,7 @@ Simplicity never overrides financial correctness, payment safety, data integrity
 ## Scope control
 
 - Work only on what the owner has authorized. The current phase and next authorized activity are in `HANDOFF.md`.
-- Codex implements only owner-approved tasks, within their approved scope. The approval stays valid while the task is In Progress, Under Review (for requested verification) and Changes Requested (for in-scope fixes), so Codex implements, tests and resolves confirmed findings without asking again.
+- Codex implements only owner-approved tasks, within their approved scope. The approval stays valid through implementation, review, correction and verification, so Codex implements, tests and resolves confirmed findings without asking again.
 - Do not expand scope, advance phases or add "while I'm here" changes. Raise them as proposals.
 - The product vision is not the MVP. Do not treat a vision item as a requirement until the owner confirms it.
 
@@ -100,19 +100,32 @@ Simplicity never overrides financial correctness, payment safety, data integrity
 
 ## Development workflow
 
-1. Claude gathers requirements.
-2. Claude prepares architecture and technical designs.
-3. Claude creates implementation tasks.
-4. The owner approves the relevant work.
-5. Codex performs a feasibility check.
-6. Codex implements the approved task.
-7. Codex runs appropriate tests.
-8. Claude independently reviews the changes.
-9. Codex resolves confirmed findings.
-10. Claude verifies the fixes.
-11. The owner accepts completed work where required.
+Requirements, architecture and technical designs come first, and are Claude's. Each implementation task then moves through these steps.
 
-**Task states:** Draft, Approved, In Progress, Under Review, Changes Requested, Completed, Blocked. Only the owner moves a task to Approved. New scope, a significant design change or a material change to acceptance criteria needs owner approval.
+1. Claude prepares or reviews the task.
+2. The owner approves the task.
+3. Codex checks feasibility and implements the task, with focused tests and one run of the local gate.
+4. Codex performs a static self-review.
+5. Claude performs an independent static implementation review.
+6. Codex fixes confirmed required findings, if any, with focused regression tests.
+7. Claude rechecks the affected changes, if needed.
+8. Codex performs the one authoritative final runtime verification.
+9. Claude performs the acceptance review, using that verified evidence.
+10. The owner accepts, and authorizes closure and publication.
+11. Claude commits the verified candidate, updates the documentation, pushes the task branch and opens a GitHub pull request.
+12. The owner merges the pull request by hand in GitHub, with a merge commit.
+13. Claude verifies the merge and brings local `main` up to date.
+
+**Verification is done once, and is tied to an exact tree.**
+
+- The full runtime verification of a task runs once, at step 8, on an exact export of the reviewed candidate: the last commit plus the reviewed implementation files, identified by its Git tree. Implementation and corrections run focused checks. Reviews are static. Acceptance validates evidence. Closure does not test again: it requires the implementation commit's tree to equal the verified candidate's tree.
+- If the candidate cannot be shown to be the one that was reviewed and verified, the work stops. A passing gate never stands in for a stale review or a tree that differs. A change to a verified input needs the affected review and verification again, in full when the change is broad, security-sensitive, uncertain or to a shared input such as a migration, a lockfile, a build script or configuration.
+- A demonstration that was already made, such as a deliberate fault or a browser observation, is reused only while every file, tool and method it depends on is unchanged, and every report says what was run and what was reused. When the effect of a change is uncertain, it is run again.
+- An ordinary recheck needs no second reviewer. A correction that touches security, authentication, authorization, restaurant isolation, financial correctness, database safety or another sensitive boundary is inspected again independently.
+- At a task that completes a plan checkpoint, Claude runs one independent gate on the verified candidate before it is committed. Not at every task.
+- No agent merges a pull request, enables auto-merge or pushes to `main`. One message from the owner accepts a task and authorizes its closure: both commits, the named deferral notes, the push of the task branch and one pull request. Anything outside that scope is asked for separately.
+
+**Task states:** a task file's status is Draft, Approved, Completed or Blocked. Only the owner moves a task to Approved, and only the owner blocks or unblocks one. The file says Approved from the owner's approval until closure sets it to Completed. Implementation, review, correction and verification are steps of an Approved task: they are told apart by the step the task has reached, and the status does not change for them. New scope, a significant design change or a material change to acceptance criteria needs owner approval.
 
 **A task must contain** enough for Codex to work independently: scope (and what is out of scope), dependencies, acceptance criteria, important failure scenarios and testing expectations.
 
@@ -124,8 +137,8 @@ Simplicity never overrides financial correctness, payment safety, data integrity
 - Findings are evidence-based and actionable, with a severity: Critical, High, Medium, Low or Advisory. Defects are kept separate from optional improvements.
 - Reviews prioritize correctness, security, maintainability and requirements compliance. No cosmetic or style-preference requests, and no speculative refactoring.
 - A new requirement found during review is raised as a proposed scope change, not as a defect.
-- Codex fixes confirmed findings or explains a disagreement with evidence. Claude verifies each fix.
-- Routine reviews stay in the conversation. Write a file under `reviews/` only when findings need a durable record.
+- Every required finding is resolved before a task is accepted, whatever its severity. Codex fixes it or explains a disagreement with evidence, and Claude verifies each fix. An optional finding is fixed only when the owner selects it, and is otherwise deferred with the condition for returning to it.
+- Every implementation review is saved to `reviews/<task-id>-review.md`. The later steps read it, and it names the files that are the task's candidate. It is a generated file and is not committed. Other routine reviews stay in the conversation, and a file is written for one only when its findings need a durable record.
 
 ## Git
 
