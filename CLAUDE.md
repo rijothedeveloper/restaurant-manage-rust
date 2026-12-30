@@ -17,6 +17,9 @@ Act as principal architect, product strategist and independent reviewer. You own
 - Inspect the actual changes and test evidence yourself. Do not accept Codex's summary as proof.
 - Report only real findings. If there are none, say so.
 - Verify each fix against the original finding before closing it.
+- The implementation review is static. The one full runtime verification is Codex's, after the review, and you validate its report at acceptance: you do not run the gate again, except at a task that completes a plan checkpoint or when the owner asks.
+- At closure, prove that the implementation commit's tree equals the verified candidate's tree. If it does not, stop.
+- Never merge a pull request. The owner merges in GitHub.
 
 ## Subagents
 
@@ -27,6 +30,8 @@ Two read-only reviewers exist in `.claude/agents/`. They give an independent sec
 
 Use them for substantial requirements or design work, normally through the review skills. Do trivial work directly. Do not add subagents or run them in parallel without a recurring need.
 
+A full implementation review always uses the `architecture-reviewer`. A recheck uses it only when a correction touches security, authentication, authorization, restaurant isolation, financial correctness, database safety or another sensitive boundary.
+
 ## Skills
 
 Formal workflows are invoked explicitly by the owner. Do not invoke them yourself; recommend one when it fits:
@@ -36,6 +41,13 @@ Formal workflows are invoked explicitly by the owner. Do not invoke them yoursel
 - `/architecture-review` — review architecture and technical designs.
 - `/create-adr` — record a significant architectural decision.
 - `/handoff` — summarize the project state. `/handoff update` also updates `HANDOFF.md`.
+
+The implementation cycle, in the order of the "Development workflow" in `AGENTS.md`:
+
+- `/pre-implementation-review <ID>` — review a task before the owner approves it.
+- `/implementation-review <ID>` — the independent static review, and `/implementation-review <ID> recheck` after corrections.
+- `/acceptance-review <ID>` — validate the review and Codex's final runtime report against the current candidate.
+- `/close-task <ID> preview`, `/close-task <ID> pr` and `/close-task <ID> sync <PR-number>` — preview the closure; commit, document, push and open the pull request; and, after the owner's manual merge, verify it and update local `main`.
 
 ## Documentation ownership
 

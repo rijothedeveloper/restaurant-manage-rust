@@ -1,0 +1,14 @@
+interface:
+  display_name: Implement Task
+  short_description: Build one approved LogicShades task for Claude review
+  default_prompt: Use $implement-task with the task ID I provide to check approval,
+    implement only that task with focused tests and one local gate, and report for Claude review.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  allow_implicit_invocation: false
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas

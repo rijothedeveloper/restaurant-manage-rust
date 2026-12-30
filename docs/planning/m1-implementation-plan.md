@@ -176,7 +176,7 @@ The address is the connection's own. No forwarded header is read in M1. How the 
 AGENTS.md  CLAUDE.md  HANDOFF.md  README.md
 docs/                 design documents, as today. docs/infrastructure/ holds how the two applications are run and released (2026-12-27)
 tasks/                one file for each task
-reviews/              only when a review needs a durable record
+reviews/              implementation review reports, generated and not committed; other reviews only when one needs a durable record
 backend/              one Cargo package: the application
   Cargo.toml
   src/                a library, and a thin main that starts it
@@ -686,28 +686,34 @@ The hours at each checkpoint are the realistic task hours up to it, in the order
 
 The workflow is the one in `AGENTS.md`. Nothing is added to it.
 
-1. **Approve.** The owner reads the task file and moves it from Draft to Approved. Nothing starts before that.
-2. **Feasibility.** Codex reads the task and the documents it cites, and says whether anything blocks it, including each dependency it would add. It may try the tools in disposable temporary projects and isolated databases outside the repository, and removes them afterwards. A concrete problem with the design stops the task and comes back to Claude Code and the owner.
-3. **Implement.** Codex creates one local branch for the task, implements it, and writes the tests the task names. Codex does not push. A task branch is pushed only with the owner's authorization (P-14).
-4. **Verify.** Codex runs `make check` and the task's own verification commands, and reports the exact commands and their real output, with any password, connection string, token or other secret replaced by `[redacted]`. The task moves to Under Review.
-5. **Review.** Claude Code reads the actual diff and the test evidence, runs the checks itself, and reports findings with a severity, or says there are none.
-6. **Correct.** Codex fixes confirmed findings, or disagrees with evidence. Claude Code verifies each fix against its finding.
-7. **Accept and commit.** The owner does the manual check where the task has one, authorizes the local commit, and the task moves to Completed. A push needs the owner's authorization, and so does merging a completed and accepted task into `main` (P-14).
-8. **Hand off.** `HANDOFF.md` is updated at a checkpoint (A to F), not after every task. The owner runs `/handoff update` there. `README.md` and `HANDOFF.md` are written by Claude Code. Where a task needs words in them, Codex gives the commands and facts in its report, and Claude Code adds them during review.
-9. **Next.** The owner approves the next task. Tasks are approved one at a time, or a few at a time where they do not depend on each other's review.
+Amended on 2026-12-29, by the owner's decision, so that each task is fully verified at run time once. The rules of identity and reuse are in `AGENTS.md`, under "Development workflow", and the steps below add only what is this plan's own.
 
-No review file is written unless findings need a durable record. No further agent or process is introduced.
+1. **Prepare and approve.** Claude Code writes the task and reviews it before approval. The owner reads the task file and moves it from Draft to Approved. Nothing starts before that.
+2. **Feasibility.** Codex reads the task and the documents it cites, and says whether anything blocks it, including each dependency it would add. It may try the tools in disposable temporary projects and isolated databases outside the repository, and removes them afterwards. A concrete problem with the design stops the task and comes back to Claude Code and the owner.
+3. **Implement.** Codex creates one local branch for the task, implements it, and writes the tests the task names. It runs focused checks while it builds, and `make check` once before it hands off. It does not push, and it leaves the work uncommitted. The task file stays Approved until closure.
+4. **Self-review.** Codex inspects its own work statically, and runs nothing.
+5. **Review.** Claude Code reads the actual files and what changed in them, statically, with its independent reviewer, and reports findings with a severity, or says there are none. It runs no build and no test. The review is saved to `reviews/`, as a generated file that is not committed, and it names the files that are the task's candidate.
+6. **Correct and recheck.** Codex fixes confirmed findings with focused regression tests, or disagrees with evidence. Claude Code verifies each fix against its finding, and has a correction to a sensitive boundary inspected again independently.
+7. **Verify, once.** Codex runs the final runtime verification on an exact export of the reviewed candidate, in a cleared environment with disposable resources: the task's setup, `make check`, and every required demonstration that no unchanged earlier record already shows. Its report gives the candidate's Git tree, the exact commands and their real output, with any password, connection string, token or other secret replaced by `[redacted]`, and says what was run and what was reused.
+8. **Accept.** Claude Code checks that the review and the runtime report are about the current candidate and support every criterion, and runs nothing. The owner does the manual check where the task has one, accepts the task, and in the same message authorizes its closure and publication.
+9. **Close.** Claude Code commits the candidate, requires the commit's tree to equal the verified tree, commits the documentation separately, pushes the task branch and opens one pull request (P-14). The task moves to Completed. At a task whose `Checkpoint` row names a checkpoint, Claude Code first runs one independent gate on the candidate, before it commits.
+10. **Merge and sync.** The owner merges the pull request by hand in GitHub, with a merge commit. Claude Code then verifies the merge and brings local `main` up to date, and commits nothing.
+11. **Record.** The task file holds the detailed record of completion. `HANDOFF.md` holds the current state and the next actions, in a few lines at each closure, and the owner runs `/handoff update` at a checkpoint. `README.md` changes only when what a developer must know changes. `README.md` and `HANDOFF.md` are written by Claude Code: where a task needs words in them, Codex gives the commands and facts in its report.
+12. **Next.** The owner approves the next task. Tasks are approved one at a time, or a few at a time where they do not depend on each other's review.
+
+No further agent or process is introduced.
 
 **Definition of done, for every task.**
 
 - Every acceptance criterion in the task is met, and every test it names exists and passes.
-- `make check` passes, and Codex's report gives the exact commands run and their real output.
+- `make check` passes in Codex's final runtime verification, on an export of the reviewed candidate, and its report gives the exact commands run and their real output.
+- The implementation commit's tree equals the verified candidate's tree.
 - A test fails when the behaviour it protects is broken. A test that cannot fail does not count.
 - A migration comes with the regenerated schema snapshot and query metadata, in the same change.
 - Nothing outside the task's scope is changed, and no dependency is added beyond those approved.
 - No secret, credential or real customer detail is in the repository, a test, a log line or the report. Command output is redacted before it is reported.
-- Claude Code's review has no open finding of Medium severity or above, and each fix has been verified.
-- The owner has done the manual check, where the task has one, and has authorized the commit.
+- Claude Code's review has no open required finding, of any severity, and each fix has been verified. An optional finding is fixed or deferred by the owner's decision.
+- The owner has done the manual check, where the task has one, and has accepted the task and authorized its closure.
 
 ## 12. The owner's decisions
 
