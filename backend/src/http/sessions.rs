@@ -1,8 +1,8 @@
-use super::{PathValue, cors, get, limit, not_found, ordering::valid};
+use super::{PathValue, changes, cors, get, limit, not_found, ordering::valid};
 use crate::{
     config::Config,
     db::{Database, DbFailure},
-    ordering::{Settings, credential},
+    ordering::{Settings, cart, credential, details},
     restaurants,
 };
 use axum::{
@@ -11,7 +11,7 @@ use axum::{
     http::{HeaderMap, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{post, put},
 };
 use chrono::SecondsFormat;
 use serde_json::json;
@@ -19,8 +19,12 @@ use std::sync::Arc;
 
 pub(super) const START: &str = "/api/v1/o/{code}/sessions";
 pub(super) const READ: &str = "/api/v1/o/{code}/session";
+pub(super) const CART: &str = "/api/v1/o/{code}/session/cart";
+pub(super) const DETAILS: &str = "/api/v1/o/{code}/session/details";
 
 struct Policy {
+    max_lines: usize,
+    max_quantity: i64,
     own: String,
     settings: Settings,
     body_limit: usize,
@@ -28,6 +32,8 @@ struct Policy {
 
 pub(super) fn routes(cfg: &Config) -> Router<Database> {
     let policy = Arc::new(Policy {
+        max_lines: cfg.cart_max_lines,
+        max_quantity: cfg.cart_line_max_quantity,
         own: cfg.own_origin.clone(),
         settings: cfg.sessions.clone(),
         body_limit: cfg.request_body_max_bytes,
@@ -35,6 +41,8 @@ pub(super) fn routes(cfg: &Config) -> Router<Database> {
     Router::new()
         .route(START, post(serve))
         .route(READ, get(serve))
+        .route(CART, put(serve))
+        .route(DETAILS, put(serve))
         .method_not_allowed_fallback(not_found)
         .layer(Extension(policy.clone()))
         .layer(middleware::from_fn_with_state(policy, guard))
@@ -100,7 +108,7 @@ async fn serve(
     }
     let (parts, body) = req.into_parts();
     // Resolve the location before reporting a body error, but never wait for input with a connection.
-    let rejected = axum::body::to_bytes(body, policy.body_limit).await.is_err();
+    let bytes = axum::body::to_bytes(body, policy.body_limit).await;
     let Some(ids) = db.location_by_code(&code).await?.filter(|l| l.active) else {
         return Ok(missing());
     };
@@ -115,12 +123,24 @@ async fn serve(
     {
         return Ok(missing());
     }
-    if rejected {
+    let Ok(bytes) = bytes else {
         return Ok(super::validation_failed(vec![super::Field {
             field: "body".into(),
             problem: "too_large".into(),
         }]));
-    }
+    };
+    let change = if parts.method == Method::PUT {
+        let cart = parts
+            .extensions
+            .get::<axum::extract::MatchedPath>()
+            .is_some_and(|p| p.as_str() == CART);
+        match changes::parse(&parts.headers, &bytes, cart, policy.max_lines) {
+            Ok(value) => Some(value),
+            Err(field) => return Ok(super::validation_failed(vec![field])),
+        }
+    } else {
+        None
+    };
     let name = format!("__Host-ls-o-{code}");
     let presented = cookie(&parts.headers, &name);
     let hash = presented.and_then(|v| credential(&code, v));
@@ -139,13 +159,42 @@ async fn serve(
         }
         return Ok(r);
     };
+    let body = match change {
+        Some(changes::Request::Cart(input)) => {
+            let (outcome, revision) =
+                match cart::replace(&mut tx, session.id, input, policy.max_quantity).await {
+                    Ok(value) => value,
+                    Err(cart::Error::Inactive) => return Ok(missing()),
+                    Err(cart::Error::Database(e)) => return Err(e.into()),
+                    Err(cart::Error::Pricing(crate::pricing::Error::Malformed {
+                        field,
+                        reason,
+                    })) => {
+                        return Ok(super::validation_failed(vec![super::Field {
+                            field,
+                            problem: reason.into(),
+                        }]));
+                    }
+                    Err(cart::Error::Pricing(crate::pricing::Error::CannotPrice { .. })) => {
+                        return Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+                    }
+                };
+            let (quote, problems) = changes::quote(revision);
+            json!({"outcome":outcome,"quote":quote,"problems":problems})
+        }
+        Some(changes::Request::Details(input)) => {
+            let (outcome, d) = details::save(&mut tx, session.id, input).await?;
+            json!({"outcome":outcome,"details":changes::details(&d)})
+        }
+        None => {
+            let (quote, problems) = changes::quote(cart::current(&mut tx, session.id).await?);
+            let details = changes::details(&details::read(&mut tx, session.id).await?);
+            json!({"private_link":session.link,"session":{"expires_at":session.expires.to_rfc3339_opts(SecondsFormat::Secs,true)},
+            "quote":quote,"problems":problems,"details":details,"last_outcome":null,"notices":[]})
+        }
+    };
     tx.commit().await?;
-    let mut response = Json(json!({
-        "private_link":session.link,
-        "session":{"expires_at":session.expires.to_rfc3339_opts(SecondsFormat::Secs,true)},
-        "quote":null,"problems":[],"last_outcome":null,"notices":[]
-    }))
-    .into_response();
+    let mut response = Json(body).into_response();
     if let Some(value) = session.issued {
         *response.status_mut() = StatusCode::CREATED;
         set_cookie(&mut response, &name, &value, policy.settings.max);

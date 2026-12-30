@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT details_version,pickup_name,contact_number,allergy_answer,wants_texts\n    FROM ordering_session WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "details_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "ordering_session",
+            "name": "details_version"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "pickup_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ordering_session",
+            "name": "pickup_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "contact_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ordering_session",
+            "name": "contact_number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "allergy_answer",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "ordering_session",
+            "name": "allergy_answer"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "wants_texts",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "ordering_session",
+            "name": "wants_texts"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "ab6045cc8b1e7b7575f3aef22e2b5a963ff27b98e17f079c9356dedae2cb2429"
+}

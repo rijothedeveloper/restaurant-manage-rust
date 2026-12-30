@@ -171,7 +171,7 @@ async fn request(req: Request, next: Next) -> Response {
     }
     if matches!(
         route.as_ref().map(MatchedPath::as_str),
-        Some(sessions::START | sessions::READ)
+        Some(sessions::START | sessions::READ | sessions::CART | sessions::DETAILS)
     ) && status != StatusCode::NO_CONTENT
     {
         response.headers_mut().insert(
@@ -189,6 +189,7 @@ async fn request(req: Request, next: Next) -> Response {
     response
 }
 
+mod changes;
 mod cors;
 mod files;
 mod limit;

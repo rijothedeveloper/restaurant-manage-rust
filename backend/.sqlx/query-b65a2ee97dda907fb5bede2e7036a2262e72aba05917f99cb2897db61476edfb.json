@@ -1,0 +1,39 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO quote(restaurant_id,location_id,ordering_session_id,revision,status,\n        subtotal_cents,taxable_subtotal_cents,tax_cents,total_cents,\n        tax_rate_thousandths,tax_method,preparation_minutes,problems)\n     VALUES ($1,$2,$3,$4,'current',$5,$6,$7,$8,$9,$10,$11,$12::text::jsonb) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int4",
+        "Text",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b65a2ee97dda907fb5bede2e7036a2262e72aba05917f99cb2897db61476edfb"
+}

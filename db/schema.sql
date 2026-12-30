@@ -227,8 +227,21 @@ CREATE TABLE public.ordering_session (
     credential_hash bytea NOT NULL,
     created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
     last_used_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    pickup_name text,
+    contact_number text,
+    allergy_answer text DEFAULT 'not_answered'::text NOT NULL,
+    allergy_answered_at timestamp with time zone,
+    wants_texts boolean,
+    wants_texts_at timestamp with time zone,
+    details_version integer DEFAULT 0 NOT NULL,
+    CONSTRAINT ordering_session_allergy_answer_check CHECK ((allergy_answer = ANY (ARRAY['not_answered'::text, 'yes'::text, 'no'::text, 'uncertain'::text]))),
     CONSTRAINT ordering_session_check CHECK ((last_used_at >= created_at)),
-    CONSTRAINT ordering_session_credential_hash_check CHECK ((octet_length(credential_hash) = 32))
+    CONSTRAINT ordering_session_check1 CHECK (((allergy_answer = 'not_answered'::text) = (allergy_answered_at IS NULL))),
+    CONSTRAINT ordering_session_check2 CHECK (((wants_texts IS NULL) = (wants_texts_at IS NULL))),
+    CONSTRAINT ordering_session_contact_number_check CHECK ((contact_number ~ '^[+]1[2-9][0-9]{2}[2-9][0-9]{6}$'::text)),
+    CONSTRAINT ordering_session_credential_hash_check CHECK ((octet_length(credential_hash) = 32)),
+    CONSTRAINT ordering_session_details_version_check CHECK ((details_version >= 0)),
+    CONSTRAINT ordering_session_pickup_name_check CHECK (((char_length(pickup_name) >= 1) AND (char_length(pickup_name) <= 60)))
 );
 
 
@@ -246,6 +259,66 @@ CREATE TABLE public.owner_account (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT owner_account_email_check CHECK ((email = lower(email))),
     CONSTRAINT owner_account_status_check CHECK ((status = ANY (ARRAY['active'::text, 'disabled'::text])))
+);
+
+
+--
+-- Name: quote; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.quote (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    ordering_session_id uuid NOT NULL,
+    revision integer NOT NULL,
+    status text NOT NULL,
+    subtotal_cents bigint NOT NULL,
+    taxable_subtotal_cents bigint NOT NULL,
+    tax_cents bigint NOT NULL,
+    total_cents bigint NOT NULL,
+    tax_rate_thousandths integer NOT NULL,
+    tax_method text NOT NULL,
+    preparation_minutes integer NOT NULL,
+    problems jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT quote_check CHECK (((taxable_subtotal_cents >= 0) AND (taxable_subtotal_cents <= subtotal_cents))),
+    CONSTRAINT quote_check1 CHECK (((total_cents >= 0) AND (total_cents = (subtotal_cents + tax_cents)))),
+    CONSTRAINT quote_preparation_minutes_check CHECK ((preparation_minutes >= 0)),
+    CONSTRAINT quote_problems_check CHECK ((jsonb_typeof(problems) = 'array'::text)),
+    CONSTRAINT quote_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT quote_status_check CHECK ((status = ANY (ARRAY['current'::text, 'superseded'::text]))),
+    CONSTRAINT quote_subtotal_cents_check CHECK ((subtotal_cents >= 0)),
+    CONSTRAINT quote_tax_cents_check CHECK ((tax_cents >= 0)),
+    CONSTRAINT quote_tax_method_check CHECK ((tax_method = 'subtotal_half_up'::text)),
+    CONSTRAINT quote_tax_rate_thousandths_check CHECK ((tax_rate_thousandths >= 0))
+);
+
+
+--
+-- Name: quote_line; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.quote_line (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    quote_id uuid NOT NULL,
+    "position" integer NOT NULL,
+    menu_item_id uuid NOT NULL,
+    item_name text NOT NULL,
+    quantity bigint NOT NULL,
+    base_price_cents bigint NOT NULL,
+    unit_price_cents bigint NOT NULL,
+    line_total_cents bigint NOT NULL,
+    is_taxable boolean NOT NULL,
+    options jsonb NOT NULL,
+    CONSTRAINT quote_line_base_price_cents_check CHECK ((base_price_cents >= 0)),
+    CONSTRAINT quote_line_line_total_cents_check CHECK ((line_total_cents >= 0)),
+    CONSTRAINT quote_line_options_check CHECK ((jsonb_typeof(options) = 'array'::text)),
+    CONSTRAINT quote_line_position_check CHECK (("position" >= 0)),
+    CONSTRAINT quote_line_quantity_check CHECK ((quantity >= 1)),
+    CONSTRAINT quote_line_unit_price_cents_check CHECK ((unit_price_cents >= 0))
 );
 
 
@@ -471,6 +544,46 @@ ALTER TABLE ONLY public.owner_account
 
 
 --
+-- Name: quote_line quote_line_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_line
+    ADD CONSTRAINT quote_line_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: quote_line quote_line_quote_id_position_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_line
+    ADD CONSTRAINT quote_line_quote_id_position_key UNIQUE (quote_id, "position");
+
+
+--
+-- Name: quote quote_ordering_session_id_revision_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote
+    ADD CONSTRAINT quote_ordering_session_id_revision_key UNIQUE (ordering_session_id, revision);
+
+
+--
+-- Name: quote quote_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote
+    ADD CONSTRAINT quote_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: quote quote_restaurant_id_location_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote
+    ADD CONSTRAINT quote_restaurant_id_location_id_id_key UNIQUE (restaurant_id, location_id, id);
+
+
+--
 -- Name: restaurant restaurant_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -507,6 +620,13 @@ ALTER TABLE ONLY public.service_period
 --
 
 CREATE UNIQUE INDEX one_active_location ON public.location USING btree (restaurant_id) WHERE (status = 'active'::text);
+
+
+--
+-- Name: one_current_quote; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX one_current_quote ON public.quote USING btree (ordering_session_id) WHERE (status = 'current'::text);
 
 
 --
@@ -620,6 +740,30 @@ ALTER TABLE ONLY public.owner_account
 
 
 --
+-- Name: quote_line quote_line_restaurant_id_location_id_menu_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_line
+    ADD CONSTRAINT quote_line_restaurant_id_location_id_menu_item_id_fkey FOREIGN KEY (restaurant_id, location_id, menu_item_id) REFERENCES public.menu_item(restaurant_id, location_id, id);
+
+
+--
+-- Name: quote_line quote_line_restaurant_id_location_id_quote_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote_line
+    ADD CONSTRAINT quote_line_restaurant_id_location_id_quote_id_fkey FOREIGN KEY (restaurant_id, location_id, quote_id) REFERENCES public.quote(restaurant_id, location_id, id);
+
+
+--
+-- Name: quote quote_restaurant_id_location_id_ordering_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.quote
+    ADD CONSTRAINT quote_restaurant_id_location_id_ordering_session_id_fkey FOREIGN KEY (restaurant_id, location_id, ordering_session_id) REFERENCES public.ordering_session(restaurant_id, location_id, id);
+
+
+--
 -- Name: service_period service_period_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -690,6 +834,18 @@ ALTER TABLE public.ordering_session ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.owner_account ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: quote; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.quote ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: quote_line; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.quote_line ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: restaurant; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -758,6 +914,20 @@ CREATE POLICY tenant ON public.owner_account TO ls_app USING ((restaurant_id = p
 
 
 --
+-- Name: quote tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.quote TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: quote_line tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.quote_line TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
 -- Name: restaurant tenant; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -787,4 +957,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202612210002'),
     ('202612240001'),
     ('202612240002'),
-    ('202612290001');
+    ('202612290001'),
+    ('202612300001');

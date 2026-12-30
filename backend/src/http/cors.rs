@@ -53,7 +53,12 @@ pub(super) async fn headers(
     }
     let session = matches!(
         route(&req),
-        Some(super::sessions::START | super::sessions::READ)
+        Some(
+            super::sessions::START
+                | super::sessions::READ
+                | super::sessions::CART
+                | super::sessions::DETAILS
+        )
     );
     let mut response = next.run(req).await;
     let headers = response.headers_mut();
@@ -75,7 +80,17 @@ pub(super) async fn headers(
 
 pub(super) async fn preflight(req: Request, next: Next) -> Response {
     let start = route(&req) == Some(super::sessions::START);
-    let method = if start { "POST" } else { "GET" };
+    let put = matches!(
+        route(&req),
+        Some(super::sessions::CART | super::sessions::DETAILS)
+    );
+    let method = if put {
+        "PUT"
+    } else if start {
+        "POST"
+    } else {
+        "GET"
+    };
     let requested = req
         .headers()
         .get_all(header::ACCESS_CONTROL_REQUEST_HEADERS);
@@ -88,10 +103,11 @@ pub(super) async fn preflight(req: Request, next: Next) -> Response {
             .iter()
             .eq([method])
         || !requested.iter().all(|v| {
-            start
-                && v.as_bytes()
-                    .split(|b| *b == b',')
-                    .all(|name| name.trim_ascii().eq_ignore_ascii_case(b"x-ls-request"))
+            (start || put)
+                && v.as_bytes().split(|b| *b == b',').all(|name| {
+                    name.trim_ascii().eq_ignore_ascii_case(b"x-ls-request")
+                        || put && name.trim_ascii().eq_ignore_ascii_case(b"content-type")
+                })
         })
     {
         return next.run(req).await;
@@ -109,7 +125,11 @@ pub(super) async fn preflight(req: Request, next: Next) -> Response {
     if has_headers {
         headers.insert(
             header::ACCESS_CONTROL_ALLOW_HEADERS,
-            HeaderValue::from_static("x-ls-request"),
+            HeaderValue::from_static(if put {
+                "content-type, x-ls-request"
+            } else {
+                "x-ls-request"
+            }),
         );
     }
     vary(headers, "Access-Control-Request-Method");

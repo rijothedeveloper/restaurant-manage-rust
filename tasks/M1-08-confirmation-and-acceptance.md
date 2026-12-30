@@ -93,3 +93,10 @@ C6 takes `{revision, details_version}`. Each outcome, its meaning and what the c
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full. In addition: the report states, for each acceptance step of the data design, whether M1 implements it, and where.
+
+## Carried from M1-23's closure, on 2026-12-30
+
+For this task's pre-implementation review. Nothing here changes its scope or its status.
+
+- **Deferred to this task by the owner, from M1-23's review (O1).** The order in which a cart's defects are reported is right, and is tested for one pair only. `backend/src/http/changes.rs` reports `based_on_revision`, then `lines` and its count, then each line's named fields, then a field of that line that the contract does not name, and last such a field of the root. No test sends a cart with a defective line together with a field the contract does not name, or more lines than the limit together with a defective line, and the unit test `contract_order` covers the details' reader only. **It returns when this task next changes the reading of a request body.** The proposed correction is four cases added to `contract_order` through `parse`, with no change to production code: a line's defective named field before that line's unnamed field; an unnamed field on line 0 before a defect on line 1; a line's defect before an unnamed field of the root; and `too_many` at `lines` before a defective first line. The review decides whether it is done here.
+- **What M1-23 leaves for this task** is under "What later tasks rely on" in [M1-23](M1-23-cart-management-and-customer-details.md): the functions and their lock, equivalence by the whole priced snapshot, and a baseline of 169 backend and 60 frontend tests.

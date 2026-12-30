@@ -1,4 +1,6 @@
 //! Ordering sessions. Only a digest crosses the database boundary.
+pub mod cart;
+pub mod details;
 use crate::db::RestaurantTx;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as BASE64};
 use chrono::{DateTime, TimeDelta, Utc};
@@ -15,6 +17,7 @@ pub struct Settings {
 }
 
 pub struct Session {
+    pub id: Uuid,
     pub link: String,
     pub expires: DateTime<Utc>,
     pub issued: Option<String>,
@@ -50,6 +53,7 @@ impl Settings {
         let restaurant = tx.restaurant_id();
         let location = tx.location_id().expect("location transaction");
         let answer = |id, created, used, issued| Session {
+            id,
             link: format!("/o/{code}/order#{id}.{}", signature(&self.key, id)),
             expires: self.expiry(created, used),
             issued,

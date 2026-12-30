@@ -17,6 +17,8 @@ pub struct Config {
     pub(crate) own_origin: String,
     pub session_rate_limit_requests: u32,
     pub session_rate_limit_window: Duration,
+    pub cart_max_lines: usize,
+    pub cart_line_max_quantity: i64,
     pub request_body_max_bytes: usize,
     pub port: u16,
     pub pool_max: u32,
@@ -143,6 +145,8 @@ impl Config {
                 60000,
                 3600000,
             )?),
+            cart_max_lines: number("CART_MAX_LINES", 50, 50)? as usize,
+            cart_line_max_quantity: number("CART_LINE_MAX_QUANTITY", 50, 1000)? as i64,
             request_body_max_bytes: {
                 let n = number("REQUEST_BODY_MAX_BYTES", 16384, 1048576)?;
                 if n < 1024 {

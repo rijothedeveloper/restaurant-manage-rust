@@ -168,3 +168,9 @@ Each needs a decision before the task can be approved. None is decided here. The
 ## How this task moves
 
 It is Draft. Its formal pre-implementation review runs when the tasks it depends on are merged, and writes the exact contracts. The owner then decides the open points and approves it. Codex implements on the branch above and reports. Claude Code reviews the changes and the evidence. The owner accepts. With the owner's authorization the branch is pushed, a pull request is opened and merged into `main`, and the task is closed.
+
+## Carried from M1-23's pre-implementation review, on 2026-12-29
+
+Recorded by the owner's decision, for this task's own review. It changes nothing in this task's scope, and nothing is decided here.
+
+- **Superseded quotes accumulate until this task removes them.** M1-23 keeps every revision of a cart: each changed cart writes one `quote` row and its `quote_line` rows, and the application's role cannot delete them. They are part of a session's data. One address at the session limit of 60 requests a minute could write about 86,000 quotes in a day. M1-23 builds no cleanup, and M1-10 measures the requests a realistic order makes. This task's review decides whether superseded quotes need a limit of their own before the session they belong to is removed.

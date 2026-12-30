@@ -1274,5 +1274,7 @@ mod files;
 #[path = "foundation/cors.rs"]
 mod cors;
 
+#[path = "foundation/carts.rs"]
+mod carts;
 #[path = "foundation/sessions.rs"]
 mod sessions;
