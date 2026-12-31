@@ -72,3 +72,15 @@ C6 gains `processing` and `expired`, as the interface design defines them.
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+
+## Carried from M1-07's closure, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its scope or its status. [M1-07](M1-07-durable-jobs.md), "Completion", has each in full.
+
+- **Recovery from a real stop of the process is evaluated here** (owner, 2026-12-31). M1-07 built no real kind of job, so it showed "the application stops while a job runs" by a claim left unrecorded and an expiry moved back. This task registers the first real kind. Its review decides how a real stop is shown: the job claimed, the process ended and started again, and the confirmation then completed, or expired, with one order at most.
+- **The timing this task is reconciled with.** A claim lasts 60 seconds, one run 30 seconds at most, the loop wakes every second, and an instance runs work only after a scheduled call in the last five minutes. A job whose worker stopped is taken again about a minute later, which is inside the 120 seconds but is not guaranteed: two stops in a row, or a late restart, end as `expired`, which is safe. A job that fails is due again after 30, 60, 90 and 120 seconds.
+- **Deferred to this task from M1-07's review, by the owner:**
+  - **O2.** Four conditions that no test would miss: the expiry condition when a failure is recorded; the condition that the claim has expired before a job is marked `abandoned`; one of the names the script clears at its start; and the scheduled path's refusal with no secret configured, exercised with one header only.
+  - **O3.** A pass can be run directly only by a test inside the package. This task decides where its tests live, and opens that one function if they live outside.
+  - **O4.** A pass begun by the development program's stand-in is not awaited when the program stops. Registering a kind in that program makes it reachable: a `job_failed` line could follow `stopped`.
+- **What M1-07 gives this task.** A job is written with `jobs::enqueue` in the cause's transaction. A kind is registered at the start, and its function is given a handle that opens transactions for its own restaurant and location only. A function may run again, so it reads the current state first, and its failure carries a fixed code. The baseline is 218 backend and 60 frontend tests, 278 in all.

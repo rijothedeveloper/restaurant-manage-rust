@@ -1,6 +1,6 @@
 # M1-07: Durable jobs
 
-Status: Approved by the owner on 2026-12-30, as rewritten and independently rechecked that day, and authorized for implementation by Codex within this scope. It was Draft until then. **Rewritten on 2026-12-30,** after the pre-implementation review of that day and the owner's decisions on it, which are recorded below. "History", at the end, says what the earlier text was.
+Status: Completed. The owner accepted it on 2026-12-31, and "Completion", at the end, holds the record. It was approved by the owner on 2026-12-30, as rewritten and independently rechecked that day, and authorized for implementation by Codex within this scope. It was Draft until then. **Rewritten on 2026-12-30,** after the pre-implementation review of that day and the owner's decisions on it, which are recorded below. "History", at the end, says what the earlier text was.
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@ Status: Approved by the owner on 2026-12-30, as rewritten and independently rech
 | Followed by | M1-08, which writes the first real job, and M1-09, which runs it. M1-14 uses it for texts |
 | Owner's decisions | Decided on 2026-12-30 and recorded below. None is open |
 | Checkpoint | None |
-| Branch | `task/M1-07-durable-jobs`. Not created |
+| Branch | `task/M1-07-durable-jobs` |
 | Estimate | Accepted by the owner on 2026-12-30, as planning figures: founder 8 hours. Codex 10 to 14 hours of working time, which includes its feasibility checks and the final verification. Review about 4 hours. Codex's and the review's time are not founder hours and are not added |
 
 ## Objective
@@ -473,3 +473,76 @@ The earlier text of this file is in Git, at `6a7f37fa602f6b86f8f00c3f4c5a181ad95
 - **2026-12-30.** The pre-implementation review, with the `architecture-reviewer`, returned "changes required before approval": where the stand-in runs, P-8 and the panic rule were open, the claiming rules had gaps, and the table had no exact values. The owner decided its nine points, and this text replaced the earlier one.
 - **2026-12-30, later.** An independent recheck found the rewritten text ready with minor clarifications, which were applied. The owner then approved it, with decisions 13 to 18: among them a claim of 60 seconds in place of five minutes.
 - **Changed from the earlier text:** one environment name where there were seven; the stand-in in the development program, where the text named `make run` and a deferred `make dev`; a claim with an identifier of its own and the attempt counted at the claim; a run limit, a pass limit and one pass at a time; the find limited to known kinds; a function's handle for its own restaurant; and the `job_failed` event.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-31,** on the acceptance review's verdict, "ready with minor issues". This section records the outcome. When the task was closed, the text above this section was changed in two places only: the status line and the branch's row.
+
+- **Specification commit:** `d17cb879ce411313734feaa299af274e1a585f2e`, "docs: approve M1-07 durable jobs". It was local on `main` and is published with this task's branch.
+- **Implementation commit:** `285df1d9494e1dac4ec1f7e0c3bbcb868a2ab8da`, "feat(jobs): add durable jobs with claims, retries and a scheduled tick (M1-07)", on the branch above. Thirty-one paths: nineteen changed and twelve new. Its tree is `c527e2450390a262dbefe8bdeaddc7e80781e979`, which is the tree that was reviewed, verified and accepted, and its parent is the specification commit.
+- **What was built.**
+  - **The table and the find.** Migration `202612300002_job.sql` adds `job`, with its checks, one index, its two policies and its privileges, and the function `public.due_jobs(text[])`, owned by the resolver's role. The application's role cannot delete a job.
+  - **The module `jobs`.** `backend/src/jobs.rs` holds the registry of kinds, the runner, its loop and a pass. `backend/src/jobs/store.rs` holds the write of a job and the statements that claim and record.
+  - **Claiming.** The claiming statement writes a new identifier, the expiry and the raised attempts together. Success and failure lock the row and then require that identifier and an unexpired claim, by the database's actual clock. A job at its limit with an expired claim is marked failed with `abandoned` in the claim's own transaction.
+  - **Bounds.** One pass lock for an instance, tried and never waited for. A run in a task of its own, cancelled and awaited at the run limit. No further job after the pass limit, checked before a claim commits: a claim that has committed is always run.
+  - **A function's reach.** A function is given a handle with private fields and one method that opens a transaction for its own restaurant and location.
+  - **The scheduled path,** `POST /internal/tick`, and the health reason `runner_stalled`, in `backend/src/http.rs`. The secret is compared in constant time through a type of the approved `hmac` and `sha2` crates.
+  - **The `job_failed` event,** the sixth operational event. A database failure's detail is now limited, where it is made, to PostgreSQL's code, `pool_timeout`, `io` or `none`.
+  - **`TICK_SECRET`,** in the configuration, the example settings, the script and the tooling tests. The script refuses an invalid value for every action, which is stricter than this task asked, and exports the secret only for the backend a serving command starts.
+  - **The stand-in,** in `backend/examples/development.rs`, through the application's own router. `tower` 0.5.3 is a development-only dependency, with one feature, because check F5 showed the call needs it. No locked version changed.
+  - **The start-up function takes the caller's kinds.** The shipped program and the development program pass none, and the probe passes two for its tests.
+  - No real kind of job, nothing under `frontend/`, `backend/src/ordering*` or `backend/src/pricing.rs`, no other migration, no change to the `Makefile` or the Compose file, and no workflow.
+- **The nine feasibility checks** passed, as the final verification ran them again.
+- **Independent review, by Claude Code with the `architecture-reviewer`.**
+  - **The full review failed,** on three Low findings and nothing higher: a claim whose commit crossed the pass limit was left unrun, using an attempt with no record; a new tooling test wrote a file outside its sandbox and could lose a race; and the four actions on a test database were not exercised with a secret present. Codex corrected all three, each with a regression test.
+  - **The recheck passed with minor issues,** with independent reinspection, because the first correction changed the path from a claim to a run. No required finding, and four optional ones, O1 to O4, below.
+  - Codex's gate while implementing predated four of the tests and the corrections. The final verification ran on the reviewed tree and supersedes it.
+- **Runtime verification by Codex, once,** on 2026-12-31 from 08:08 to 08:16 UTC, on an exact export of the candidate tree, with an empty home folder, a build from nothing, offline, and a database project of its own.
+  - **All 46 acceptance criteria, the 12 failure scenarios, the 9 feasibility checks and the 18 deliberate faults were supported. Every one was run, and none was reused.**
+  - **The gate,** `make db-up`, `make migrate`, `make prepare` and `make check`, passed once, with 218 backend tests (72 in the library, 11 development, 72 foundation, 13 isolation, 16 menu and 34 tooling) and 60 frontend tests, none failed, ignored, skipped or filtered.
+  - **All 248 inherited tests are present by name.** Thirty are new: twenty-three in the library, three development and four tooling.
+  - **The migration** was applied, reversed and applied again on a copy, and all 214 exported files were byte for byte the same after each generator, the schema snapshot and the query metadata among them.
+  - **By hand,** in pseudo-terminals: under `make run`, `make dev-backend` and `make dev` the scheduled call was answered 204 at the start and again about 60 seconds later; and `make dev` stopped both servers within two seconds for an interrupt, a termination signal to `make` alone, the backend ended and the frontend ended.
+  - **`make doctor`** warned "no TICK_SECRET" with `Next: make db-up`, and passed the row after `make db-up` had appended the secret, with every earlier byte kept and no value printed.
+  - **Each fault** failed its named test in a fresh copy, and the restored file passed. Fault 18 was shown by reading, as this task has it.
+- **No observation by the owner was required,** by decision 9: supervision was not changed.
+- **Acceptance review by Claude Code, on 2026-12-31.** It validated the evidence and ran nothing. The identity script built the same candidate tree from the checkout as the runtime report records, and the report's review digest was the digest of the review on disk.
+- **No gate at closure.** The staged index and then the implementation commit were each required to have the candidate tree, and did. This task completes no plan checkpoint.
+- **Failures and retries.**
+  - No failure of the gate.
+  - **Fault 13's first attempt gave no evidence:** its test passed against a probe program built before the fault was made. Codex found the cause, built the probe explicitly, and the fault then failed as intended beside its restored control.
+- **The owner's decisions at acceptance, on 2026-12-31.**
+  - **The candidate tree is accepted,** and one message authorized the closure: both commits, the note in M1-09, the push of the task branch and one pull request.
+  - **The five recorded limits are accepted.** They are under "Limitations" below.
+  - **O1 is deferred here, and O2, O3 and O4 to M1-09,** as the table below has them.
+  - **M1-09's pre-implementation review evaluates recovery from a real stop of the process,** with the first real kind of job.
+  - **The regression baseline for later tasks** is 218 backend and 60 frontend tests, 278 in all. Criterion 1 above names the 248 that this task inherited.
+- **Limitations.**
+  - "The application stops while a job runs" was shown by a claim left unrecorded and an expiry moved back, and not by stopping a real process. No real kind of job exists yet.
+  - The by-hand runs of the serving commands used self-signed certificates that nothing trusts, and no browser, on one Apple Silicon Mac.
+  - The doctor's first runs in the verification returned a failure only because the disposable home folder had no authority. They were repeated with a disposable authority, and the Settings row was right each time.
+  - The report's run window is about eight minutes. Its transcripts agree with one another, and the timing was not checked independently.
+  - A function that never yields stops job work on its instance until the process is restarted, as "Claiming, running and recording" has it.
+- **Publication.** On 2026-12-31 the owner authorized pushing this branch, with the specification commit beneath it, and opening one pull request into `main`. The task is published on its branch by that pull request, and the owner merges it in GitHub.
+
+### Deferred, and when each returns
+
+By the owner's decision of 2026-12-31. None blocks this task. Each is an optional finding of the last review.
+
+| Item | What it is | Returns |
+|---|---|---|
+| O1 | One health test gives `/health` 90 milliseconds to answer across the pool's first database connection. On a loaded gate it could fail with no defect behind it. Nothing shows it failing | If the gate ever fails there |
+| O2 | Four conditions that are right as written and that no test would miss: the expiry condition when a failure is recorded; the condition that the claim has expired before a job is marked `abandoned`, without which a second instance could fail a job whose fifth attempt is still running; one of the four names the script clears at its start; and the refusal with no secret configured, exercised with one header only | [M1-09](M1-09-completing-a-confirmation.md), or sooner if `backend/src/jobs/store.rs` is changed |
+| O3 | A pass can be run directly only by a test inside the package | M1-09, which decides where its tests live |
+| O4 | A pass begun by the development program's stand-in is not awaited when the program stops. It cannot matter while no kind is registered | M1-09, which registers the first real kind |
+
+### What later tasks rely on, as built
+
+"What later tasks rely on", above, stands. These are the names it was built with.
+
+- **Writing a job:** `jobs::enqueue`, given the open transaction, the kind, the subject's kind and identifier, and a delay. Zero is at once. It refuses a transaction with no location.
+- **Registering a kind:** `jobs::Registry::register`, with a function from a `jobs::Job` to a result. The start-up function takes the registry.
+- **Inside a function:** `job.handle.begin()` opens a transaction for the job's own restaurant and location. A failure is `jobs::Failure::Code` with a constant, or a database failure passed on as it is.
+- **In a test inside the package:** a runner is built from a database, the settings and a registry, and `tick` runs one pass. The settings are fields, set directly.
+- **The settings a development command accepts are twenty-four,** with `TICK_SECRET`, and the operational log events are six, with `job_failed`.
+- **The baseline is 218 backend and 60 frontend tests, 278 in all,** inherited by name.
