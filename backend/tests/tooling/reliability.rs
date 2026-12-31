@@ -1,0 +1,240 @@
+use super::*;
+use std::os::unix::fs::PermissionsExt;
+
+fn check_key(t: &Sandbox, prefix: Option<&str>) {
+    let file = t.0.join(".env");
+    let text = fs::read_to_string(&file).unwrap();
+    let (before, key) = text.split_once("PRIVATE_LINK_KEY=").unwrap();
+    if let Some(original) = prefix {
+        assert!(before == format!("{}\n", original.trim_end_matches('\n')));
+    }
+    assert!(before.ends_with('\n'));
+    let key = key.strip_suffix('\n').unwrap();
+    assert!(key.len() == 64 && key.bytes().all(|c| b"0123456789abcdef".contains(&c)));
+    t.run(&mut t.command("db-up"));
+    assert!(fs::read_to_string(file).unwrap() == text);
+}
+
+#[test]
+fn fresh_file_and_key_append_are_private_and_idempotent() {
+    let t = Sandbox::new();
+    t.run(&mut t.command("db-up"));
+    let path = t.0.join(".env");
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    check_key(&t, None);
+    let data = settings(PORT);
+    for old in [data.as_str(), data.trim_end()] {
+        t.write(old);
+        assert!(t.command("db-up").output().unwrap().status.success());
+        check_key(&t, Some(old));
+    }
+}
+
+#[test]
+fn unsafe_files_and_invalid_keys_stop_before_docker() {
+    let t = Sandbox::new();
+    let path = t.0.join(".env");
+    let data = settings(PORT);
+    for mode in [0o640, 0o604, 0o600] {
+        t.write(&data);
+        fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+        if mode != 0o600 {
+            t.reject(
+                "db-up",
+                &data,
+                "Others can read .env. Protect it before adding PRIVATE_LINK_KEY",
+            );
+        }
+    }
+    for key in ["a".repeat(63), "g".repeat(64), "A".repeat(64)] {
+        t.reject(
+            "db-up",
+            &format!("{data}PRIVATE_LINK_KEY={key}\n"),
+            "Invalid PRIVATE_LINK_KEY",
+        );
+    }
+    let pair = format!("PRIVATE_LINK_KEY={}\n", "a".repeat(64)).repeat(2);
+    t.reject(
+        "db-up",
+        &format!("{data}{pair}"),
+        "Line 7: duplicate PRIVATE_LINK_KEY",
+    );
+}
+
+#[test]
+fn ownership_precedes_writes_and_compose_mutations() {
+    for action in ["db-up", "db-down"] {
+        for existing in [false, true] {
+            if !existing && action == "db-down" {
+                continue;
+            }
+            let t = Sandbox::new();
+            let path = t.0.join(".env");
+            let old = settings(PORT);
+            if existing {
+                t.write(&old);
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+            }
+            for error in [false, true] {
+                let mut cmd = t.command(action);
+                if error {
+                    cmd.env("QUERY_ERROR", "yes");
+                } else {
+                    cmd.env("OWNER", "/another copy/dev");
+                }
+                let out = cmd
+                    .env("PGHOST", "untrusted")
+                    .env("PRIVATE_LINK_KEY", "hidden")
+                    .env("PGPASSWORD", "hidden")
+                    .output()
+                    .unwrap();
+                assert!(!out.status.success() && out.stdout.is_empty());
+                let msg = String::from_utf8(out.stderr).unwrap();
+                if error {
+                    assert_eq!(msg, "daemon unavailable\n");
+                } else {
+                    for part in [
+                        "test-project",
+                        "/another copy/dev",
+                        "COMPOSE_PROJECT_NAME",
+                        "PGPORT",
+                    ] {
+                        assert!(msg.contains(part));
+                    }
+                }
+                assert_eq!(t.calls(), "docker\n");
+                if existing {
+                    assert!(fs::read_to_string(&path).unwrap() == old);
+                } else {
+                    assert!(!path.exists());
+                }
+            }
+            let alias = t.0.join("alias");
+            std::os::unix::fs::symlink(t.0.join("dev"), &alias).unwrap();
+            let out = t.command(action).env("OWNER", alias).output().unwrap();
+            assert!(out.status.success());
+            assert!(t.calls().contains("docker compose -f dev/compose.yaml"));
+        }
+    }
+}
+
+#[test]
+fn missing_tools_precede_mutations_and_real_role_errors_survive() {
+    for (action, tool) in [
+        ("db-up", "docker"),
+        ("db-up", "psql"),
+        ("db-down", "docker"),
+        ("migrate", "dbmate"),
+        ("prepare", "cargo"),
+        ("seed", "cargo"),
+        ("dev-backend", "cargo"),
+        ("dev", "cargo"),
+        ("run", "cargo"),
+        ("check", "cargo"),
+        ("check", "dbmate"),
+        ("check", "psql"),
+        ("copy", "psql"),
+        ("disable", "psql"),
+        ("enable", "psql"),
+        ("drop", "psql"),
+    ] {
+        let t = Sandbox::new();
+        if action != "db-up" {
+            t.write(&settings(PORT));
+        }
+        fs::remove_file(t.0.join("bin").join(tool)).unwrap();
+        let out = t.command(action).output().unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty(), "{action}");
+        assert!(
+            out.stderr == format!("Missing {tool}. Run make doctor.\n").as_bytes(),
+            "{action} {tool}"
+        );
+        assert!(t.calls().is_empty());
+        if action == "db-up" {
+            assert!(!t.0.join(".env").exists());
+        }
+    }
+    let t = Sandbox::new();
+    fs::write(t.0.join("bin/psql"), "#!/bin/sh\nexit 8\n").unwrap();
+    let out = t.command("db-up").output().unwrap();
+    assert!(!out.status.success() && out.stderr == b"Role setup failed\n");
+}
+
+#[test]
+fn tools_receive_only_the_addresses_they_need() {
+    let t = Sandbox::new();
+    t.write(&format!(
+        "{}PRIVATE_LINK_KEY={}\n",
+        settings(PORT),
+        "b".repeat(64)
+    ));
+    fs::write(
+        t.0.join("bin/cargo"),
+        r#"#!/bin/sh
+set -eu
+test -z "${SETUP_DATABASE_URL+x}"
+case "$1" in
+ sqlx) test -z "${MIGRATION_DATABASE_URL+x}" && test -n "$DATABASE_URL" || exit 2 ;;
+ run) test -z "${DATABASE_URL+x}" && test -n "$MIGRATION_DATABASE_URL" || exit 2 ;;
+esac
+echo "$1" >> "$ROOT/calls"
+"#,
+    )
+    .unwrap();
+    for (cmd, sub) in [("prepare", "sqlx"), ("seed", "run")] {
+        assert!(t.run(&mut t.command(cmd)).contains(sub));
+    }
+    fs::write(t.0.join("bin/cargo"), STUB).unwrap();
+    let script = t.0.join("dev/local.sh");
+    fs::write(
+        &script,
+        fs::read_to_string(&script)
+            .unwrap()
+            .replace("check_hosts() {", "check_hosts() { return 0;"),
+    )
+    .unwrap();
+    fs::write(t.0.join("bin/npm"),r#"#!/bin/sh
+test -z "${SETUP_DATABASE_URL+x}${MIGRATION_DATABASE_URL+x}${DATABASE_URL+x}${PRIVATE_LINK_KEY+x}" || exit 3
+echo "$1" >> "$ROOT/calls"
+if [ "$1" = run ] && [ "$2" = build ]; then exit 42; fi
+"#).unwrap();
+    for action in ["check", "run"] {
+        let out = t.command(action).output().unwrap();
+        assert_eq!(out.status.code(), Some(42));
+        assert!(t.calls().contains("ci\n"));
+    }
+}
+
+#[test]
+fn empty_project_name_uses_compose_name_and_checks_all_owners() {
+    let t = Sandbox::new();
+    fs::write(t.0.join("dev/compose.yaml"), "name: sandbox-local\n").unwrap();
+    fs::write(
+        t.0.join("bin/docker"),
+        r#"#!/bin/sh
+set -eu
+test "$1" = ps
+test "$4" = label=com.docker.compose.project=sandbox-local
+echo "Exited|$ROOT/dev"
+echo "Exited|/other/dev"
+echo "Up|$ROOT/dev"
+"#,
+    )
+    .unwrap();
+    for name in [None, Some("")] {
+        let mut cmd = t.command("db-up");
+        cmd.env_remove("COMPOSE_PROJECT_NAME");
+        if let Some(value) = name {
+            cmd.env("COMPOSE_PROJECT_NAME", value);
+        }
+        let out = cmd.output().unwrap();
+        assert!(!out.status.success());
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("sandbox-local belongs to /other/dev")
+        );
+        assert!(!t.0.join(".env").exists());
+    }
+}

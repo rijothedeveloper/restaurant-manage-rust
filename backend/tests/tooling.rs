@@ -78,6 +78,28 @@ if [ "$tool" = node ] && [ "$1" = -e ]; then exit 0; fi
 echo "$tool" >> "$ROOT/calls"
 pg=$(env | sed -n 's/^\(PG[^=]*\)=.*/\1/p')
 test -z "${PSQLRC+x}"
+if [ "$tool" = docker ]; then
+    case "$1" in
+        ps|version|context) query=yes ;;
+        compose) if [ "$2" = version ]; then query=yes; fi ;;
+    esac
+    if [ "${query:-}" = yes ]; then
+        test -z "$pg"
+        test -z "${SETUP_DATABASE_URL+x}${MIGRATION_DATABASE_URL+x}${DATABASE_URL+x}${PRIVATE_LINK_KEY+x}"
+        test -z "${POSTGRES_PASSWORD+x}${APP_PASSWORD+x}${MIGRATION_PASSWORD+x}"
+        case "$1" in
+            ps)
+                test "$2" = -a
+                test "$4" = "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+                if [ -n "${QUERY_ERROR:-}" ]; then echo 'daemon unavailable' >&2; exit 1; fi
+                if [ -n "${OWNER:-}" ]; then echo "Up (healthy)|$OWNER"; fi ;;
+            version) echo 29 ;;
+            context) echo unix:///test ;;
+            compose) echo 5.5.1 ;;
+        esac
+        exit 0
+    fi
+fi
 while IFS='=' read -r key value; do
     case "$key" in
         PGPORT) port=$value ;;
@@ -134,13 +156,19 @@ fi
 struct Sandbox(PathBuf);
 impl Drop for Sandbox {
     fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
+        if let Err(error) = fs::remove_dir_all(&self.0)
+            && !std::thread::panicking()
+        {
+            panic!("sandbox cleanup failed: {error}");
+        }
     }
 }
 impl Sandbox {
     fn new() -> Self {
         let root = env::temp_dir().join(Uuid::now_v7().to_string());
         fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+        let sandbox = Self(root);
+        let root = &sandbox.0;
         for dir in ["dev", "backend", "frontend", "db", "db/migrations", "bin"] {
             fs::create_dir(root.join(dir)).unwrap();
         }
@@ -160,7 +188,7 @@ impl Sandbox {
         let copy = original.replace(fixed, bin);
         assert_eq!(copy.replace(bin, fixed), original);
         fs::write(root.join("dev/local.sh"), copy).unwrap();
-        Self(root)
+        sandbox
     }
     fn write(&self, s: &str) {
         fs::write(self.0.join(".env"), s).unwrap();
@@ -513,3 +541,8 @@ fn hostile_caller_cannot_redirect_test_database() {
 
 #[path = "tooling/link_key.rs"]
 mod link_key;
+
+#[path = "tooling/doctor.rs"]
+mod doctor;
+#[path = "tooling/reliability.rs"]
+mod reliability;
