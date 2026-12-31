@@ -97,3 +97,28 @@ Automated tests, run locally, for everything in the backend that this adds: the 
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full, with the environment's checks added.
+
+## Carried from M1-22's narrowing, on 2026-12-30
+
+For this task's completion and review. By the owner's decision of 2026-12-30, full Linux development support is deferred from M1-22, and two checkpoints are mandatory. Both belong to the work this task holds, and move with it if the task is split. Nothing here changes this task's status, and the estimate above does not yet include the first.
+
+**The Linux CI checkpoint, before the checks workflow or a release pipeline is adopted.** The plan's section 8, "Deferred verification", holds the same list.
+
+- **What it needs of the development tooling is the gate's path only:** `make db-up`, `make check`, the four actions on a test database, and the tooling tests. The integration tests start `dev/local.sh` themselves. The certificates, the hosts file, mkcert, the serving commands and `make doctor` are not needed. **Linux developer onboarding is not a prerequisite for deployment.**
+- **Required then:**
+  1. The build and test commands on a native Linux x86-64 runner. That architecture has never been exercised.
+  2. Each known incompatibility resolved, from Codex's experiment of 2026-12-30 on Ubuntu 24.04, ARM64, which is supplied evidence: the link key's path stops on GNU `stat` and `ls` (M1-06's O2); two tooling tests fail under `dash`, one because it drops an environment name that is not a valid shell name (M1-26's O1); one test assumes it is not run as root (M1-25's O3); the tests start the script with `/bin/sh`; and the workflow installs no Node 26.
+  3. Dependency installation and reproducible builds.
+  4. PostgreSQL's initialization, the migrations, the query metadata and every applicable inherited test. In that experiment 226 of 229 passed, after one step by hand.
+  5. Security coverage for each platform-specific test that is equivalent to what macOS has. The test of the access-control refusal is compiled for macOS only.
+- **Added at M1-22's closure, on 2026-12-30,** by the owner's decision at its acceptance. [M1-22](M1-22-development-tooling-modernization.md), "Completion", has each in full.
+  - One of M1-22's tests, `unreadable_settings_produce_one_failure_and_preserve_permissions`, also assumes it is not run as root, and says so when it is.
+  - **O1 and O4 of M1-22's last review return here,** or sooner if the doctor's Rust or Docker row is changed. Both are gaps in what the tooling tests hold: O1, a Rust toolchain of another version, a set `RUSTUP_HOME`, the setting removed where it should be changed, and a `DOCKER_HOST` that is not a local socket; and O4, two later mistakes in the doctor's Rust-home protection that the tests would not catch.
+- **Its cost is not in this task's estimate.** A first judgment, not a measurement: 6 to 10 Codex hours and 3 to 4 founder hours.
+- GitHub Actions stays unrun until the owner separately authorizes it (P-14).
+
+**The GCP checkpoint, before the first deployed environment.** Beside what "Scope" and the acceptance criteria above already hold:
+
+- **A graceful stop on a termination signal.** The shipped program stops gracefully on an interrupt only (`backend/src/lib.rs`). A hosting platform is understood to stop an instance with a termination signal: that is confirmed from the provider's current documentation, and the program then finishes its requests before it ends.
+- **The image is built for Linux x86-64,** and starts, reports healthy and stops there.
+- Cloud SQL's connectivity, migrations and isolation, the production configuration and its secrets, and the approved architecture are already in this task and in M1-20.
