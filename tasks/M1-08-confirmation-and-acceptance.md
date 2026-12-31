@@ -1,6 +1,6 @@
 # M1-08: Confirmation and acceptance
 
-Status: Approved. The owner gave final approval on 2026-12-31, and it is authorized for implementation by Codex within this scope. It was Draft until then. Rewritten in full on 2026-12-31, after its pre-implementation review returned "changes required before approval" and the owner decided its points that day. Later that day the owner agreed the architecture, the nine steps, the exact values, the estimate and the proposals Q1 to Q8, subject to six final clarifications, which are recorded under "The owner's final clarifications" and applied throughout. The approval is recorded under "The owner's approval".
+Status: Completed. The owner accepted it on 2026-12-31, and "Completion", at the end, holds the record. The owner gave final approval of the specification on 2026-12-31, and it was Draft until then. Rewritten in full on 2026-12-31, after its pre-implementation review returned "changes required before approval" and the owner decided its points that day. Later that day the owner agreed the architecture, the nine steps, the exact values, the estimate and the proposals Q1 to Q8, subject to six final clarifications, which are recorded under "The owner's final clarifications" and applied throughout. The approval is recorded under "The owner's approval".
 
 | | |
 |---|---|
@@ -812,3 +812,61 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 - **M1-23's O1** is taken here, as criterion 51 (A14).
 - **M1-03's O1,** the public menu's filter and the read of the current moment in the HTTP module, is not needed here: acceptance reads the menu and the hours through `menu`, as M1-23's cart does. It stays deferred to M1-16.
 - **M1-19's O3,** a preliminary request permitted only for a method its route takes, is closed for this route by criterion 35.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-31,** on the acceptance review's verdict, "ready with minor issues". This section records the outcome. When the task was closed, the text above this section was changed in one place only: the status line.
+
+- **Specification commit:** `ab0c7d1036ba2397346d153557e0aa63afc99025`, "docs: approve M1-08 confirmation and acceptance". It was local on `main` and is published with this task's branch.
+- **Implementation commit:** `2aec694d2543429cc483fe184cf636a2a77f7007`, "feat(ordering): add confirmation and atomic order acceptance (M1-08)", on the branch above. Forty-two paths: fifteen changed, twenty-four new and three deleted. Its tree is `1e2adf2ed6f291245a2cfe234e490797cf03964a`, which is the tree that was reviewed, verified and accepted, and its parent is the specification commit.
+- **What was built.**
+  - **The migration,** `202612310001_acceptance.sql`: the four tables, each with row-level security and the standard policy; on `quote`, the two added statuses and the recorded outcome with its reason, its time and its contact number, under one rule that ties them together; one accepted quote for a session and one `allergy_disclosed` event for an order, each held by an index; and an order's reference to its location's state row. No function and no trigger. The application's role cannot delete from any of them.
+  - **Acceptance,** in `backend/src/ordering/acceptance.rs`. Steps 1 to 4 are one function of values already read, and steps 5 to 9 another, which asks for the hours, the reprice and the pickup hours only when an earlier step has not already decided. The time is read once, with the location, in the statement after the state row's lock.
+  - **The state row** is inserted only when the location has no quote with an outcome, and then locked. A row that cannot be locked is a 500.
+  - **The limits.** The number's count runs under the three locks before anything is written. The handler takes the address's allowance after acceptance returns and before the commit, rolls back to 429 when there is none, and returns it when the database refuses the commit with a code that is not a connection ending.
+  - **The cart and the details.** `cart::latest` replaces `cart::current`, and reads the highest revision whatever its status. A cart sent after an order is `locked` before anything is priced. The details' read now locks the session's row, so acceptance takes its own three locks.
+  - **The handler,** in `backend/src/http/sessions.rs`: the route, its body, its answers, `last_outcome` and `notices` on C7, and a session started by the start route alone. The two lists of session routes, in `cors.rs` and `http.rs`, and the row for a preliminary request, each gained the route.
+  - **A locked cart or details request records no use of the session.** It follows "nothing in the session changes". The owner accepted it, as O3 below.
+  - **Three settings,** in the configuration, the example settings, the script and the tooling test.
+  - **Twenty-nine tests:** twenty-four in three new files under `backend/tests/foundation/carts/`, and five unit tests.
+  - Nothing under `frontend/`, `backend/src/pricing.rs`, `backend/src/menu/` or `backend/src/jobs/`, no seed change, no new crate or feature, and no workflow.
+- **Independent review, by Claude Code with the `architecture-reviewer`.** One full static review, which passed with minor issues: no required finding, and four optional ones, O1 to O4, below. The owner asked for no correction and no recheck. Codex's own gate while implementing predated four of the tests. The final verification ran on the reviewed tree and supersedes it.
+- **Runtime verification by Codex, once,** on 2026-12-31 from 20:10 to 20:24 UTC, on an exact export of the candidate tree, with an empty home folder, a build from nothing, offline, and a database project of its own.
+  - **All 59 acceptance criteria, the 19 failure scenarios, the 9 feasibility checks and the 36 deliberate faults were supported. Every one was run, and none was reused.**
+  - **The gate,** `make db-up`, `make migrate`, `make prepare` and `make check`, passed once, with 247 backend tests (77 in the library, 11 development, 96 foundation, 13 isolation, 16 menu and 34 tooling) and 60 frontend tests, none failed, ignored, skipped or filtered.
+  - **All 278 inherited tests are present by name.** Twenty-nine are new.
+  - **The migration** was applied to a database that held the previous version's sessions and quotes, and the previous program kept answering C4, C5 and C7. All 235 exported files were byte for byte the same after each generator, the schema snapshot and the query metadata among them, and the seed printed the count it printed before.
+  - **By hand,** with `curl` over the local HTTPS: a session, a cart, the details and a confirmation gave order `001` at $13.51; the same confirmation again gave the same order; a cart and the details were then `locked`; a late allergy answer of yes gave `allergy_alert` true; and a link alone, and another location's cookie, were each 401 with no cookie set.
+  - **Each fault** failed its named test in a fresh copy, beside a passing control.
+  - **The table of the data design's ten acceptance steps** is in the report, by criterion 52.
+- **No observation by the owner was required,** by decision Q7.
+- **Acceptance review by Claude Code, on 2026-12-31.** It validated the evidence and ran nothing. Two comparisons establish identity, and the owner asked that they be stated apart. The base tree in the runtime report is the tree of the commit the work started from, `21d0c738e1698acd926e2947b77bb8e123ab4c17`. The candidate tree in the report, the tree of the export that was verified, and the tree rebuilt from the checkout are one value, the tree above. The report's review digest was the digest of the review on disk.
+- **No gate at closure.** The staged index and then the implementation commit were each required to have the candidate tree, and did. This task completes no plan checkpoint.
+- **Failures and retries.**
+  - No failure of the gate.
+  - **Two supplemental fault controls failed at first.** A source file restored with its old timestamp was not compiled again, so the faulty program ran a second time. Codex showed the identical executable, forced the build, and both controls then passed. The 36 required faults did not use that mechanism.
+  - **The frontend's 60 names were not recognised at first,** because of the terminal's colour codes. The same transcript was read again, and the gate was not run again.
+- **The owner's decisions at acceptance, on 2026-12-31.**
+  - **The candidate tree is accepted,** and one message authorized the closure: both commits, the deferrals in M1-09, the reconciliation in M1-06, the push of the task branch and one pull request.
+  - **The five recorded limits are accepted.** They are under "Limitations" below.
+  - **O3 is accepted as built,** with M1-06's wording reconciled and the late allergy answer unchanged. **O1, O2 and O4 are deferred to M1-09,** as the table below has them.
+  - **The recovery runbook for a missing ordering-state row stays required before the first production deployment.** The plan's section 8 holds it.
+  - **The regression baseline for later tasks** is 247 backend and 60 frontend tests, 307 in all.
+- **Limitations.**
+  - A commit whose result is not known was not shown at run time. Check V9 showed that the driver reports a refused commit with `P0001` and an ended session with `57P01`, and a unit test shows that only the first returns an allowance.
+  - Verified on one Apple Silicon Mac, on macOS only.
+  - No browser sent a confirmation. M1-10 observes it when the page first confirms.
+  - Three equivalent techniques, each declared by Codex: outcomes at another location were placed by real requests through `annex`, made active for the test; the `outside_hours` and `closed_at_pickup` cases rewrite the periods of `all-hours`; and in the race of twenty copies ten requests wait for the row while ten wait for a connection.
+  - The verification claims no isolation of the whole environment from the network.
+- **Publication.** On 2026-12-31 the owner authorized pushing this branch, with the specification commit beneath it, and opening one pull request into `main`. The task is published on its branch by that pull request, and the owner merges it in GitHub.
+
+### Deferred, and when each returns
+
+By the owner's decision of 2026-12-31. None blocks this task. Each is an optional finding of the review.
+
+| Item | What it is | Returns |
+|---|---|---|
+| O1 | No committed test compares a refusal's `decided_at` with the release of the location's row. The code stores the one reading for both outcomes, the comparison is tested for orders, and a held refusal passed once in the verification | M1-09, which adds its 120-second check at the same reading |
+| O2 | The three new settings have no unit test of their ranges. Six starts with a value outside a range were refused once in the verification | M1-09, which adds the next settings |
+| O3 | A `locked` cart or details request records no use of the session, where M1-06's table said that C4 and C5 answered 200 refresh the idle time. **Accepted as built.** M1-06's table now states the exception | Closed |
+| O4 | Two 401 answers, for no cookie and for another location's cookie, are not asserted to carry no `Set-Cookie`. The code clears a cookie only when one was presented, and both cases passed once over HTTPS in the verification | M1-09, the next task to add tests of C6 |

@@ -102,3 +102,13 @@ For this task's pre-implementation review. The owner's decision of that day move
 - **An expiry is a recorded change the order screen will show,** so it raises the location's change counter by one, in the transaction that records it, and a replay does not (owner, 2026-12-31). It takes the location's state row as M1-08's refusals do.
 - **A second accepted quote for a session, and a second order for a quote,** are refused by the database from M1-08. The job and a request racing are therefore safe by the data, and this task's tests show it.
 - **The estimate** predates the moved scope, and is revised at this review (M1-08's proposal Q8). The plan's totals are not changed for it until then.
+
+## Carried from M1-08's closure, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its scope or its status. [M1-08](M1-08-confirmation-and-acceptance.md), "Completion", has each in full.
+
+- **Deferred to this task from M1-08's review, by the owner:**
+  - **O1.** No committed test compares a refusal's `decided_at` with the release of the location's row. This task adds its 120-second check at that same reading of the clock, and its review decides the test: one confirmation refused in a race held on the state row, with its `decided_at` later than the clock the holder read before releasing it.
+  - **O2.** `CONFIRMATION_ADDRESS_LIMIT`, `CONFIRMATION_NUMBER_LIMIT` and `CONFIRMATION_LIMIT_WINDOW_MS` have no unit test of their ranges. This task adds settings of its own, and a new test covers both sets. No inherited test is edited.
+  - **O4.** C6 with no cookie, and with another location's cookie, is not asserted to answer without a `Set-Cookie` header. This task is the next to add tests of C6.
+- **What M1-08 leaves.** A `locked` cart or details request records no use of the session, as M1-06's table now states. The settings a development command accepts are twenty-seven. The baseline is 247 backend and 60 frontend tests, 307 in all.
