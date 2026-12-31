@@ -68,6 +68,10 @@ async fn every_table_and_policy() {
         "ordering_session",
         "quote",
         "quote_line",
+        "location_ordering_state",
+        "customer_order",
+        "order_line",
+        "order_event",
         "owner_account",
         "admin_account",
         "schema_migrations",
@@ -83,6 +87,18 @@ async fn every_table_and_policy() {
     for (table, definition) in [
         ("quote", "UNIQUE (restaurant_id, location_id, id)"),
         ("quote", "UNIQUE (ordering_session_id, revision)"),
+        (
+            "location_ordering_state",
+            "UNIQUE (restaurant_id, location_id)",
+        ),
+        ("customer_order", "UNIQUE (quote_id)"),
+        ("customer_order", "UNIQUE (restaurant_id, location_id, id)"),
+        (
+            "customer_order",
+            "UNIQUE (restaurant_id, location_id, business_date, order_number)",
+        ),
+        ("order_line", r#"UNIQUE (order_id, "position")"#),
+        ("order_event", "UNIQUE (order_id, order_version)"),
         ("quote_line", "UNIQUE (quote_id, \"position\")"),
         ("ordering_session", "UNIQUE (credential_hash)"),
         (
@@ -147,7 +163,7 @@ async fn roles_and_effective_privileges() {
         has_table_privilege('ls_app',t.oid,'INSERT') AS app_insert,
         has_column_privilege('ls_app',t.oid,a.attnum,'UPDATE') AS app_update,
         EXISTS (SELECT FROM unnest(ARRAY['ls_app','ls_resolver']) AS r
-            WHERE CASE WHEN relname IN ('ordering_session','quote','quote_line','job') AND r='ls_app' THEN
+            WHERE CASE WHEN relname IN ('ordering_session','quote','quote_line','job','location_ordering_state','customer_order','order_line','order_event') AND r='ls_app' THEN
                 has_table_privilege(r::name,t.oid,
                     'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION')
                 OR has_column_privilege(r::name,t.oid,a.attnum,
@@ -172,6 +188,10 @@ async fn roles_and_effective_privileges() {
                 | "ordering_session"
                 | "quote"
                 | "quote_line"
+                | "location_ordering_state"
+                | "customer_order"
+                | "order_line"
+                | "order_event"
                 | "schema_migrations"
                 | "menu_category"
                 | "menu_item"
@@ -182,7 +202,17 @@ async fn roles_and_effective_privileges() {
         );
         assert_eq!(row.get::<bool, _>("app_table"), app, "{name}");
         assert!(!row.get::<bool, _>("resolver_table"));
-        if matches!(name, "job" | "ordering_session" | "quote" | "quote_line") {
+        if matches!(
+            name,
+            "job"
+                | "ordering_session"
+                | "quote"
+                | "quote_line"
+                | "location_ordering_state"
+                | "customer_order"
+                | "order_line"
+                | "order_event"
+        ) {
             assert!(row.get::<bool, _>("app_insert"));
             assert_eq!(
                 row.get::<bool, _>("app_update"),
@@ -212,7 +242,21 @@ async fn roles_and_effective_privileges() {
                                 | "updated_at"
                         )
                     ),
-                    "quote" => col == Some("status"),
+                    "quote" => matches!(
+                        col,
+                        Some(
+                            "status"
+                                | "outcome"
+                                | "outcome_reason"
+                                | "decided_at"
+                                | "decided_contact_number"
+                        )
+                    ),
+                    "customer_order" => col == Some("version"),
+                    "location_ordering_state" => matches!(
+                        col,
+                        Some("order_counter_date" | "order_counter" | "change_counter")
+                    ),
                     _ => false,
                 }
             );

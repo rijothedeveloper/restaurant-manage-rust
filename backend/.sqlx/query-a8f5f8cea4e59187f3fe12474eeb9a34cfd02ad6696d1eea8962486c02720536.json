@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO order_line(restaurant_id,location_id,order_id,position,menu_item_id,item_name,quantity,base_price_cents,\n        unit_price_cents,line_total_cents,is_taxable,options)\n        SELECT restaurant_id,location_id,$4,position,menu_item_id,item_name,quantity,base_price_cents,unit_price_cents,line_total_cents,is_taxable,options\n        FROM quote_line WHERE restaurant_id=$1 AND location_id=$2 AND quote_id=$3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a8f5f8cea4e59187f3fe12474eeb9a34cfd02ad6696d1eea8962486c02720536"
+}

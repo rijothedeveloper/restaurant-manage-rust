@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE location_ordering_state SET change_counter=change_counter+1 WHERE restaurant_id=$1 AND location_id=$2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "12aae15547cdda6dc349781045dbee6fff2ba0fa92fe74ddf008735996f863fa"
+}

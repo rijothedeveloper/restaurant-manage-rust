@@ -86,3 +86,11 @@ Let a restaurant's tablet prove it belongs to one location, and give it everythi
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+
+## Carried from M1-08's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its scope or its status.
+
+- **What M1-08 leaves for the poll.** An order has its number, business date, status, version, pickup name, contact number, amounts, `accepted_at` and `pickup_at`. `flags` is worked out from its `allergy_disclosed` event, of which there is at most one. A refused confirmation is a quote with the status `not_accepted`, its outcome, its reason and `decided_at`, which is what "refused in the last 30 minutes" reads. An expired one arrives with M1-09.
+- **Not there yet:** the kitchen note, which arrives with M1-16, and the channel, with M1-15. Until then the poll's `kitchen_note` is null.
+- **The location's counter** is `change_counter` on `location_ordering_state`. A location's row is created on genuine first use, so a location with no row has had no recorded outcome and no change, and its counter reads as zero. **It rises by one for every recorded final outcome,** a refusal included, and for a late allergy event, and never for a replay (owner, 2026-12-31): the poll's notices of refused confirmations therefore always come with a moved counter.

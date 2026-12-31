@@ -2,7 +2,11 @@ use super::{PathValue, changes, cors, get, limit, not_found, ordering::valid};
 use crate::{
     config::Config,
     db::{Database, DbFailure},
-    ordering::{Settings, cart, credential, details},
+    ordering::{
+        Settings,
+        acceptance::{self, Outcome},
+        cart, credential, details,
+    },
     restaurants,
 };
 use axum::{
@@ -19,10 +23,13 @@ use std::sync::Arc;
 
 pub(super) const START: &str = "/api/v1/o/{code}/sessions";
 pub(super) const READ: &str = "/api/v1/o/{code}/session";
+pub(super) const CONFIRM: &str = "/api/v1/o/{code}/session/confirmation";
 pub(super) const CART: &str = "/api/v1/o/{code}/session/cart";
 pub(super) const DETAILS: &str = "/api/v1/o/{code}/session/details";
 
 struct Policy {
+    rules: acceptance::Rules,
+    confirmations: limit::Limit,
     max_lines: usize,
     max_quantity: i64,
     own: String,
@@ -32,6 +39,12 @@ struct Policy {
 
 pub(super) fn routes(cfg: &Config) -> Router<Database> {
     let policy = Arc::new(Policy {
+        rules: acceptance::Rules {
+            max_quantity: cfg.cart_line_max_quantity,
+            number_limit: cfg.confirmation_number_limit,
+            window: cfg.confirmation_window,
+        },
+        confirmations: limit::Limit::confirmations(cfg),
         max_lines: cfg.cart_max_lines,
         max_quantity: cfg.cart_line_max_quantity,
         own: cfg.own_origin.clone(),
@@ -40,6 +53,7 @@ pub(super) fn routes(cfg: &Config) -> Router<Database> {
     });
     Router::new()
         .route(START, post(serve))
+        .route(CONFIRM, post(serve))
         .route(READ, get(serve))
         .route(CART, put(serve))
         .route(DETAILS, put(serve))
@@ -96,6 +110,31 @@ fn set_cookie(response: &mut Response, name: &str, value: &str, age: i64) {
     );
 }
 
+fn reject(error: acceptance::Error) -> Result<Response, DbFailure> {
+    use acceptance::Error::*;
+    Ok(match error {
+        Inactive => StatusCode::NOT_FOUND,
+        Limited => StatusCode::TOO_MANY_REQUESTS,
+        Internal => StatusCode::INTERNAL_SERVER_ERROR,
+        Database(e) => return Err(e.into()),
+    }
+    .into_response())
+}
+fn summary(o: acceptance::Order) -> serde_json::Value {
+    json!({"number":format!("{:03}",o.number),"total_cents":o.total,"total_text":super::ordering::money(o.total,false),"pickup_estimate_minutes":o.minutes,"payment":"pay_at_pickup"})
+}
+fn answer(result: Outcome) -> serde_json::Value {
+    match result {
+        Outcome::Accepted(o) => json!({"outcome":"accepted","order":summary(o)}),
+        Outcome::Refused(k, r) => json!({"outcome":k,"reason":r}),
+        Outcome::Incomplete(m) => json!({"outcome":"incomplete","missing":m}),
+        Outcome::Reconfirm(c, q, d) => {
+            let (quote, problems) = changes::quote(Some(*q));
+            json!({"outcome":"reconfirm","changed":c,"quote":quote,"problems":problems,"details":changes::details(&d)})
+        }
+    }
+}
+
 async fn serve(
     State(db): State<Database>,
     Extension(policy): Extension<Arc<Policy>>,
@@ -129,12 +168,22 @@ async fn serve(
             problem: "too_large".into(),
         }]));
     };
-    let change = if parts.method == Method::PUT {
-        let cart = parts
-            .extensions
-            .get::<axum::extract::MatchedPath>()
-            .is_some_and(|p| p.as_str() == CART);
-        match changes::parse(&parts.headers, &bytes, cart, policy.max_lines) {
+    let route = parts
+        .extensions
+        .get::<axum::extract::MatchedPath>()
+        .map(|p| p.as_str());
+    let change = if parts.method == Method::PUT || route == Some(CONFIRM) {
+        let parsed = if route == Some(CONFIRM) {
+            changes::confirmation(&parts.headers, &bytes)
+        } else {
+            changes::parse(
+                &parts.headers,
+                &bytes,
+                route == Some(CART),
+                policy.max_lines,
+            )
+        };
+        match parsed {
             Ok(value) => Some(value),
             Err(field) => return Ok(super::validation_failed(vec![field])),
         }
@@ -146,7 +195,13 @@ async fn serve(
     let hash = presented.and_then(|v| credential(&code, v));
     let Some(session) = policy
         .settings
-        .session(&mut tx, &code, hash, parts.method == Method::POST)
+        .access(
+            &mut tx,
+            &code,
+            hash,
+            route == Some(START),
+            parts.method == Method::PUT,
+        )
         .await?
     else {
         let mut r = StatusCode::UNAUTHORIZED.into_response();
@@ -159,7 +214,35 @@ async fn serve(
         }
         return Ok(r);
     };
+    let mut allowance = None;
     let body = match change {
+        Some(changes::Request::Confirm(rev, version)) => {
+            let (outcome, recorded) =
+                match acceptance::confirm(&mut tx, session.id, rev, version, &policy.rules).await {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tx.rollback().await?;
+                        return reject(e);
+                    }
+                };
+            let body = answer(outcome);
+            if recorded {
+                let Some(addr) = parts
+                    .extensions
+                    .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+                else {
+                    return Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+                };
+                allowance = policy
+                    .confirmations
+                    .take(addr.ip(), std::time::Instant::now);
+                if allowance.is_none() {
+                    tx.rollback().await?;
+                    return Ok(StatusCode::TOO_MANY_REQUESTS.into_response());
+                }
+            }
+            body
+        }
         Some(changes::Request::Cart(input)) => {
             let (outcome, revision) =
                 match cart::replace(&mut tx, session.id, input, policy.max_quantity).await {
@@ -180,20 +263,59 @@ async fn serve(
                     }
                 };
             let (quote, problems) = changes::quote(revision);
-            json!({"outcome":outcome,"quote":quote,"problems":problems})
+            let mut data = json!({"outcome":outcome,"quote":quote,"problems":problems});
+            if outcome == "locked" {
+                data["reason"] = json!("order_accepted")
+            }
+            data
         }
         Some(changes::Request::Details(input)) => {
-            let (outcome, d) = details::save(&mut tx, session.id, input).await?;
-            json!({"outcome":outcome,"details":changes::details(&d)})
+            match acceptance::late(&mut tx, session.id, input.allergy.as_deref()).await {
+                Ok(Some(alert)) => {
+                    json!({"outcome":"locked","reason":"order_accepted","details":changes::details(&details::read(&mut tx,session.id).await?),"allergy_alert":alert})
+                }
+                Ok(None) => {
+                    let (outcome, d) = details::save(&mut tx, session.id, input).await?;
+                    json!({"outcome":outcome,"details":changes::details(&d)})
+                }
+                Err(e) => return reject(e),
+            }
         }
         None => {
-            let (quote, problems) = changes::quote(cart::current(&mut tx, session.id).await?);
+            let latest = cart::latest(&mut tx, session.id).await?;
+            let mut notices = vec![];
+            let mut last = serde_json::Value::Null;
+            if let Some(q) = &latest
+                && let Some(outcome) = &q.outcome
+            {
+                let mut order = serde_json::Value::Null;
+                if outcome == "accepted" {
+                    order = match acceptance::order(&mut tx, q).await {
+                        Ok(o) => summary(o),
+                        Err(e) => return reject(e),
+                    };
+                    match acceptance::alerted(&mut tx,session.id).await{
+                        Ok(true)=>notices.push(json!({"kind":"allergy_alert","text":"Your order was already placed and has not been changed. The restaurant has been shown your allergy answer. It has not confirmed that it can accommodate it. Please call the restaurant before you collect."})),
+                        Ok(false)=>(),Err(e)=>return reject(e)
+                    }
+                } else if outcome == "needs_staff" {
+                    notices.push(json!({"kind":"call_restaurant","text":"No order was placed. Please call the restaurant to place this order."}))
+                }
+                last = json!({"outcome":outcome,"reason":q.reason,"revision":q.revision,"order":order});
+            }
+            let (quote, problems) = changes::quote(latest);
             let details = changes::details(&details::read(&mut tx, session.id).await?);
             json!({"private_link":session.link,"session":{"expires_at":session.expires.to_rfc3339_opts(SecondsFormat::Secs,true)},
-            "quote":quote,"problems":problems,"details":details,"last_outcome":null,"notices":[]})
+            "quote":quote,"problems":problems,"details":details,"last_outcome":last,"notices":notices})
         }
     };
-    tx.commit().await?;
+    if let Err(e) = tx.commit().await {
+        if let Some(ticket) = allowance {
+            let code = e.as_database_error().and_then(|db| db.code());
+            policy.confirmations.failed_commit(ticket, code.as_deref());
+        }
+        return Err(e.into());
+    }
     let mut response = Json(body).into_response();
     if let Some(value) = session.issued {
         *response.status_mut() = StatusCode::CREATED;

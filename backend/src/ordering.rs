@@ -1,4 +1,5 @@
 //! Ordering sessions. Only a digest crosses the database boundary.
+pub mod acceptance;
 pub mod cart;
 pub mod details;
 use crate::db::RestaurantTx;
@@ -50,6 +51,16 @@ impl Settings {
         digest: Option<[u8; 32]>,
         start: bool,
     ) -> Result<Option<Session>, sqlx::Error> {
+        self.access(tx, code, digest, start, false).await
+    }
+    pub(crate) async fn access(
+        &self,
+        tx: &mut RestaurantTx,
+        code: &str,
+        digest: Option<[u8; 32]>,
+        start: bool,
+        editing: bool,
+    ) -> Result<Option<Session>, sqlx::Error> {
         let restaurant = tx.restaurant_id();
         let location = tx.location_id().expect("location transaction");
         let answer = |id, created, used, issued| Session {
@@ -77,11 +88,12 @@ impl Settings {
                 let used = now.max(row.last_used_at);
                 sqlx::query!(
                     "UPDATE ordering_session SET last_used_at=$1
-                    WHERE restaurant_id=$2 AND location_id=$3 AND id=$4",
+                    WHERE restaurant_id=$2 AND location_id=$3 AND id=$4
+                    AND (NOT $5 OR NOT EXISTS(SELECT FROM quote WHERE restaurant_id=$2 AND location_id=$3 AND ordering_session_id=$4 AND status='accepted'))",
                     used,
                     restaurant,
                     location,
-                    row.id
+                    row.id, editing
                 )
                 .execute(tx.connection())
                 .await?;

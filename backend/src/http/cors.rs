@@ -55,6 +55,7 @@ pub(super) async fn headers(
         route(&req),
         Some(
             super::sessions::START
+                | super::sessions::CONFIRM
                 | super::sessions::READ
                 | super::sessions::CART
                 | super::sessions::DETAILS
@@ -79,7 +80,8 @@ pub(super) async fn headers(
 }
 
 pub(super) async fn preflight(req: Request, next: Next) -> Response {
-    let start = route(&req) == Some(super::sessions::START);
+    let confirm = route(&req) == Some(super::sessions::CONFIRM);
+    let start = confirm || route(&req) == Some(super::sessions::START);
     let put = matches!(
         route(&req),
         Some(super::sessions::CART | super::sessions::DETAILS)
@@ -106,7 +108,8 @@ pub(super) async fn preflight(req: Request, next: Next) -> Response {
             (start || put)
                 && v.as_bytes().split(|b| *b == b',').all(|name| {
                     name.trim_ascii().eq_ignore_ascii_case(b"x-ls-request")
-                        || put && name.trim_ascii().eq_ignore_ascii_case(b"content-type")
+                        || (put || confirm)
+                            && name.trim_ascii().eq_ignore_ascii_case(b"content-type")
                 })
         })
     {
@@ -125,7 +128,7 @@ pub(super) async fn preflight(req: Request, next: Next) -> Response {
     if has_headers {
         headers.insert(
             header::ACCESS_CONTROL_ALLOW_HEADERS,
-            HeaderValue::from_static(if put {
+            HeaderValue::from_static(if put || confirm {
                 "content-type, x-ls-request"
             } else {
                 "x-ls-request"

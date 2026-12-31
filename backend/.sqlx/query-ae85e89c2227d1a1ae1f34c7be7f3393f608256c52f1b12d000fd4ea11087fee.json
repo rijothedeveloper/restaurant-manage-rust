@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT details_version,pickup_name,contact_number,allergy_answer,wants_texts\n    FROM ordering_session WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",
+  "query": "SELECT details_version,pickup_name,contact_number,allergy_answer,wants_texts\n    FROM ordering_session WHERE restaurant_id=$1 AND location_id=$2 AND id=$3 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -74,5 +74,5 @@
       true
     ]
   },
-  "hash": "ab6045cc8b1e7b7575f3aef22e2b5a963ff27b98e17f079c9356dedae2cb2429"
+  "hash": "ae85e89c2227d1a1ae1f34c7be7f3393f608256c52f1b12d000fd4ea11087fee"
 }

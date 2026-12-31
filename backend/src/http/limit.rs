@@ -38,7 +38,41 @@ impl From<&Config> for Limit {
     }
 }
 
+pub(super) struct Allowance {
+    ip: IpAddr,
+    end: Instant,
+}
 impl Limit {
+    pub(super) fn confirmations(c: &Config) -> Self {
+        Self {
+            requests: c.confirmation_address_limit,
+            window: c.confirmation_window,
+            ..Self::from(c)
+        }
+    }
+    // Transport loss leaves the result unknown. Only a definitive refusal refunds.
+    pub(super) fn failed_commit(&self, ticket: Allowance, code: Option<&str>) {
+        if let Some(code) = code
+            && !code.starts_with("08")
+            && !matches!(code, "57P01" | "57P02" | "57P03")
+        {
+            self.refund(ticket, Instant::now());
+        }
+    }
+    fn refund(&self, ticket: Allowance, now: Instant) {
+        let mut table = self.table.lock().unwrap();
+        if let Some((end, count)) = table.counts.get_mut(&ticket.ip)
+            && *end == ticket.end
+            && now < *end
+        {
+            *count -= 1;
+            if *count == 0 {
+                table.counts.remove(&ticket.ip);
+                table.next_pass = None;
+            }
+        }
+    }
+
     pub(super) fn sessions(c: &Config) -> Self {
         Self {
             requests: c.session_rate_limit_requests,
@@ -48,6 +82,10 @@ impl Limit {
     }
 
     fn admit(&self, ip: IpAddr, clock: impl FnOnce() -> Instant) -> bool {
+        self.take(ip, clock).is_some()
+    }
+
+    pub(super) fn take(&self, ip: IpAddr, clock: impl FnOnce() -> Instant) -> Option<Allowance> {
         let mut table = self.table.lock().unwrap();
         // Read the clock under the lock so arrivals cannot run out of order.
         let now = clock();
@@ -57,14 +95,14 @@ impl Limit {
                 *count = 0;
             }
             if *count >= self.requests {
-                return false;
+                return None;
             }
             *count += 1;
-            return true;
+            return Some(Allowance { ip, end: *end });
         }
         if table.counts.len() == self.capacity {
             if table.next_pass.is_some_and(|t| now < t) {
-                return false;
+                return None;
             }
             #[cfg(test)]
             {
@@ -80,12 +118,15 @@ impl Limit {
             });
             if table.counts.len() == self.capacity {
                 table.next_pass = earliest;
-                return false;
+                return None;
             }
             table.next_pass = None;
         }
         table.counts.insert(ip, (now + self.window, 1));
-        true
+        Some(Allowance {
+            ip,
+            end: now + self.window,
+        })
     }
 }
 
@@ -116,6 +157,37 @@ mod tests {
         [127, 0, 0, n].into()
     }
 
+    #[test]
+    fn confirmation_window_and_commit_outcomes() {
+        let l = limit(1);
+        let t = Instant::now();
+        let first = l.take(ip(1), || t).unwrap();
+        let next = l.take(ip(1), || t).unwrap();
+        assert!(l.take(ip(1), || t).is_none());
+        assert_eq!(l.table.lock().unwrap().counts[&ip(1)].1, 2);
+        l.refund(first, t);
+        assert_eq!(l.table.lock().unwrap().counts[&ip(1)].1, 1);
+        let last = l.take(ip(1), || t).unwrap();
+        l.refund(next, t + l.window);
+        assert_eq!(l.table.lock().unwrap().counts[&ip(1)].1, 2);
+        assert!(l.admit(ip(1), || t + l.window));
+        l.refund(last, t + l.window);
+        assert_eq!(l.table.lock().unwrap().counts[&ip(1)].1, 1);
+        for code in [
+            None,
+            Some("08006"),
+            Some("57P01"),
+            Some("57P02"),
+            Some("57P03"),
+            Some("P0001"),
+        ] {
+            let mut table = limit(1);
+            table.window = Duration::from_secs(600);
+            let a = table.take(ip(1), Instant::now).unwrap();
+            table.failed_commit(a, code);
+            assert_eq!(table.admit(ip(2), Instant::now), code == Some("P0001"));
+        }
+    }
     #[test]
     fn window() {
         let t = Instant::now();

@@ -174,3 +174,10 @@ It is Draft. Its formal pre-implementation review runs when the tasks it depends
 Recorded by the owner's decision, for this task's own review. It changes nothing in this task's scope, and nothing is decided here.
 
 - **Superseded quotes accumulate until this task removes them.** M1-23 keeps every revision of a cart: each changed cart writes one `quote` row and its `quote_line` rows, and the application's role cannot delete them. They are part of a session's data. One address at the session limit of 60 requests a minute could write about 86,000 quotes in a day. M1-23 builds no cleanup, and M1-10 measures the requests a realistic order makes. This task's review decides whether superseded quotes need a limit of their own before the session they belong to is removed.
+
+## Carried from M1-08's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its scope or its status. [M1-08](M1-08-confirmation-and-acceptance.md) was approved by the owner on 2026-12-31, and this applies once it is built. The owner approved the stored contact number subject to this task's requirements for keeping and removing it.
+
+- **Two more places hold a customer's contact number.** A quote's recorded outcome keeps the normalized number it was recorded with, so that the limit on confirmations counts by it. An order keeps the pickup name and the contact number it was accepted with. This task's review decides how long each is kept, with the session's own.
+- **The location's ordering-state row is never removed,** and an order refers to it. Removing an order's data must leave that row, and its counters, as they are.

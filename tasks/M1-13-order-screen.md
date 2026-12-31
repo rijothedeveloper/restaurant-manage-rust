@@ -82,3 +82,10 @@ No new request.
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+
+## Carried from M1-08's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its status. Its scope gains the raising of the notice, which the plan's record of 2026-12-27 had given to M1-08 and M1-12, so "Database changes: None" and "No other new backend test", in the body above, are settled again at that review.
+
+- **The WebSocket notice is introduced here, with its first listener** (owner, 2026-12-31). M1-08's acceptance and its late allergy answer raise the location's change counter, in their own transactions, and send no notice. M1-12's steps do the same. This task adds the notice of a change, raised in the transaction that raises the counter so that it is delivered only on commit, and decides how: in the code that raises the counter, or by the database when the counter's row changes. Acceptance never waits for a screen and never depends on a notice being delivered, and no message decides whether an order is accepted.
+- **The warning for an allergy disclosed after acceptance** is worked out from the `allergy_disclosed` event that M1-08 writes, at most one for an order.

@@ -43,7 +43,7 @@ Let a voice AI take an order by calling four fixed operations that use exactly t
 
 ## Database changes
 
-None.
+**Corrected on 2026-12-31,** when M1-08 was rewritten and the owner left each column to the task that first needs it. One migration: the kitchen note on `quote` and on `customer_order`, at most 140 characters; the reason `kitchen_note` added to the reasons a quote's outcome may record; and the grants to write the note. "None" stood here until then, while the scope below already stored the note on the quote. The exact columns, rules and grants are written at this task's own review.
 
 ## Interface
 
@@ -92,3 +92,13 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 For this task's pre-implementation review. Nothing here changes its scope or its status.
 
 - **A reminder, by the owner's decision of 2026-12-30: the allergy answer's values need this task's own check.** M1-23 checks that an allergy answer is `no`, `yes` or `uncertain` where the HTTP body is read, in `backend/src/http/changes.rs`. `ordering::details::save`, which V3 calls, takes the value it is given. A value outside the three would reach the database's check and be answered as a failure, never stored. V3 therefore validates the value itself and answers the outcome `invalid`, as this group answers every malformed value. The same holds for the other bounds M1-23 applies where the body is read: the 9999 quantity, which the scope above already names, the number of lines, and the canonical form of an identifier.
+
+## Carried from M1-08's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its status.
+
+- **The kitchen note's check is built here, whole** (owner, 2026-12-31): the word stems of P-5, compared without regard to case; their place among M1-08's nine steps, which is after the allergy answer, step 5, and before the hours, step 6; the outcome `needs_staff` with the reason `kitchen_note`; and the copy of the note to the order at acceptance. M1-08 has no note, reads none, and has no such reason. A stem only ever adds `needs_staff`, and a note without one changes nothing. This is the one exception to "any acceptance rule of its own", under "Out of scope" above, and it is the owner's.
+- **Whether a kitchen note is part of what makes two revisions equivalent** is settled here, with the note's place in the priced snapshot.
+- **`confirm_order` calls M1-08's acceptance,** with M1-09's durable confirmation around it. It adds no rule of its own, and its outcomes are C6's.
+- **The large-order check uses the food subtotal before tax,** on the telephone as on the web (owner, 2026-12-31).
+- **M1-03's deferred finding O1,** the public menu's filter and the read of the current moment in the HTTP module, was not needed by M1-08 and returns here, if `find-items` needs the shared logic.

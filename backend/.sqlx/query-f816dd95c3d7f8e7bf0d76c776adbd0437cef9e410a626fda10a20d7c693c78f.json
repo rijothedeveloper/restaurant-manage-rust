@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(SELECT FROM order_event WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3 AND action='allergy_disclosed') AS \"yes!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "yes!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f816dd95c3d7f8e7bf0d76c776adbd0437cef9e410a626fda10a20d7c693c78f"
+}

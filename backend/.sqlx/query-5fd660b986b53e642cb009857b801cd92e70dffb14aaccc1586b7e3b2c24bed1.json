@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO customer_order(restaurant_id,location_id,quote_id,order_number,business_date,status,version,\n        pickup_name,contact_number,subtotal_cents,taxable_subtotal_cents,tax_cents,total_cents,tax_rate_thousandths,tax_method,accepted_at,pickup_at)\n        SELECT restaurant_id,location_id,id,$4,$5,'accepted',1,$6,$7,subtotal_cents,taxable_subtotal_cents,tax_cents,total_cents,tax_rate_thousandths,tax_method,$8,$9\n        FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND id=$3 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Date",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5fd660b986b53e642cb009857b801cd92e70dffb14aaccc1586b7e3b2c24bed1"
+}

@@ -33,7 +33,7 @@ Record the text a customer would receive when an order is accepted, and show it 
 
 - Telnyx, real sending, delivery reports, consent records, opt-outs. All M2.
 - Any other kind of text, such as one when an order is ready. M2.
-- The simulated staff callback notice. It already exists from M1-08 and M1-09.
+- The simulated staff callback notice. It already exists from M1-09. Corrected on 2026-12-31: M1-08 has `call_restaurant` and `allergy_alert`, and no staff callback.
 
 ## Database changes
 

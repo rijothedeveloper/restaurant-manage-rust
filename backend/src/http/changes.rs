@@ -14,6 +14,7 @@ use uuid::Uuid;
 pub(super) enum Request {
     Cart(Cart),
     Details(Change),
+    Confirm(i32, i32),
 }
 
 type Object = Map<String, Value>;
@@ -126,12 +127,18 @@ fn change(o: &Object) -> Result<Change, Field> {
     })
 }
 
-pub(super) fn parse(
-    headers: &HeaderMap,
-    bytes: &[u8],
-    cart: bool,
-    max: usize,
-) -> Result<Request, Field> {
+pub(super) fn confirmation(headers: &HeaderMap, bytes: &[u8]) -> Result<Request, Field> {
+    let o = object(headers, bytes)?;
+    let revision = version(&o, "revision")?;
+    if revision == 0 {
+        return Err(error("revision", "invalid"));
+    }
+    let details = version(&o, "details_version")?;
+    known(&o, &["revision", "details_version"], "body")?;
+    Ok(Request::Confirm(revision, details))
+}
+
+fn object(headers: &HeaderMap, bytes: &[u8]) -> Result<Object, Field> {
     let mut types = headers.get_all(header::CONTENT_TYPE).iter();
     let is_json = types.next().is_some_and(|v| {
         v.as_bytes()
@@ -143,6 +150,16 @@ pub(super) fn parse(
         return Err(error("body", "unreadable"));
     }
     let o: Object = serde_json::from_slice(bytes).map_err(|_| error("body", "unreadable"))?;
+    Ok(o)
+}
+
+pub(super) fn parse(
+    headers: &HeaderMap,
+    bytes: &[u8],
+    cart: bool,
+    max: usize,
+) -> Result<Request, Field> {
+    let o = object(headers, bytes)?;
     if !cart {
         return change(&o).map(Request::Details);
     }
@@ -189,6 +206,21 @@ mod tests {
     use super::*;
     #[test]
     fn contract_order() {
+        let mut h = HeaderMap::new();
+        h.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
+        let line = json!({"item_id":"abcdefab-1234-1234-1234-123456789abc","quantity":1,"option_ids":[],"extra":1});
+        for (lines, max, path, why) in [
+            (json!([{"extra":1}]), 1, "lines[0].item_id", "missing"),
+            (json!([line, null]), 2, "lines[0]", "unknown_field"),
+            (json!([null]), 1, "lines[0]", "invalid"),
+            (json!([null]), 0, "lines", "too_many"),
+        ] {
+            let body = json!({"based_on_revision":0,"lines":lines,"extra":1});
+            let Err(f) = parse(&h, body.to_string().as_bytes(), true, max) else {
+                panic!()
+            };
+            assert_eq!((f.field.as_str(), f.problem.as_str()), (path, why));
+        }
         for (raw, expected) in [
             (
                 json!({"other":1,"pickup_name":null}),
@@ -207,6 +239,40 @@ mod tests {
                 panic!("invalid patch accepted")
             };
             assert_eq!((field.field.as_str(), field.problem.as_str()), expected);
+        }
+    }
+    #[test]
+    fn confirmation_body() {
+        let mut h = HeaderMap::new();
+        h.insert(header::CONTENT_TYPE, "application/json".parse().unwrap());
+        for value in [
+            "null",
+            "true",
+            "false",
+            "-1",
+            "1e1",
+            "1.5",
+            "2147483648",
+            r#""1""#,
+        ] {
+            for key in ["revision", "details_version"] {
+                let (r, v) = if key == "revision" {
+                    (value, "0")
+                } else {
+                    ("1", value)
+                };
+                let text = format!(r#"{{"details_version":{v},"revision":{r}}}"#);
+                let Err(f) = confirmation(&h, text.as_bytes()) else {
+                    panic!()
+                };
+                assert_eq!((f.field.as_str(), f.problem.as_str()), (key, "invalid"))
+            }
+        }
+        for (r, v) in [(1, 0), (i32::MAX, i32::MAX)] {
+            let bytes = json!({"revision":r,"details_version":v}).to_string();
+            assert!(
+                matches!(confirmation(&h,bytes.as_bytes()),Ok(Request::Confirm(x,y)) if (x,y)==(r,v))
+            );
         }
     }
     #[test]

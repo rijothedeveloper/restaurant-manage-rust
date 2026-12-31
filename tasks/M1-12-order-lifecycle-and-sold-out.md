@@ -39,7 +39,7 @@ Let staff move an order from accepted to collected, one deliberate step at a tim
 
 ## Database changes
 
-No table. One migration grants the application's role updating on three columns of `menu_item` only: `sold_out_state`, `sold_out_business_date` and `updated_at`, which the data design requires a changed row to maintain. M1-03 leaves the table as reading (added on 2026-12-22, when M1-03 was corrected). The catalogue test's written list of privileges is extended by exactly that.
+No table. **Corrected on 2026-12-31,** when M1-08 was rewritten and the owner left each column to the task that first needs it: this task's migration also adds to `customer_order` the times an order was acknowledged, made ready and collected, and grants the application's role updating on its `status`, `pickup_at` and those three times, beside the `version` that M1-08 grants. It adds to `order_event` the device as an actor, beside the session M1-08 has, with exactly one of the two on an event, the actions of an order's steps, and what each set. M1-08 creates both tables with the four statuses and without those columns. The exact columns, rules and grants are written at this task's own review. One migration grants the application's role updating on three columns of `menu_item` only: `sold_out_state`, `sold_out_business_date` and `updated_at`, which the data design requires a changed row to maintain. M1-03 leaves the table as reading (added on 2026-12-22, when M1-03 was corrected). The catalogue test's written list of privileges is extended by exactly that.
 
 ## Interface
 
@@ -78,3 +78,12 @@ Each request acts on an order or item of the device's own location. Anything els
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+
+## Carried from M1-08's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its status.
+
+- **The notice.** The status line above says that every change of an order's status raises a notice in its own transaction. From the owner's decision of 2026-12-31 this task raises the change counter in that transaction, and the WebSocket notice is M1-13's, with its first listener.
+- **The lock.** A step of an order, and a sold-out change, take the location's `location_ordering_state` row, whose table M1-08 creates and acceptance locks. A row is created on genuine first use only, and is never created again with its counters at zero (owner, 2026-12-31). M1-08 creates it when the location has no recorded outcome, and an order refers to it, so that it cannot be removed once the location has an order. A sold-out change can be the first to need one, and it raises the change counter without leaving a recorded outcome, so this task's review decides what counts as the location's history for its own first use, as the owner accepted when approving M1-08 on 2026-12-31, by the same rule: a missing row where history exists stops the request, and nothing is created in silence. The order of locks is the order's row and then the location's state, as the late allergy answer of M1-08 takes them. Nothing takes an order's row after the location's state.
+- **The change counter** on that row rises with every step, in the step's own transaction. The WebSocket notice is M1-13's.
+- **An order's version** starts at 1 and has already risen by one where an allergy was disclosed after acceptance, so a step is applied at the version the screen was shown.

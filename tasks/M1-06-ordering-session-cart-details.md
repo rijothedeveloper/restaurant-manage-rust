@@ -202,7 +202,7 @@ Every session request is checked in this order, and stops at the first refusal.
 | C3 that makes a session | Sets when it was made and when it was last used to the same moment |
 | C3 with a valid credential, answered 200 | Refreshes |
 | C7, answered 200 | Refreshes |
-| From M1-23, C4 and C5 answered 200, `stale` included. From M1-08, C6 | Refreshes |
+| From M1-23, C4 and C5 answered 200, `stale` included. From M1-08, C6 | Refreshes. **One exception, stated on 2026-12-31, at M1-08's closure, by the owner's decision:** a C4 or a C5 answered `locked`, which is one sent after the session's order was accepted, records no use and does not refresh the idle time, because nothing in the session changes. A late allergy answer is such a request: it still writes its one warning on the order, raises the order's version and the location's change counter, and answers `allergy_alert` true. C3, C6 and C7 still refresh a session that has an order |
 | Any request that is refused: 400, 401, 403, 404, 429 or 500 | None |
 | A preliminary request, the public profile and menu, and a read through the private link (C8, M1-10) | None. They present no credential |
 

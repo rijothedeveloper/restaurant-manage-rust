@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT order_counter_date, order_counter FROM location_ordering_state\n        WHERE restaurant_id=$1 AND location_id=$2 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "order_counter_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "location_ordering_state",
+            "name": "order_counter_date"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "order_counter",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "location_ordering_state",
+            "name": "order_counter"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "fc533ea2979879cdf2a9580537dd11fe46c0763f3d66eac8e7a802b9ab9bfdc2"
+}
