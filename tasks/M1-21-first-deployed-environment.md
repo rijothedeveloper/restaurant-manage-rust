@@ -111,6 +111,9 @@ For this task's completion and review. By the owner's decision of 2026-12-30, fu
   3. Dependency installation and reproducible builds.
   4. PostgreSQL's initialization, the migrations, the query metadata and every applicable inherited test. In that experiment 226 of 229 passed, after one step by hand.
   5. Security coverage for each platform-specific test that is equivalent to what macOS has. The test of the access-control refusal is compiled for macOS only.
+- **Added at M1-22's closure, on 2026-12-30,** by the owner's decision at its acceptance. [M1-22](M1-22-development-tooling-modernization.md), "Completion", has each in full.
+  - One of M1-22's tests, `unreadable_settings_produce_one_failure_and_preserve_permissions`, also assumes it is not run as root, and says so when it is.
+  - **O1 and O4 of M1-22's last review return here,** or sooner if the doctor's Rust or Docker row is changed. Both are gaps in what the tooling tests hold: O1, a Rust toolchain of another version, a set `RUSTUP_HOME`, the setting removed where it should be changed, and a `DOCKER_HOST` that is not a local socket; and O4, two later mistakes in the doctor's Rust-home protection that the tests would not catch.
 - **Its cost is not in this task's estimate.** A first judgment, not a measurement: 6 to 10 Codex hours and 3 to 4 founder hours.
 - GitHub Actions stays unrun until the owner separately authorizes it (P-14).
 

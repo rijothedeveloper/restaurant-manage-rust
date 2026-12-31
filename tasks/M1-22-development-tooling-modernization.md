@@ -1,6 +1,6 @@
 # M1-22: Development tooling reliability and onboarding
 
-Status: Approved by the owner on 2026-12-30, as rewritten and independently rechecked that day, and authorized for implementation by Codex within this scope. It was Draft until then. **Rewritten on 2026-12-30,** after three experiments by Codex, the pre-implementation review of that day and the owner's decisions on it, which are recorded below. The task was created on 2026-12-28 as "Development tooling modernization", to replace `dev/local.sh` with Cargo xtask. The owner withdrew that rewrite. "History", at the end, says what was superseded, and the plan's section 13 holds the record. The file keeps its first name, so that references to it resolve.
+Status: Completed. The owner accepted it on 2026-12-30, and "Completion", at the end, holds the record. It was approved by the owner on 2026-12-30, as rewritten and independently rechecked that day, and authorized for implementation by Codex within this scope. It was Draft until then. **Rewritten on 2026-12-30,** after three experiments by Codex, the pre-implementation review of that day and the owner's decisions on it, which are recorded below. The task was created on 2026-12-28 as "Development tooling modernization", to replace `dev/local.sh` with Cargo xtask. The owner withdrew that rewrite. "History", at the end, says what was superseded, and the plan's section 13 holds the record. The file keeps its first name, so that references to it resolve.
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@ Status: Approved by the owner on 2026-12-30, as rewritten and independently rech
 | Followed by | M1-07, by the owner's sequence. M1-07 uses the tooling as this task leaves it |
 | Owner's decisions | Decided on 2026-12-30 and recorded below. None is open |
 | Checkpoint | None of the plan's |
-| Branch | `task/M1-22-development-tooling-modernization`. Not created |
+| Branch | `task/M1-22-development-tooling-modernization` |
 | Estimate | Accepted by the owner on 2026-12-30, as planning figures: founder 7 hours, between 5 and 10. Codex 10 to 15 hours of working time, which includes its feasibility checks and the final verification. Review about 4 hours |
 
 ## Objective
@@ -393,3 +393,82 @@ The earlier text of this file is in Git, at `7b27addf6c80fc5751aa7667757cd9d70e9
 - **2026-12-29.** After an early reassessment of the architecture, the owner kept the local architecture as M1-25 built it, reopened the rewrite, and approved three experiments by Codex before the formal review. M1-26 then built the protection of the database's destination and the reading of the settings file as data, which this task had planned as D3, D9 and R1.
 - **2026-12-30.** Codex ran the three experiments. The owner narrowed the task to macOS reliability, onboarding and maintainability, and deferred Linux. The pre-implementation review, with the `architecture-reviewer`, returned "changes required before approval". The owner decided its eight points, and this text replaced the earlier one. An independent recheck found it ready with minor clarifications, which were applied, and the owner approved it.
 - **Superseded by decisions 1 and 2 above:** the earlier decisions 1, 3, 6 and 7; D1, D2 and D4 to D8; and R2, R3 and R5. **Already built by M1-26, and inherited:** D3, D9 and R1. **Kept, by the script:** the earlier decisions 2, 4, 5 and 8, and R4 and R6.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2026-12-30,** on the acceptance review's verdict, "ready with minor issues". This section records the outcome. When the task was closed, the text above this section was changed in two places only: the status line and the branch's row.
+
+- **Specification commit:** `46bdfd8fa43a7d5e6f5805232691153fe4755cbd`, "docs: approve M1-22 development tooling reliability and onboarding". It was local on `main` and is published with this task's branch.
+- **Implementation commit:** `39f2365c5a01063e4a4d79c360d80440cbde9690`, "feat(tooling): add read-only make doctor and checkout guards (M1-22)", on the branch above. Five paths: `Makefile`, `dev/local.sh` and `backend/tests/tooling.rs` changed, and `backend/tests/tooling/doctor.rs` and `backend/tests/tooling/reliability.rs` new. Its tree is `0b1f01439444109e145b78f5c1a98b958c8e65c5`, which is the tree that was reviewed, verified and accepted, and its parent is the specification commit.
+- **What was built,** all of it in `dev/local.sh` and its tests.
+  - **`make doctor`.** Twenty lines, one for each check, in the order of the task's table, and a last line that begins `Next:`. It installs nothing, writes nothing, starts nothing, opens no database connection, never runs mkcert, prints no settings value and signals no process. Its Docker calls are made only on a local socket. It never lets rustup, or a rustup proxy found without rustup, install a toolchain or create a Rust home.
+  - **A missing tool is named before anything is done:** "Missing docker. Run make doctor.", and the same for `psql`, dbmate and Cargo, by the task's table.
+  - **`make db-up` and `make db-down` refuse another checkout's Compose project,** by the folder the container's label names, before a file is written or a container touched. The settings file of a first `make db-up` is now written after the tools and the guard are checked.
+  - **An interrupted renewal** whose backup was kept is answered with "Restore the backup from ~/.config/logicshades/dev-tls.renew/old before retrying."
+  - **A left-behind server** is reported by the doctor with its PID, command and folder, and with `kill -TERM` and that PID when its parent is gone and its folder is in this checkout.
+  - **Tests.** Nineteen new tooling tests: thirteen of the doctor and six of the settings file, the guard, the missing tools and the removal of credentials. The inherited tests' setup changed in the three named ways only.
+  - **Supervision is unchanged.** Check F1 called for no change to it. No dependency, no new tool, nothing under `frontend/`, `backend/src/`, `db/` or the Compose file, and no workflow.
+- **The six feasibility checks,** as the final verification ran them again.
+  - **F1.** A hang-up to the script was clean. A hang-up to `make` alone, while it leads its own session, left the servers running: this is the one known exception, and it is in the README. Three interactive closures of a terminal were clean, and so was the owner's closure of a real Terminal window.
+  - **F2.** The existing development container's label names this checkout. It was read and nothing else was done to it. A path with a space, a path through a link and a path in another letter case were each stable.
+  - **F3 and F4.** The doctor with the real tools changed nothing, with rustup 1.29.3.
+  - **F5.** Compose 5.5.1 is the version tested, and the doctor warns below it. No lower bound is claimed.
+  - **F6.** A listener of the same user is reported with its PID, command, parent and folder, without `sudo`.
+- **Independent review, by Claude Code with the `architecture-reviewer`, in four rounds on 2026-12-30.**
+  - **The first full review failed,** on one Medium finding: a new test passed or failed by the form of the temporary folder's path. Codex corrected it, and the recheck passed with minor issues.
+  - **Codex's runtime verification of that candidate failed,** on one High finding, RT-R1: with rustup on the path and the pinned toolchain missing, the doctor's two lookups let rustup contact its server and begin an installation. Codex switched automatic installation off on both lookups, with a regression test.
+  - **The full review that the correction required failed,** on one Medium finding: with rustup's proxies found and rustup itself not, the doctor's two direct version calls were not protected. Codex protected both, stopped the doctor from running linked proxies where no toolchains folder exists, and gave any other program a Rust home it cannot create, with two more regression tests.
+  - **The last recheck passed with minor issues,** with independent reinspection, because the correction touched the doctor's read-only boundary. No required finding, and five optional ones, O1 to O5, below.
+- **Runtime verification by Codex, once, on the final candidate,** on 2026-12-30 from 16:51 to 18:13, at eight hours behind UTC, on an exact export of the candidate tree, with an empty home folder, a build from nothing, offline, and a database project of its own. The owner's observation was added at 18:41, on a second export of the same tree.
+  - **All 24 acceptance criteria, the 10 failure scenarios, the 6 feasibility checks and the 13 deliberate faults were supported. Every one was run, and none was reused.**
+  - **The gate,** `make db-up`, `make migrate`, `make prepare`, `make seed` and `make check`, passed once, with 188 backend tests (49 in the library, 8 development, 72 foundation, 13 isolation, 16 menu and 30 tooling) and 60 frontend tests, none failed, ignored, skipped or filtered.
+  - **All 229 inherited tests are present by name.** Nineteen are new, all tooling tests.
+  - **The doctor with the real tools,** seventeen times, with a caller that allowed automatic installation and a recorder on the loopback address in place of rustup's server: the pinned toolchain installed, missing, and the Rust home absent, each for rustup beside its proxies, for linked proxies without rustup and for copied proxies without rustup, and for a proxy beside a real program each way round. No request reached the recorder, and no file or folder was added or changed.
+  - **Two checkouts, with real containers.** The second checkout's `make db-up` and `make db-down` were refused, and the first one's container and data were unchanged. With its own project name and port it ran beside the first. After a moved checkout, stopping and removing the container alone and running `make db-up` kept the same volume and the same database cluster.
+  - **Supervision,** by the reduced set: the thirteen named rows, most of them both with and without a terminal, and ten cycles of starting and stopping. Every one ended within the bound with no process left.
+  - **A left-behind server** was reported by the doctor on both ports with the right PIDs, and both were still listening afterwards.
+  - **Onboarding** from an empty home folder reached the one passing `make check`.
+  - **Each fault** failed its named test in a disposable copy, in seventeen trials for the thirteen groups, and the restored file then passed.
+  - After each `make` command all 202 exported files were byte for byte the same, the schema snapshot and the query metadata among them.
+- **Criterion 21, observed by the owner on 2026-12-30,** on the final candidate: `make dev` in a real Terminal window, both servers started, the window closed, and five seconds later nothing listened on either port. The owner confirmed it in the acceptance.
+- **Acceptance review by Claude Code, on 2026-12-30.** It validated the evidence and ran nothing. The identity script built the same candidate tree from the checkout as the runtime report records, and the report's review digest was the digest of the review on disk.
+- **No gate at closure.** The staged index and then the implementation commit were each required to have the candidate tree, and did. This task completes no plan checkpoint.
+- **Failures and retries.**
+  - **None in the final verification.**
+  - The two failed reviews and the failed first verification are above. Each was a defect of this task, corrected before acceptance, with a regression test.
+  - **One npm test failed once and then passed,** in Codex's gate after the first correction, on files this task does not change. Its first diagnostic was incomplete and its cause is unknown. It did not recur in the next gate or in the final verification. It is investigated if it recurs.
+- **The owner's decisions at acceptance, on 2026-12-30.**
+  - **The candidate tree is accepted,** and one message authorized the closure: both commits, the deferral note in M1-21, the push of the task branch and one pull request.
+  - **Criterion 21 is confirmed by the owner,** as above.
+  - **The five recorded limits are accepted.** They are under "Limitations" below.
+  - **O1 to O5 are deferred,** as the table below has them: O1 and O4 are also recorded in M1-21, and O2, O3 and O5 here.
+  - **The regression baseline for later tasks** is 188 backend and 60 frontend tests, 248 in all. Criterion 2 above names the 229 that this task inherited.
+- **Limitations.**
+  - That the doctor changes nothing with the real tools rests on a comparison of files before and after each run, a recorder for requests and a sampling of processes. It is not a capture of the network or a trace of the system, and a very short-lived process could escape the sampling.
+  - Only rustup 1.29.3 was tested. See O5.
+  - Verified on one Apple Silicon Mac, the founder's. No fresh computer, no second Mac, no Linux, no change to the system's trust or hosts file, and no onboarding through a trusted browser.
+  - A hang-up that reaches `make` alone while it leads its own session still leaves the servers running. Closing a real Terminal window does not do that.
+  - The npm failure above is unexplained.
+- **Publication.** On 2026-12-30 the owner authorized pushing this branch, with the specification commit beneath it, and opening one pull request into `main`. The task is published on its branch by that pull request, and the owner merges it in GitHub.
+
+### Deferred, and when each returns
+
+By the owner's decision of 2026-12-30. None blocks this task. Each is an optional finding of the last review.
+
+| Item | What it is | Returns |
+|---|---|---|
+| O1 | Four gaps in what the tooling tests hold: no test of a Rust toolchain of another version; none that sets `RUSTUP_HOME`; the rustup stand-in does not catch the setting being removed, as opposed to changed; and none of a `DOCKER_HOST` that is not a local socket | The Linux CI checkpoint, which [M1-21](M1-21-first-deployed-environment.md) carries, or sooner if the doctor's Rust or Docker row is changed |
+| O2 | A missing `rust-toolchain.toml` ends the doctor with no report. The file is committed, so the state does not arise in a checkout | When the doctor is next changed |
+| O3 | With rustup on the path, the Rust row describes rustup's pinned toolchain, and not another Cargo that comes first on the path | If a second Cargo on the path ever misleads someone |
+| O4 | Two later mistakes in the Rust-home protection would pass the tests: the home dropped from the `rustc` call alone, and the home that cannot be created used always | The Linux CI checkpoint, with O1, or sooner if `doctor_rust` is changed |
+| O5 | Where a toolchains folder exists, only rustup's `RUSTUP_AUTO_INSTALL` setting stops an installation. Rustup's documentation gives the setting from version 1.28.1, read on 2026-12-30, and the README now asks for that version or later. Only 1.29.3 was tested | Recorded here and in the README. It returns if an older rustup must be supported |
+| A test that assumes it is not run as root | `unreadable_settings_produce_one_failure_and_preserve_permissions` says so when it is | The Linux CI checkpoint |
+
+### What later tasks rely on
+
+- **The baseline is 188 backend and 60 frontend tests, 248 in all,** inherited by name.
+- **The doctor's lines are fixed by its tests:** twenty checks, in order, and the `Next:` line. A task that adds a tool the commands need adds its row to the doctor and to the tests, and its name to the table of missing-tool messages.
+- **Every program the doctor runs is on the tests' list of permitted calls,** with its exact arguments. A new call is added there, and it must change nothing.
+- **A second checkout** needs its own `COMPOSE_PROJECT_NAME` and port. The guard is a check before the command acts, and is not a lock.
+- **M1-07** adds its generated secret to the settings file as a new last line, as the link key is added, and its local stand-in to the commands that start the backend, in `dev/local.sh` as this task leaves it.
+- **`README.md`** was updated at closure: `make doctor`, the onboarding steps, a second checkout's database, the recovery for a moved checkout and for a left-behind server, the renewal message, and the tools' exact versions.
