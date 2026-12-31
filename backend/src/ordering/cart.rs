@@ -9,6 +9,9 @@ pub struct Cart {
 }
 
 pub struct Quote {
+    pub id: Uuid,
+    pub outcome: Option<String>,
+    pub reason: Option<String>,
     pub revision: i32,
     pub snapshot: Snapshot,
 }
@@ -82,13 +85,13 @@ fn decode(e: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> sqlx::Error
     sqlx::Error::Decode(e.into())
 }
 
-pub async fn current(tx: &mut RestaurantTx, session: Uuid) -> Result<Option<Quote>, sqlx::Error> {
+pub async fn latest(tx: &mut RestaurantTx, session: Uuid) -> Result<Option<Quote>, sqlx::Error> {
     let r = tx.restaurant_id();
     let l = tx.location_id();
     let Some(q) = sqlx::query!(
-    r#"SELECT id,revision,subtotal_cents,taxable_subtotal_cents,tax_cents,total_cents,
+    r#"SELECT id,outcome,outcome_reason,revision,subtotal_cents,taxable_subtotal_cents,tax_cents,total_cents,
     tax_rate_thousandths,tax_method,preparation_minutes,problems::text AS "problems!"
-    FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3 AND status='current' FOR UPDATE"#,
+    FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3 ORDER BY revision DESC LIMIT 1 FOR UPDATE"#,
     r, l, session
     ).fetch_optional(tx.connection()).await? else {
         return Ok(None);
@@ -127,6 +130,9 @@ pub async fn current(tx: &mut RestaurantTx, session: Uuid) -> Result<Option<Quot
     }
     Ok(Some(Quote {
         revision: q.revision,
+        id: q.id,
+        outcome: q.outcome,
+        reason: q.outcome_reason,
         snapshot: Snapshot {
             lines,
             subtotal: q.subtotal_cents,
@@ -141,12 +147,12 @@ pub async fn current(tx: &mut RestaurantTx, session: Uuid) -> Result<Option<Quot
     }))
 }
 
-async fn store(
+pub(super) async fn store(
     tx: &mut RestaurantTx,
     session: Uuid,
     revision: i32,
     s: &Snapshot,
-) -> Result<(), sqlx::Error> {
+) -> Result<Uuid, sqlx::Error> {
     let r = tx.restaurant_id();
     let l = tx.location_id();
     if revision > 1 {
@@ -209,7 +215,33 @@ async fn store(
         .execute(tx.connection())
         .await?;
     }
-    Ok(())
+    Ok(id)
+}
+
+pub(super) async fn price(
+    tx: &mut RestaurantTx,
+    lines: &[pricing::Line],
+    day: chrono::NaiveDate,
+    rate: i32,
+    method: String,
+    minutes: i32,
+    max_quantity: i64,
+) -> Result<Snapshot, Error> {
+    let menu = menu::whole_menu(tx).await?;
+    let price =
+        pricing::price(lines, &menu, day, rate.into(), max_quantity).map_err(Error::Pricing)?;
+    let snapshot = Snapshot {
+        lines: price.lines,
+        subtotal: price.subtotal_cents,
+        taxable: price.taxable_subtotal_cents,
+        tax: price.tax_cents,
+        total: price.total_cents,
+        rate,
+        method,
+        minutes,
+        problems: price.problems.iter().map(problem).collect(),
+    };
+    Ok(snapshot)
 }
 
 pub async fn replace(
@@ -218,6 +250,13 @@ pub async fn replace(
     cart: Cart,
     max_quantity: i64,
 ) -> Result<(&'static str, Option<Quote>), Error> {
+    let old = latest(tx, session).await?;
+    if old
+        .as_ref()
+        .is_some_and(|q| q.outcome.as_deref() == Some("accepted"))
+    {
+        return Ok(("locked", old));
+    }
     let location = sqlx::query!(
     r#"SELECT l.tax_rate_thousandths,l.tax_method,l.preparation_minutes,l.time_zone,clock_timestamp() AS "now!"
     FROM location l JOIN restaurant r ON r.id=l.restaurant_id
@@ -227,28 +266,20 @@ pub async fn replace(
     .fetch_optional(tx.connection()).await?.ok_or(Error::Inactive)?;
     let hours = menu::hours(tx, location.now, &location.time_zone).await?;
     let day = menu::availability(&hours.occurrences, location.now, hours.local_date).business_day;
-    let menu = menu::whole_menu(tx).await?;
-    let price = pricing::price(
+    let snapshot = price(
+        tx,
         &cart.lines,
-        &menu,
         day,
-        location.tax_rate_thousandths.into(),
+        location.tax_rate_thousandths,
+        location.tax_method,
+        location.preparation_minutes,
         max_quantity,
     )
-    .map_err(Error::Pricing)?;
-    let snapshot = Snapshot {
-        lines: price.lines,
-        subtotal: price.subtotal_cents,
-        taxable: price.taxable_subtotal_cents,
-        tax: price.tax_cents,
-        total: price.total_cents,
-        rate: location.tax_rate_thousandths,
-        method: location.tax_method,
-        minutes: location.preparation_minutes,
-        problems: price.problems.iter().map(problem).collect(),
-    };
-    let old = current(tx, session).await?;
-    if old.as_ref().is_some_and(|q| q.snapshot == snapshot) {
+    .await?;
+    if old
+        .as_ref()
+        .is_some_and(|q| q.outcome.is_none() && q.snapshot == snapshot)
+    {
         return Ok(("priced", old));
     }
     let base = old.as_ref().map_or(0, |q| q.revision);
@@ -258,14 +289,87 @@ pub async fn replace(
     let revision = base
         .checked_add(1)
         .ok_or_else(|| sqlx::Error::Protocol("revision exhausted".into()))?;
-    store(tx, session, revision, &snapshot).await?;
-    Ok(("priced", Some(Quote { revision, snapshot })))
+    let id = store(tx, session, revision, &snapshot).await?;
+    Ok((
+        "priced",
+        Some(Quote {
+            id,
+            revision,
+            snapshot,
+            outcome: None,
+            reason: None,
+        }),
+    ))
+}
+
+impl Snapshot {
+    pub(super) fn rebuild(&self) -> Vec<pricing::Line> {
+        self.lines
+            .iter()
+            .map(|l| pricing::Line {
+                item_id: l.item_id,
+                quantity: l.quantity,
+                option_ids: l.options.iter().map(|o| o.option_id).collect(),
+            })
+            .collect()
+    }
+
+    pub(super) fn changes(&self, next: &Self) -> Vec<&'static str> {
+        let mut price = (
+            self.subtotal,
+            self.taxable,
+            self.tax,
+            self.total,
+            self.rate,
+            &self.method,
+        ) != (
+            next.subtotal,
+            next.taxable,
+            next.tax,
+            next.total,
+            next.rate,
+            &next.method,
+        );
+        let mut contents = self.problems != next.problems || self.lines.len() != next.lines.len();
+        for (a, b) in self.lines.iter().zip(&next.lines) {
+            price |= (a.base_price_cents, a.unit_price_cents, a.total_cents)
+                != (b.base_price_cents, b.unit_price_cents, b.total_cents);
+            contents |= (
+                a.item_id,
+                a.quantity,
+                &a.name,
+                a.is_taxable,
+                a.options.len(),
+            ) != (
+                b.item_id,
+                b.quantity,
+                &b.name,
+                b.is_taxable,
+                b.options.len(),
+            );
+            for (x, y) in a.options.iter().zip(&b.options) {
+                price |= x.price_added_cents != y.price_added_cents;
+                contents |= x.option_id != y.option_id || x.name != y.name;
+            }
+        }
+        let mut changed = vec![];
+        if price {
+            changed.push("price")
+        }
+        if contents {
+            changed.push("contents")
+        }
+        if self.minutes != next.minutes {
+            changed.push("preparation_time")
+        }
+        changed
+    }
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    fn sample() -> Snapshot {
+    pub(in crate::ordering) fn sample() -> Snapshot {
         Snapshot {
             lines: vec![pricing::PricedLine {
                 item_id: Uuid::nil(),
@@ -346,6 +450,43 @@ mod tests {
         assert_ne!(original, priced(&[line(1, vec![a]), line(2, vec![])]));
     }
 
+    #[test]
+    fn changes_classify_each_stored_difference() {
+        let check = |word: &str, modify: fn(&mut Snapshot)| {
+            let mut b = sample();
+            modify(&mut b);
+            assert_eq!(sample().changes(&b), [word]);
+        };
+        assert!(sample().changes(&sample()).is_empty());
+        check("contents", |s| s.lines[0].item_id = Uuid::now_v7());
+        check("contents", |s| s.lines[0].name = String::new());
+        check("contents", |s| s.lines[0].quantity = 2);
+        check("price", |s| s.lines[0].base_price_cents = 99);
+        check("contents", |s| s.lines[0].is_taxable = false);
+        check("contents", |s| {
+            s.lines[0].options[0].option_id = Uuid::now_v7()
+        });
+        check("contents", |s| s.lines[0].options[0].name = String::new());
+        check("price", |s| s.lines[0].options[0].price_added_cents = 11);
+        check("price", |s| s.lines[0].unit_price_cents = 111);
+        check("price", |s| s.lines[0].total_cents = 111);
+        check("price", |s| s.subtotal = 109);
+        check("price", |s| s.taxable = 0);
+        check("price", |s| s.tax = 0);
+        check("price", |s| s.total = 110);
+        check("price", |s| s.rate = 0);
+        check("price", |s| s.method = String::new());
+        check("preparation_time", |s| s.minutes = 20);
+        check("contents", |s| s.problems = json!([]));
+        let mut b = sample();
+        b.tax += 1;
+        b.minutes += 1;
+        b.lines[0].name.clear();
+        assert_eq!(
+            sample().changes(&b),
+            ["price", "contents", "preparation_time"]
+        );
+    }
     #[test]
     fn equality_includes_the_entire_snapshot() {
         let original = sample();

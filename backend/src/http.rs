@@ -208,7 +208,13 @@ async fn request(req: Request, next: Next) -> Response {
     }
     if matches!(
         route.as_ref().map(MatchedPath::as_str),
-        Some(sessions::START | sessions::READ | sessions::CART | sessions::DETAILS)
+        Some(
+            sessions::START
+                | sessions::READ
+                | sessions::CART
+                | sessions::DETAILS
+                | sessions::CONFIRM
+        )
     ) && status != StatusCode::NO_CONTENT
     {
         response.headers_mut().insert(

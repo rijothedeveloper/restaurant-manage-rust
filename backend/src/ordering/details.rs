@@ -15,7 +15,7 @@ pub struct Change {
 pub struct Details {
     pub details_version: i32,
     pub pickup_name: Option<String>,
-    contact_number: Option<String>,
+    pub(super) contact_number: Option<String>,
     pub allergy_answer: String,
     pub wants_texts: Option<bool>,
 }
@@ -82,7 +82,7 @@ pub async fn read(tx: &mut RestaurantTx, id: Uuid) -> Result<Details, sqlx::Erro
     sqlx::query_as!(
         Details,
         "SELECT details_version,pickup_name,contact_number,allergy_answer,wants_texts
-    FROM ordering_session WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",
+    FROM ordering_session WHERE restaurant_id=$1 AND location_id=$2 AND id=$3 FOR UPDATE",
         tx.restaurant_id(),
         tx.location_id(),
         id

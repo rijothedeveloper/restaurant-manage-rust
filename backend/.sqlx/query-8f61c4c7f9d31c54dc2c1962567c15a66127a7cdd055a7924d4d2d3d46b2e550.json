@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ordering_session SET last_used_at=$1\n                    WHERE restaurant_id=$2 AND location_id=$3 AND id=$4\n                    AND (NOT $5 OR NOT EXISTS(SELECT FROM quote WHERE restaurant_id=$2 AND location_id=$3 AND ordering_session_id=$4 AND status='accepted'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8f61c4c7f9d31c54dc2c1962567c15a66127a7cdd055a7924d4d2d3d46b2e550"
+}

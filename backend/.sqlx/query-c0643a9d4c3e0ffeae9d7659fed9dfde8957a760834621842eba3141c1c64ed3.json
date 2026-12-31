@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT outcome AS \"kind!\",outcome_reason AS \"reason!\" FROM quote\n            WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3\n            AND revision=$4 AND status='not_accepted'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "reason!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "outcome_reason"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "c0643a9d4c3e0ffeae9d7659fed9dfde8957a760834621842eba3141c1c64ed3"
+}

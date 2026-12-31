@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE quote SET status=$4,outcome=$5,outcome_reason=$6,decided_at=$7,decided_contact_number=$8\n        WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a82d2e55568e51cbaad73a228e3c4e664d8fc8331d12f660c67fe77b5f16e59"
+}

@@ -1,0 +1,84 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT clock_timestamp() AS \"at!\",l.time_zone,l.tax_rate_thousandths,l.tax_method,l.preparation_minutes,l.automatic_acceptance_limit_cents\n        FROM location l JOIN restaurant r ON l.restaurant_id=r.id WHERE l.restaurant_id=$1 AND l.id=$2 AND r.status='active' AND l.status='active'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "time_zone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "location",
+            "name": "time_zone"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "tax_rate_thousandths",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "location",
+            "name": "tax_rate_thousandths"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tax_method",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "location",
+            "name": "tax_method"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "preparation_minutes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "location",
+            "name": "preparation_minutes"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "automatic_acceptance_limit_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "location",
+            "name": "automatic_acceptance_limit_cents"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c34c204d38df7a7ac49f398a041b8a9cf040634b9ea45bd6fea7d26023d02193"
+}

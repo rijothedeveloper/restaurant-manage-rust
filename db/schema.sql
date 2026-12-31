@@ -102,6 +102,44 @@ CREATE TABLE public.admin_account (
 
 
 --
+-- Name: customer_order; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.customer_order (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    quote_id uuid NOT NULL,
+    order_number integer NOT NULL,
+    business_date date NOT NULL,
+    status text NOT NULL,
+    version integer NOT NULL,
+    pickup_name text NOT NULL,
+    contact_number text NOT NULL,
+    subtotal_cents bigint NOT NULL,
+    taxable_subtotal_cents bigint NOT NULL,
+    tax_cents bigint NOT NULL,
+    total_cents bigint NOT NULL,
+    tax_rate_thousandths integer NOT NULL,
+    tax_method text NOT NULL,
+    accepted_at timestamp with time zone NOT NULL,
+    pickup_at timestamp with time zone NOT NULL,
+    CONSTRAINT customer_order_check CHECK (((taxable_subtotal_cents >= 0) AND (taxable_subtotal_cents <= subtotal_cents))),
+    CONSTRAINT customer_order_check1 CHECK (((total_cents >= 0) AND (total_cents = (subtotal_cents + tax_cents)))),
+    CONSTRAINT customer_order_check2 CHECK ((pickup_at >= accepted_at)),
+    CONSTRAINT customer_order_contact_number_check CHECK ((contact_number ~ '^[+]1[2-9][0-9]{2}[2-9][0-9]{6}$'::text)),
+    CONSTRAINT customer_order_order_number_check CHECK ((order_number >= 1)),
+    CONSTRAINT customer_order_pickup_name_check CHECK (((char_length(pickup_name) >= 1) AND (char_length(pickup_name) <= 60))),
+    CONSTRAINT customer_order_status_check CHECK ((status = ANY (ARRAY['accepted'::text, 'acknowledged'::text, 'ready'::text, 'collected'::text]))),
+    CONSTRAINT customer_order_subtotal_cents_check CHECK ((subtotal_cents >= 0)),
+    CONSTRAINT customer_order_tax_cents_check CHECK ((tax_cents >= 0)),
+    CONSTRAINT customer_order_tax_method_check CHECK ((tax_method = 'subtotal_half_up'::text)),
+    CONSTRAINT customer_order_tax_rate_thousandths_check CHECK ((tax_rate_thousandths >= 0)),
+    CONSTRAINT customer_order_version_check CHECK ((version >= 1))
+);
+
+
+--
 -- Name: item_modifier_group; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -176,6 +214,22 @@ CREATE TABLE public.location (
     CONSTRAINT location_status_check CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text]))),
     CONSTRAINT location_tax_method_check CHECK ((tax_method = 'subtotal_half_up'::text)),
     CONSTRAINT location_tax_rate_thousandths_check CHECK ((tax_rate_thousandths >= 0))
+);
+
+
+--
+-- Name: location_ordering_state; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.location_ordering_state (
+    location_id uuid NOT NULL,
+    restaurant_id uuid NOT NULL,
+    order_counter_date date,
+    order_counter integer DEFAULT 0 NOT NULL,
+    change_counter bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT location_ordering_state_change_counter_check CHECK ((change_counter >= 0)),
+    CONSTRAINT location_ordering_state_check CHECK (((order_counter = 0) = (order_counter_date IS NULL))),
+    CONSTRAINT location_ordering_state_order_counter_check CHECK ((order_counter >= 0))
 );
 
 
@@ -263,6 +317,55 @@ CREATE TABLE public.modifier_option (
 
 
 --
+-- Name: order_event; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_event (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    action text NOT NULL,
+    from_status text,
+    to_status text NOT NULL,
+    allergy_answer text,
+    order_version integer NOT NULL,
+    ordering_session_id uuid NOT NULL,
+    occurred_at timestamp with time zone NOT NULL,
+    CONSTRAINT order_event_check CHECK (((((action = 'accepted'::text) AND (from_status IS NULL) AND (to_status = 'accepted'::text) AND (allergy_answer IS NULL) AND (order_version = 1)) OR ((action = 'allergy_disclosed'::text) AND (from_status = to_status) AND (allergy_answer = ANY (ARRAY['yes'::text, 'uncertain'::text])))) IS TRUE)),
+    CONSTRAINT order_event_order_version_check CHECK ((order_version >= 1)),
+    CONSTRAINT order_event_to_status_check CHECK ((to_status = ANY (ARRAY['accepted'::text, 'acknowledged'::text, 'ready'::text, 'collected'::text])))
+);
+
+
+--
+-- Name: order_line; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.order_line (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    "position" integer NOT NULL,
+    menu_item_id uuid NOT NULL,
+    item_name text NOT NULL,
+    quantity bigint NOT NULL,
+    base_price_cents bigint NOT NULL,
+    unit_price_cents bigint NOT NULL,
+    line_total_cents bigint NOT NULL,
+    is_taxable boolean NOT NULL,
+    options jsonb NOT NULL,
+    CONSTRAINT order_line_base_price_cents_check CHECK ((base_price_cents >= 0)),
+    CONSTRAINT order_line_line_total_cents_check CHECK ((line_total_cents >= 0)),
+    CONSTRAINT order_line_options_check CHECK ((jsonb_typeof(options) = 'array'::text)),
+    CONSTRAINT order_line_position_check CHECK (("position" >= 0)),
+    CONSTRAINT order_line_quantity_check CHECK ((quantity >= 1)),
+    CONSTRAINT order_line_unit_price_cents_check CHECK ((unit_price_cents >= 0))
+);
+
+
+--
 -- Name: ordering_session; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -328,12 +431,17 @@ CREATE TABLE public.quote (
     preparation_minutes integer NOT NULL,
     problems jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    outcome text,
+    outcome_reason text,
+    decided_at timestamp with time zone,
+    decided_contact_number text,
     CONSTRAINT quote_check CHECK (((taxable_subtotal_cents >= 0) AND (taxable_subtotal_cents <= subtotal_cents))),
     CONSTRAINT quote_check1 CHECK (((total_cents >= 0) AND (total_cents = (subtotal_cents + tax_cents)))),
+    CONSTRAINT quote_decided_contact_number_check CHECK ((decided_contact_number ~ '^[+]1[2-9][0-9]{2}[2-9][0-9]{6}$'::text)),
+    CONSTRAINT quote_decision CHECK (((((status = ANY (ARRAY['current'::text, 'superseded'::text])) AND (outcome IS NULL) AND (outcome_reason IS NULL) AND (decided_at IS NULL) AND (decided_contact_number IS NULL)) OR ((decided_at IS NOT NULL) AND (decided_contact_number IS NOT NULL) AND (((status = 'accepted'::text) AND (outcome = 'accepted'::text) AND (outcome_reason IS NULL)) OR ((status = 'not_accepted'::text) AND (((outcome = 'needs_staff'::text) AND (outcome_reason = ANY (ARRAY['allergy'::text, 'item_needs_staff'::text, 'large_order'::text]))) OR ((outcome = 'not_accepted'::text) AND (outcome_reason = ANY (ARRAY['outside_hours'::text, 'no_hours'::text, 'closed_at_pickup'::text])))))))) IS TRUE)),
     CONSTRAINT quote_preparation_minutes_check CHECK ((preparation_minutes >= 0)),
     CONSTRAINT quote_problems_check CHECK ((jsonb_typeof(problems) = 'array'::text)),
     CONSTRAINT quote_revision_check CHECK ((revision >= 1)),
-    CONSTRAINT quote_status_check CHECK ((status = ANY (ARRAY['current'::text, 'superseded'::text]))),
     CONSTRAINT quote_subtotal_cents_check CHECK ((subtotal_cents >= 0)),
     CONSTRAINT quote_tax_cents_check CHECK ((tax_cents >= 0)),
     CONSTRAINT quote_tax_method_check CHECK ((tax_method = 'subtotal_half_up'::text)),
@@ -430,6 +538,38 @@ ALTER TABLE ONLY public.admin_account
 
 
 --
+-- Name: customer_order customer_order_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_order
+    ADD CONSTRAINT customer_order_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: customer_order customer_order_quote_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_order
+    ADD CONSTRAINT customer_order_quote_id_key UNIQUE (quote_id);
+
+
+--
+-- Name: customer_order customer_order_restaurant_id_location_id_business_date_orde_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_order
+    ADD CONSTRAINT customer_order_restaurant_id_location_id_business_date_orde_key UNIQUE (restaurant_id, location_id, business_date, order_number);
+
+
+--
+-- Name: customer_order customer_order_restaurant_id_location_id_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_order
+    ADD CONSTRAINT customer_order_restaurant_id_location_id_id_key UNIQUE (restaurant_id, location_id, id);
+
+
+--
 -- Name: item_modifier_group item_modifier_group_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -459,6 +599,22 @@ ALTER TABLE ONLY public.job
 
 ALTER TABLE ONLY public.location
     ADD CONSTRAINT location_logicshades_number_key UNIQUE (logicshades_number);
+
+
+--
+-- Name: location_ordering_state location_ordering_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.location_ordering_state
+    ADD CONSTRAINT location_ordering_state_pkey PRIMARY KEY (location_id);
+
+
+--
+-- Name: location_ordering_state location_ordering_state_restaurant_id_location_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.location_ordering_state
+    ADD CONSTRAINT location_ordering_state_restaurant_id_location_id_key UNIQUE (restaurant_id, location_id);
 
 
 --
@@ -547,6 +703,38 @@ ALTER TABLE ONLY public.modifier_group
 
 ALTER TABLE ONLY public.modifier_option
     ADD CONSTRAINT modifier_option_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: order_event order_event_order_id_order_version_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_event
+    ADD CONSTRAINT order_event_order_id_order_version_key UNIQUE (order_id, order_version);
+
+
+--
+-- Name: order_event order_event_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_event
+    ADD CONSTRAINT order_event_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: order_line order_line_order_id_position_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_line
+    ADD CONSTRAINT order_line_order_id_position_key UNIQUE (order_id, "position");
+
+
+--
+-- Name: order_line order_line_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_line
+    ADD CONSTRAINT order_line_pkey PRIMARY KEY (id);
 
 
 --
@@ -677,10 +865,24 @@ CREATE INDEX job_pending ON public.job USING btree (due_at, id) WHERE (status = 
 
 
 --
+-- Name: one_accepted_quote; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX one_accepted_quote ON public.quote USING btree (ordering_session_id) WHERE (status = 'accepted'::text);
+
+
+--
 -- Name: one_active_location; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX one_active_location ON public.location USING btree (restaurant_id) WHERE (status = 'active'::text);
+
+
+--
+-- Name: one_allergy_disclosure; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX one_allergy_disclosure ON public.order_event USING btree (order_id) WHERE (action = 'allergy_disclosed'::text);
 
 
 --
@@ -698,10 +900,33 @@ CREATE UNIQUE INDEX one_size_per_item ON public.item_modifier_group USING btree 
 
 
 --
+-- Name: quote_decisions; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX quote_decisions ON public.quote USING btree (location_id, decided_contact_number, decided_at) WHERE (outcome IS NOT NULL);
+
+
+--
 -- Name: location keep_public_code; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER keep_public_code BEFORE UPDATE ON public.location FOR EACH ROW WHEN ((old.public_code IS DISTINCT FROM new.public_code)) EXECUTE FUNCTION public.keep_public_code();
+
+
+--
+-- Name: customer_order customer_order_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_order
+    ADD CONSTRAINT customer_order_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location_ordering_state(restaurant_id, location_id);
+
+
+--
+-- Name: customer_order customer_order_restaurant_id_location_id_quote_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_order
+    ADD CONSTRAINT customer_order_restaurant_id_location_id_quote_id_fkey FOREIGN KEY (restaurant_id, location_id, quote_id) REFERENCES public.quote(restaurant_id, location_id, id);
 
 
 --
@@ -734,6 +959,14 @@ ALTER TABLE ONLY public.item_modifier_group
 
 ALTER TABLE ONLY public.job
     ADD CONSTRAINT job_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
+
+
+--
+-- Name: location_ordering_state location_ordering_state_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.location_ordering_state
+    ADD CONSTRAINT location_ordering_state_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
 
 
 --
@@ -793,6 +1026,38 @@ ALTER TABLE ONLY public.modifier_option
 
 
 --
+-- Name: order_event order_event_restaurant_id_location_id_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_event
+    ADD CONSTRAINT order_event_restaurant_id_location_id_order_id_fkey FOREIGN KEY (restaurant_id, location_id, order_id) REFERENCES public.customer_order(restaurant_id, location_id, id);
+
+
+--
+-- Name: order_event order_event_restaurant_id_location_id_ordering_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_event
+    ADD CONSTRAINT order_event_restaurant_id_location_id_ordering_session_id_fkey FOREIGN KEY (restaurant_id, location_id, ordering_session_id) REFERENCES public.ordering_session(restaurant_id, location_id, id);
+
+
+--
+-- Name: order_line order_line_restaurant_id_location_id_menu_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_line
+    ADD CONSTRAINT order_line_restaurant_id_location_id_menu_item_id_fkey FOREIGN KEY (restaurant_id, location_id, menu_item_id) REFERENCES public.menu_item(restaurant_id, location_id, id);
+
+
+--
+-- Name: order_line order_line_restaurant_id_location_id_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.order_line
+    ADD CONSTRAINT order_line_restaurant_id_location_id_order_id_fkey FOREIGN KEY (restaurant_id, location_id, order_id) REFERENCES public.customer_order(restaurant_id, location_id, id);
+
+
+--
 -- Name: ordering_session ordering_session_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -841,6 +1106,12 @@ ALTER TABLE ONLY public.service_period
 
 
 --
+-- Name: customer_order; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.customer_order ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: item_modifier_group; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -857,6 +1128,12 @@ ALTER TABLE public.job ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.location ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: location_ordering_state; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.location_ordering_state ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: job lookup; Type: POLICY; Schema: public; Owner: -
@@ -904,6 +1181,18 @@ ALTER TABLE public.modifier_group ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.modifier_option ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: order_event; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.order_event ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: order_line; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.order_line ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ordering_session; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -940,6 +1229,13 @@ ALTER TABLE public.restaurant ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.service_period ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: customer_order tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.customer_order TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
 -- Name: item_modifier_group tenant; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -958,6 +1254,13 @@ CREATE POLICY tenant ON public.job TO ls_app USING ((restaurant_id = public.curr
 --
 
 CREATE POLICY tenant ON public.location TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: location_ordering_state tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.location_ordering_state TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
 
 
 --
@@ -986,6 +1289,20 @@ CREATE POLICY tenant ON public.modifier_group TO ls_app USING ((restaurant_id = 
 --
 
 CREATE POLICY tenant ON public.modifier_option TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: order_event tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.order_event TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: order_line tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.order_line TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
 
 
 --
@@ -1048,4 +1365,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202612240002'),
     ('202612290001'),
     ('202612300001'),
-    ('202612300002');
+    ('202612300002'),
+    ('202612310001');

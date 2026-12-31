@@ -167,6 +167,8 @@ async fn denied(c: &mut PgConnection, sql: &'static str, code: &str) {
     assert_eq!(err.as_database_error().unwrap().code().unwrap(), code);
 }
 
+#[path = "carts/confirmation.rs"]
+mod confirmation;
 #[path = "carts/details.rs"]
 mod details;
 #[path = "carts/quotes.rs"]
