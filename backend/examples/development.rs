@@ -27,6 +27,20 @@ fn config() -> Result<axum_server::tls_rustls::RustlsConfig, &'static str> {
     ))
 }
 
+async fn schedule(app: axum::Router, secret: String) {
+    use tower::ServiceExt;
+    let mut interval = tokio::time::interval(std::time::Duration::from_secs(60));
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        interval.tick().await;
+        let request = axum::http::Request::post("/internal/tick")
+            .header("x-ls-tick-secret", &secret)
+            .body(axum::body::Body::empty())
+            .expect("validated tick setting");
+        let _ = app.clone().oneshot(request).await;
+    }
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let cfg = match config() {
@@ -37,6 +51,7 @@ async fn main() -> ExitCode {
         }
     };
     logicshades::start_with(
+        Default::default(),
         axum::Router::new(),
         logicshades::config::OriginRule::Development,
         async move |listener: tokio::net::TcpListener, app: axum::Router| {
@@ -46,11 +61,19 @@ async fn main() -> ExitCode {
                 tokio::signal::ctrl_c().await.unwrap();
                 signal.graceful_shutdown(None);
             });
-            axum_server::from_tcp_rustls(listener.into_std()?, cfg)?
+            let scheduler = std::env::var("TICK_SECRET")
+                .ok()
+                .map(|secret| tokio::spawn(schedule(app.clone(), secret)));
+            let result = axum_server::from_tcp_rustls(listener.into_std()?, cfg)?
                 .http1_only()
                 .handle(handle)
                 .serve(app.into_make_service_with_connect_info::<std::net::SocketAddr>())
-                .await
+                .await;
+            if let Some(task) = scheduler {
+                task.abort();
+                let _ = task.await;
+            }
+            result
         },
     )
     .await

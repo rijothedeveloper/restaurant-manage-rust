@@ -9,6 +9,7 @@ pub const MIGRATIONS: &[&str] = include!(concat!(env!("OUT_DIR"), "/versions.rs"
 pub struct Database {
     pool: PgPool,
     known: &'static [&'static str],
+    job_attempts: i32,
     limit: Duration,
 }
 
@@ -18,6 +19,8 @@ pub enum Failure {
     Unreachable,
     #[error("migration_missing")]
     Missing,
+    #[error("runner_stalled")]
+    RunnerStalled,
 }
 
 impl Database {
@@ -29,6 +32,7 @@ impl Database {
         Self {
             pool,
             known,
+            job_attempts: config.jobs.max_attempts,
             limit: config.health_timeout,
         }
     }
@@ -77,12 +81,16 @@ fn migration_comparison() {
 }
 
 pub struct RestaurantTx {
+    job_attempts: i32,
     tx: sqlx::Transaction<'static, sqlx::Postgres>,
     restaurant_id: Uuid,
     location_id: Option<Uuid>,
 }
 
 impl RestaurantTx {
+    pub(crate) fn job_attempts(&self) -> i32 {
+        self.job_attempts
+    }
     pub fn restaurant_id(&self) -> Uuid {
         self.restaurant_id
     }
@@ -115,8 +123,47 @@ pub struct ResolvedLocation {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DbFailure {
-    pub(crate) unavailable: bool,
-    pub(crate) detail: String,
+    unavailable: bool,
+    detail: String,
+}
+
+impl DbFailure {
+    pub(crate) fn unavailable(&self) -> bool {
+        self.unavailable
+    }
+
+    pub(crate) fn detail(&self) -> &str {
+        match self.detail.as_str() {
+            detail @ ("pool_timeout" | "io") => detail,
+            code if sqlstate(code) => code,
+            _ => "none",
+        }
+    }
+}
+
+fn sqlstate(code: &str) -> bool {
+    code.len() == 5
+        && code
+            .bytes()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+}
+
+#[test]
+fn database_diagnostics_only_expose_classified_details() {
+    for (detail, expected) in [
+        ("pool_timeout", "pool_timeout"),
+        ("io", "io"),
+        ("42P01", "42P01"),
+        ("invalid marker", "none"),
+        ("abcde", "none"),
+        ("ABCDE1", "none"),
+    ] {
+        let failure = DbFailure {
+            unavailable: false,
+            detail: detail.into(),
+        };
+        assert_eq!(failure.detail(), expected);
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -142,11 +189,7 @@ impl Step {
     }
 
     fn code(self, code: Option<&str>) -> DbFailure {
-        let code = code.filter(|v| {
-            v.len() == 5
-                && v.bytes()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-        });
+        let code = code.filter(|v| sqlstate(v));
         DbFailure {
             unavailable: code.is_some_and(|v| {
                 matches!(self, Self::Acquire)
@@ -191,6 +234,7 @@ impl Database {
         .fetch_one(&mut *tx)
         .await?;
         Ok(RestaurantTx {
+            job_attempts: self.job_attempts,
             tx,
             restaurant_id,
             location_id,
@@ -210,6 +254,15 @@ impl Database {
             .fetch_optional(&mut *conn).await.map_err(Into::into)
     }
 
+    pub(crate) async fn due_jobs(
+        &self,
+        kinds: &[String],
+    ) -> Result<Vec<crate::jobs::Due>, DbFailure> {
+        let mut conn = self.acquire().await?;
+        sqlx::query_as!(crate::jobs::Due,r#"SELECT job_id AS "job_id!",restaurant_id AS "restaurant_id!",kind AS "kind!" FROM public.due_jobs($1)"#,kinds)
+            .fetch_all(&mut *conn).await.map_err(Into::into)
+    }
+
     pub async fn active_locations(&self) -> Result<Vec<LocationIds>, DbFailure> {
         let mut conn = self.acquire().await?;
         sqlx::query_as!(
@@ -222,6 +275,6 @@ impl Database {
 
 #[cfg(test)]
 #[path = "../tests/support/copy.rs"]
-mod copy;
+pub(crate) mod copy;
 #[cfg(test)]
 mod tests;

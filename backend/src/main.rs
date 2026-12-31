@@ -1,4 +1,4 @@
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
-    logicshades::start(axum::Router::new()).await
+    logicshades::start(Default::default(), axum::Router::new()).await
 }

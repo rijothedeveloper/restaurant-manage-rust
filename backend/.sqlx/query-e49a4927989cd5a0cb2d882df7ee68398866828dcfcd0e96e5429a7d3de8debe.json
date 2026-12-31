@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE job SET status='done',error_note=NULL,claim_id=NULL,\n                claim_expires_at=NULL,updated_at=statement_timestamp()\n                WHERE id=$1 AND claim_id=$2 AND claim_expires_at>clock_timestamp()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e49a4927989cd5a0cb2d882df7ee68398866828dcfcd0e96e5429a7d3de8debe"
+}

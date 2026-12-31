@@ -29,7 +29,7 @@ async fn every_table_and_policy() {
         .fetch_all(&mut c)
         .await
         .unwrap();
-        let resolver = matches!(name, "restaurant" | "location");
+        let resolver = matches!(name, "restaurant" | "location" | "job");
         assert_eq!(
             policies.len(),
             usize::from(protected) + usize::from(resolver),
@@ -64,6 +64,7 @@ async fn every_table_and_policy() {
     for name in [
         "restaurant",
         "location",
+        "job",
         "ordering_session",
         "quote",
         "quote_line",
@@ -146,7 +147,7 @@ async fn roles_and_effective_privileges() {
         has_table_privilege('ls_app',t.oid,'INSERT') AS app_insert,
         has_column_privilege('ls_app',t.oid,a.attnum,'UPDATE') AS app_update,
         EXISTS (SELECT FROM unnest(ARRAY['ls_app','ls_resolver']) AS r
-            WHERE CASE WHEN relname IN ('ordering_session','quote','quote_line') AND r='ls_app' THEN
+            WHERE CASE WHEN relname IN ('ordering_session','quote','quote_line','job') AND r='ls_app' THEN
                 has_table_privilege(r::name,t.oid,
                     'UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN,SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION')
                 OR has_column_privilege(r::name,t.oid,a.attnum,
@@ -167,6 +168,7 @@ async fn roles_and_effective_privileges() {
             name,
             "restaurant"
                 | "location"
+                | "job"
                 | "ordering_session"
                 | "quote"
                 | "quote_line"
@@ -180,7 +182,7 @@ async fn roles_and_effective_privileges() {
         );
         assert_eq!(row.get::<bool, _>("app_table"), app, "{name}");
         assert!(!row.get::<bool, _>("resolver_table"));
-        if matches!(name, "ordering_session" | "quote" | "quote_line") {
+        if matches!(name, "job" | "ordering_session" | "quote" | "quote_line") {
             assert!(row.get::<bool, _>("app_insert"));
             assert_eq!(
                 row.get::<bool, _>("app_update"),
@@ -198,6 +200,18 @@ async fn roles_and_effective_privileges() {
                                 | "details_version"
                         )
                     ),
+                    "job" => matches!(
+                        col,
+                        Some(
+                            "due_at"
+                                | "status"
+                                | "attempts"
+                                | "claim_id"
+                                | "claim_expires_at"
+                                | "error_note"
+                                | "updated_at"
+                        )
+                    ),
                     "quote" => col == Some("status"),
                     _ => false,
                 }
@@ -207,6 +221,10 @@ async fn roles_and_effective_privileges() {
         assert!(!row.get::<bool, _>("public_access"));
         if let Some(col) = col {
             let resolver = match name {
+                "job" => matches!(
+                    col,
+                    "id" | "restaurant_id" | "kind" | "due_at" | "status" | "claim_expires_at"
+                ),
                 "restaurant" => matches!(col, "id" | "status"),
                 "location" => matches!(col, "id" | "restaurant_id" | "public_code" | "status"),
                 _ => false,
@@ -238,6 +256,10 @@ async fn function_allowlist() {
             "TABLE(location_id uuid, restaurant_id uuid)",
         ),
         ("current_restaurant()", "uuid"),
+        (
+            "due_jobs(text[])",
+            "TABLE(job_id uuid, restaurant_id uuid, kind text)",
+        ),
         ("keep_public_code()", "trigger"),
         (
             "location_by_code(text)",
@@ -248,7 +270,10 @@ async fn function_allowlist() {
     for (row, (name, result)) in functions.iter().zip(expected) {
         assert_eq!(row.get::<&str, _>("signature"), name);
         assert_eq!(row.get::<&str, _>("result"), result, "{name}");
-        let lookup = matches!(name, "active_locations()" | "location_by_code(text)");
+        let lookup = matches!(
+            name,
+            "active_locations()" | "due_jobs(text[])" | "location_by_code(text)"
+        );
         let trigger = name == "keep_public_code()";
         assert_eq!(
             row.get::<&str, _>("owner"),

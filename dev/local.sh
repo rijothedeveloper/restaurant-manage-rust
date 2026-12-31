@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+# Assigning an inherited variable preserves its export flag. Clear the
+# settings parser and generator scratch names before they hold secrets.
+unset TICK_SECRET line value new_key
 cd "$(dirname "$0")/.."
 if [ -d /opt/homebrew/opt/postgresql@18/bin ]; then
     PATH=/opt/homebrew/opt/postgresql@18/bin:$PATH
@@ -45,7 +48,7 @@ read_settings() {
             DB_POOL_MAX|DB_ACQUIRE_TIMEOUT_MS|HEALTH_TIMEOUT_MS|LOG_LEVEL|\
             PUBLIC_RATE_LIMIT_REQUESTS|PUBLIC_RATE_LIMIT_WINDOW_MS|RATE_LIMIT_MAX_ADDRESSES|\
             FRONTEND_DIR|CORS_ALLOWED_ORIGINS|SESSION_IDLE_SECONDS|SESSION_MAX_SECONDS|\
-            SESSION_RATE_LIMIT_REQUESTS|SESSION_RATE_LIMIT_WINDOW_MS|REQUEST_BODY_MAX_BYTES|PRIVATE_LINK_KEY|CART_MAX_LINES|CART_LINE_MAX_QUANTITY) ;;
+            SESSION_RATE_LIMIT_REQUESTS|SESSION_RATE_LIMIT_WINDOW_MS|REQUEST_BODY_MAX_BYTES|PRIVATE_LINK_KEY|TICK_SECRET|CART_MAX_LINES|CART_LINE_MAX_QUANTITY) ;;
             *) settings_error "Line $line_no: unknown setting, check the list" ;;
         esac
         case "$seen" in *" $name "*) settings_error "Line $line_no: duplicate $name" ;; esac
@@ -53,7 +56,14 @@ read_settings() {
         case "$value" in
             *'"'*|*"'"*|*'$'*|*'`'*|*'\'*) settings_error "Line $line_no: forbidden character in $name" ;;
         esac
-        if [ "$name" = PGPORT ]; then PGPORT=$value; else export "$name=$value"; fi
+        case "$name" in
+            PGPORT) PGPORT=$value ;;
+            TICK_SECRET)
+                case "$value" in *[!0123456789abcdef]*) settings_error 'Invalid TICK_SECRET' ;; esac
+                [ "${#value}" = 64 ] || settings_error 'Invalid TICK_SECRET'
+                TICK_SECRET=$value ;;
+            *) export "$name=$value" ;;
+        esac
     done < .env
     for required in PGPORT SETUP_DATABASE_URL MIGRATION_DATABASE_URL DATABASE_URL; do
         case "$seen" in *" $required "*) ;; *) settings_error "Missing $required" ;; esac
@@ -253,7 +263,7 @@ unset PSQLRC
 check_private() {
     mode=$(/usr/bin/stat -f '%Lp' .env) || settings_error 'Cannot check .env permissions'
     case "$mode" in
-        *[4567]?|*?[4567]) settings_error 'Others can read .env. Protect it before adding PRIVATE_LINK_KEY' ;;
+        *[4567]?|*?[4567]) settings_error "Others can read .env. Protect it before adding ${1:-PRIVATE_LINK_KEY}" ;;
     esac
     # macOS ACLs can grant file reads independently of the mode bits.
     acl=$(LC_ALL=C /bin/ls -ldne .env) || settings_error 'Cannot check .env permissions'
@@ -261,7 +271,7 @@ check_private() {
         case "$entry" in
             *" allow "*)
                 case ",${entry##* }," in
-                    *,read,*) settings_error 'Others can read .env. Protect it before adding PRIVATE_LINK_KEY' ;;
+                    *,read,*) settings_error "Others can read .env. Protect it before adding ${1:-PRIVATE_LINK_KEY}" ;;
                 esac ;;
         esac
     done || exit 1
@@ -404,6 +414,11 @@ doctor_port() {
     report warning "Port $1" "held$holders" "Review the holder of port $1."
 }
 
+doctor_settings() {
+    read_settings
+    case "$seen" in *" TICK_SECRET "*) echo present ;; esac
+}
+
 doctor() {
     compose_min=5.5.1
     sqlx_version=0.9.1
@@ -431,10 +446,12 @@ doctor() {
         report failed Settings '.env is not a regular file' 'Check the .env path.'
     elif [ ! -r .env ]; then
         report failed Settings 'cannot read .env' 'Check .env read permissions.'
-    elif ! msg=$(read_settings 2>&1); then
-        report failed Settings "$msg" 'Correct .env as described in the README.'
+    elif ! settings=$(doctor_settings 2>&1); then
+        report failed Settings "$settings" 'Correct .env as described in the README.'
     elif ! msg=$(check_private 2>&1); then
         report warning Settings "$msg" 'Check .env permissions and access controls.'
+    elif [ -z "$settings" ]; then
+        report warning Settings "no TICK_SECRET" "make db-up"
     else
         report passed Settings accepted
     fi
@@ -531,6 +548,7 @@ dev|dev-backend|run)
 esac
 
 serve_backend() {
+    case "$seen" in *" TICK_SECRET "*) export TICK_SECRET ;; esac
     export TLS_CERT_FILE="$tls_dir/$api.pem" TLS_KEY_FILE="$tls_dir/$api-key.pem"
     echo "API https://$api:8080"
     cd backend
@@ -593,18 +611,20 @@ db-up)
         *" PRIVATE_LINK_KEY "*)
             case "$PRIVATE_LINK_KEY" in *[!0123456789abcdef]*) settings_error 'Invalid PRIVATE_LINK_KEY' ;; esac
             [ "${#PRIVATE_LINK_KEY}" = 64 ] || settings_error 'Invalid PRIVATE_LINK_KEY'
-            if [ "$fresh" = no ]; then guard_project; fi ;;
-        *)
-            check_private
-            if [ "$fresh" = no ]; then guard_project; fi
-            new_key=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
-            [ "${#new_key}" = 64 ] || settings_error 'Cannot generate PRIVATE_LINK_KEY'
-            sep=''
-            last=$(tail -c 1 .env) || settings_error 'Cannot check .env ending'
-            if [ -n "$last" ]; then sep='
-'; fi
-            printf '%sPRIVATE_LINK_KEY=%s\n' "$sep" "$new_key" >> .env ;;
+            case "$seen" in *" TICK_SECRET "*) ;; *) check_private TICK_SECRET ;; esac ;;
+        *) check_private PRIVATE_LINK_KEY ;;
     esac
+    if [ "$fresh" = no ]; then guard_project; fi
+    for key in PRIVATE_LINK_KEY TICK_SECRET; do
+        case "$seen" in *" $key "*) continue ;; esac
+        new_key=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+        [ "${#new_key}" = 64 ] || settings_error "Cannot generate $key"
+        sep=''
+        last=$(tail -c 1 .env) || settings_error 'Cannot check .env ending'
+        if [ -n "$last" ]; then sep='
+'; fi
+        printf '%s%s=%s\n' "$sep" "$key" "$new_key" >> .env
+    done
     compose up -d --wait
     APP_PASSWORD="$(secret "$DATABASE_URL")" MIGRATION_PASSWORD="$(secret "$MIGRATION_DATABASE_URL")" \
         admin -f dev/roles.sql 2>/dev/null || { echo 'Role setup failed' >&2; exit 1; }

@@ -9,6 +9,9 @@ fn check_key(t: &Sandbox, prefix: Option<&str>) {
         assert!(before == format!("{}\n", original.trim_end_matches('\n')));
     }
     assert!(before.ends_with('\n'));
+    let (key, secret) = key.split_once("TICK_SECRET=").unwrap();
+    let secret = secret.strip_suffix('\n').unwrap();
+    assert!(secret.len() == 64 && secret.bytes().all(|c| b"0123456789abcdef".contains(&c)));
     let key = key.strip_suffix('\n').unwrap();
     assert!(key.len() == 64 && key.bytes().all(|c| b"0123456789abcdef".contains(&c)));
     t.run(&mut t.command("db-up"));
@@ -167,8 +170,9 @@ fn missing_tools_precede_mutations_and_real_role_errors_survive() {
 fn tools_receive_only_the_addresses_they_need() {
     let t = Sandbox::new();
     t.write(&format!(
-        "{}PRIVATE_LINK_KEY={}\n",
+        "{}PRIVATE_LINK_KEY={}\nTICK_SECRET={}\n",
         settings(PORT),
+        "e".repeat(64),
         "b".repeat(64)
     ));
     fs::write(
@@ -176,6 +180,7 @@ fn tools_receive_only_the_addresses_they_need() {
         r#"#!/bin/sh
 set -eu
 test -z "${SETUP_DATABASE_URL+x}"
+test -z "${TICK_SECRET+x}"
 case "$1" in
  sqlx) test -z "${MIGRATION_DATABASE_URL+x}" && test -n "$DATABASE_URL" || exit 2 ;;
  run) test -z "${DATABASE_URL+x}" && test -n "$MIGRATION_DATABASE_URL" || exit 2 ;;
@@ -197,7 +202,7 @@ echo "$1" >> "$ROOT/calls"
     )
     .unwrap();
     fs::write(t.0.join("bin/npm"),r#"#!/bin/sh
-test -z "${SETUP_DATABASE_URL+x}${MIGRATION_DATABASE_URL+x}${DATABASE_URL+x}${PRIVATE_LINK_KEY+x}" || exit 3
+test -z "${SETUP_DATABASE_URL+x}${MIGRATION_DATABASE_URL+x}${DATABASE_URL+x}${PRIVATE_LINK_KEY+x}${TICK_SECRET+x}" || exit 3
 echo "$1" >> "$ROOT/calls"
 if [ "$1" = run ] && [ "$2" = build ]; then exit 42; fi
 "#).unwrap();
@@ -236,5 +241,103 @@ echo "Up|$ROOT/dev"
             String::from_utf8_lossy(&out.stderr).contains("sandbox-local belongs to /other/dev")
         );
         assert!(!t.0.join(".env").exists());
+    }
+}
+
+#[test]
+fn tick_append_preserves_every_byte_and_refuses_unsafe_settings() {
+    let t = Sandbox::new();
+    let path = t.0.join(".env");
+    let original = format!(
+        "{}PRIVATE_LINK_KEY={}\n#kept",
+        settings(PORT),
+        "a".repeat(64)
+    );
+    for ending in ["", "\n"] {
+        let data = format!("{original}{ending}");
+        t.write(&data);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o604)).unwrap();
+        t.refused(
+            t.command("db-up").output().unwrap(),
+            "Others can read .env. Protect it before adding TICK_SECRET",
+        );
+        assert!(fs::read_to_string(&path).unwrap() == data);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(t.command("db-up").output().unwrap().status.success());
+        let text = fs::read_to_string(&path).unwrap();
+        let secret = text
+            .strip_prefix(&format!("{original}\nTICK_SECRET="))
+            .unwrap()
+            .strip_suffix('\n')
+            .unwrap();
+        assert!(secret.len() == 64 && secret.bytes().all(|c| b"0123456789abcdef".contains(&c)));
+        t.run(&mut t.command("db-up"));
+    }
+    for value in [
+        String::new(),
+        "a".repeat(63),
+        "A".repeat(64),
+        "g".repeat(64),
+        "0".repeat(65),
+    ] {
+        t.reject(
+            "db-up",
+            &format!("{original}\nTICK_SECRET={value}\n"),
+            "Invalid TICK_SECRET",
+        );
+    }
+    t.write(&format!("{original}\nTICK_SECRET={}\n", "f".repeat(64)));
+    for action in ["check", "db-down", "seed", "prepare", "migrate", "db-up"] {
+        t.run(t.command(action).env("TICK_SECRET", "inherited"));
+    }
+    let db = format!("ls_test_{}", Uuid::now_v7().simple());
+    for action in ["copy", "disable", "enable", "drop"] {
+        let calls = t.run(t.command(action).arg(&db).env("TICK_SECRET", "inherited"));
+        assert!(calls.contains("psql\n"), "{action}");
+    }
+}
+
+#[test]
+fn tick_cannot_escape_through_exported_scratch_variables() {
+    for (alias, fresh) in [("value", false), ("new_key", true)] {
+        let t = Sandbox::new();
+        if !fresh {
+            t.write(&format!(
+                "{}PRIVATE_LINK_KEY={}\nTICK_SECRET={}\n",
+                settings(PORT),
+                "a".repeat(64),
+                "e".repeat(64)
+            ));
+        }
+        // Check the entire environment before the stand-in parses any settings.
+        // Compare in memory, including for a freshly generated secret.
+        fs::write(
+            t.0.join("bin/docker"),
+            r#"#!/bin/sh
+set -eu
+if [ "$1" = ps ] && [ ! -f "$ROOT/.env" ]; then exit 0; fi
+awk -F= '
+    $1 == "TICK_SECRET" && length($2) == 64 {
+        found = 1
+        for (key in ENVIRON) if (index(ENVIRON[key], $2)) { print "leaked"; exit 42 }
+    }
+    END { if (!found) exit 43 }
+' "$ROOT/.env" >> "$ROOT/calls"
+echo checked >> "$ROOT/calls"
+"#,
+        )
+        .unwrap();
+        let action = if fresh { "db-up" } else { "db-down" };
+        let result = t.command(action).env(alias, "inherited").output().unwrap();
+        assert!(
+            !t.calls().contains("leaked"),
+            "secret in child environment via {alias}"
+        );
+        assert!(
+            result.status.success(),
+            "{alias} status {:?}",
+            result.status.code()
+        );
+        assert!(t.calls().contains("checked"));
     }
 }
