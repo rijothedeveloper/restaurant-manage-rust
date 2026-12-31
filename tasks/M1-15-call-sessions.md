@@ -43,7 +43,7 @@ Recognize an incoming telephone call, tie it to the right restaurant from the nu
 
 - `call_record`: location, the provider's call reference (unique for a location), the hash of the per-call value, when the call started, was answered and ended, the caller's number, and the business date. The stored outcome arrives in M2.
 - `provider_event`: the provider, the provider's identifier, and when it arrived. Unique for a provider and a restaurant.
-- The ordering session of M1-06 gains its reference to the call, and its channel. M1-06 requires a credential hash on every session, because every session it makes is a web session. This task makes the hash optional, required exactly when the session has no call.
+- The ordering session of M1-06 gains its reference to the call, and its channel. M1-06 requires a credential hash on every session, because every session it makes is a web session. This task makes the hash optional, required exactly when the session has no call. **Added on 2026-12-31,** when M1-08 was rewritten and the owner left each column to the task that first needs it: `customer_order` gains its channel here too, with the value `web` for every order that exists, because M1-08 creates the table without one. Acceptance copies the session's channel to the order from this task.
 
 ## Interface
 
