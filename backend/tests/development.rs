@@ -393,3 +393,159 @@ fn idle_connection(files: &Certificates, port: u16) -> TcpStream {
 
 #[path = "development/sessions.rs"]
 mod sessions;
+
+#[test]
+fn invalid_tick_secret_stops_startup_without_disclosure() {
+    for value in [
+        String::new(),
+        "a".repeat(63),
+        "A".repeat(64),
+        "g".repeat(64),
+        "a".repeat(65),
+    ] {
+        refused(
+            Command::new(BINARY).env_clear().env("TICK_SECRET", value),
+            "TICK_SECRET",
+        );
+    }
+}
+
+async fn stop_and_read((mut server, _, logs): Started, private: &[&str]) -> Vec<Value> {
+    assert!(
+        Command::new("kill")
+            .args(["-INT", &server.0.id().to_string()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while server.0.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline);
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(server.0.wait().unwrap().success());
+    assert!(
+        std::io::read_to_string(server.0.stderr.take().unwrap())
+            .unwrap()
+            .is_empty()
+    );
+    let text = std::io::read_to_string(logs).unwrap();
+    for marker in private {
+        assert!(!text.contains(marker));
+    }
+    let lines: Vec<Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(lines.last().unwrap()["event"], "stopped");
+    lines
+}
+
+#[tokio::test]
+async fn development_calls_tick_on_start() {
+    let db = CopyDb::new();
+    let secret = "a".repeat(64);
+    let mut child = start(
+        development(&Certificates::new()).env("TICK_SECRET", &secret),
+        &db,
+    );
+    let mut line = String::new();
+    std::thread::scope(|scope| {
+        let (send, recv) = std::sync::mpsc::channel();
+        let (server, _, logs) = &mut child;
+        let output = &mut line;
+        scope.spawn(move || {
+            let _ = send.send(logs.read_line(output));
+        });
+        if recv.recv_timeout(Duration::from_secs(5)).is_err() {
+            let _ = server.0.kill();
+            panic!("no startup request");
+        }
+    });
+    assert!(!line.contains(&secret));
+    let event: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(event["event"], "request");
+    assert_eq!(event["route"], "/internal/tick");
+    assert_eq!(event["method"], "POST");
+    assert_eq!(event["status"], 204);
+    assert_eq!(stop_and_read(child, &[&secret]).await.len(), 1);
+}
+
+#[tokio::test]
+async fn probe_contains_job_panic_runs_next_and_redacts_both_secrets() {
+    let db = CopyDb::new();
+    db.fixture(include_str!("../../dev/restaurants.sql")).await;
+    db.fixture(include_str!("../../dev/locations.sql")).await;
+    db.fixture("INSERT INTO job(restaurant_id,location_id,kind,subject_kind,subject_id,due_at,max_attempts)
+        SELECT restaurant_id,id,k,'subject',uuidv7(),now()-delay,5 FROM location
+        CROSS JOIN (VALUES ('panic_job',interval '2 seconds'),('next_job',interval '1 second')) v(k,delay)
+        WHERE public_code='all-hours'").await;
+    let secret = "a".repeat(64);
+    let wrong = "c".repeat(64);
+    let child = start(
+        Command::new(Path::new(BINARY).with_file_name("examples/probe"))
+            .env_clear()
+            .env("LOG_LEVEL", "error")
+            .env("TICK_SECRET", &secret),
+        &db,
+    );
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    for (key, status) in [(&wrong, 401), (&secret, 204)] {
+        let res = client
+            .post(format!("http://127.0.0.1:{}/internal/tick", child.1))
+            .header("x-ls-tick-secret", key)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), status);
+    }
+    drop(client);
+    let lines = stop_and_read(child, &[&secret, &wrong, "private-job-marker"]).await;
+    assert_eq!(lines.len(), 4);
+    assert_eq!(lines[0]["status"], 401);
+    assert_eq!(lines[2]["status"], 204);
+    let failure = &lines[1];
+    assert_eq!(failure["event"], "job_failed");
+    assert_eq!(failure["job_kind"], "panic_job");
+    assert_eq!(failure["kind"], "panic");
+    assert_eq!(failure["level"], "error");
+    assert_eq!(failure["final"], false);
+    assert_eq!(failure["attempt"], 1);
+    assert!(
+        failure["detail"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("examples/probe/main.rs:")
+            .unwrap()
+            .parse::<u32>()
+            .is_ok()
+    );
+    let mut conn = db.app().await;
+    sqlx::query(
+        "select set_config('app.restaurant_id','01900000-0000-7000-8000-000000000001',false)",
+    )
+    .execute(&mut conn)
+    .await
+    .unwrap();
+    let rows: Vec<(String, String, i32, Option<String>)> =
+        sqlx::query_as("SELECT kind,status,attempts,error_note FROM job ORDER BY kind")
+            .fetch_all(&mut conn)
+            .await
+            .unwrap();
+    assert_eq!(
+        rows,
+        [
+            ("next_job".into(), "done".into(), 1, None),
+            (
+                "panic_job".into(),
+                "pending".into(),
+                1,
+                Some("panic".into())
+            )
+        ]
+    );
+}

@@ -4,8 +4,9 @@ use super::*;
 fn frontend_install_does_not_receive_link_key() {
     let t = Sandbox::new();
     t.write(&format!(
-        "{}PRIVATE_LINK_KEY={}\n",
+        "{}PRIVATE_LINK_KEY={}\nTICK_SECRET={}\n",
         settings(PORT),
+        "e".repeat(64),
         "a".repeat(64)
     ));
 
@@ -22,7 +23,7 @@ fn frontend_install_does_not_receive_link_key() {
         t.0.join("bin/npm"),
         r#"#!/bin/sh
 test "$1" = ci || exit 2
-if [ -n "${PRIVATE_LINK_KEY+x}" ]; then echo present; else echo absent; fi
+if [ -n "${PRIVATE_LINK_KEY+x}${TICK_SECRET+x}" ]; then echo present; else echo absent; fi
 exit 42
 "#,
     )

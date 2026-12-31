@@ -17,6 +17,7 @@ const NAMES: &[&str] = &[
     "CART_MAX_LINES",
     "CART_LINE_MAX_QUANTITY",
     "PRIVATE_LINK_KEY",
+    "TICK_SECRET",
     "PGPORT",
     "SETUP_DATABASE_URL",
     "MIGRATION_DATABASE_URL",
@@ -73,6 +74,7 @@ fn settings(port: &str) -> String {
 // Record only checked invocations. Never write credentials to the transcript.
 const STUB: &str = r#"#!/bin/sh
 set -eu
+test -z "${TICK_SECRET+x}"
 tool=${0##*/}
 if [ "$tool" = node ] && [ "$1" = -e ]; then exit 0; fi
 echo "$tool" >> "$ROOT/calls"
@@ -165,7 +167,10 @@ impl Drop for Sandbox {
 }
 impl Sandbox {
     fn new() -> Self {
-        let root = env::temp_dir().join(Uuid::now_v7().to_string());
+        Self::new_in(&env::temp_dir())
+    }
+    fn new_in(parent: &std::path::Path) -> Self {
+        let root = parent.join(Uuid::now_v7().to_string());
         fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
         let sandbox = Self(root);
         let root = &sandbox.0;
@@ -413,7 +418,7 @@ fn exact_addresses_on_every_path() {
 fn literal_settings_and_known_names() {
     let t = Sandbox::new();
     let mut s = settings(PORT);
-    s.push_str("\n#comment\n");
+    s.push_str(&format!("\n#comment\nTICK_SECRET={}\n", "f".repeat(64)));
     for name in NAMES {
         if !s
             .lines()

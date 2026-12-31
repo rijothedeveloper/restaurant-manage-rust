@@ -34,7 +34,10 @@ impl Server {
         let listener = http::listen(&config).await.unwrap();
         let addr = listener.local_addr().unwrap();
         assert!(addr.ip().is_loopback());
-        let router = http::router(Database::new(&config, known), extra, limited, &config);
+        let db = Database::new(&config, known);
+        let runner =
+            logicshades::jobs::Runner::new(db.clone(), config.jobs, Default::default()).unwrap();
+        let router = http::router(db, runner, extra, limited, &config);
         let task = tokio::spawn(async move {
             if addresses {
                 axum::serve(

@@ -273,7 +273,7 @@ Some work must happen before the restaurant is known, or across restaurants. The
 | Location by public code | The code field of `location` | The location and restaurant identifiers, and whether the location is active | The first request from any browser carries nothing else |
 | Location by number called | The number field of `location` | The location and restaurant identifiers | A provider sends only the number |
 | Owner account by sign-in identity | The identity field of `owner_account`, which holds Google's identifier for the user | The account and restaurant identifiers, and whether the account is active | Sign-in comes before the context. It is used once, when Google's token is exchanged for a session. Every later request carries a session credential that begins with a public code, and needs no lookup of this kind |
-| Find due jobs | The due time, status and claim expiry of `job` | The identifier, kind and restaurant of each job that is due and unclaimed, or whose claim has expired | Dispatch is across restaurants. It only finds candidates. The application then claims each one under that job's own restaurant (section 6) |
+| Find due jobs | The kind, due time, status and claim expiry of `job` | The identifier, kind and restaurant of each job that is due and unclaimed, or whose claim has expired. **Approved by the owner on 2026-12-30, with task M1-07:** it is given the kinds the calling build knows and returns only those, at most 100 at a call, oldest due first, so that a job of an unknown kind can never crowd out the others | Dispatch is across restaurants. It only finds candidates. The application then claims each one under that job's own restaurant (section 6) |
 | List active locations | The status fields of `restaurant` and `location` | Location and restaurant identifiers | The once-a-minute check, daily reconciliation and the administrator's views (sections 6, 12, 13) each then work through one restaurant at a time, under its own context |
 
 Rules for all five:
@@ -281,7 +281,7 @@ Rules for all five:
 - **Least privilege.** The resolver role is granted only the fields listed, and nothing else in the database. A mistake inside a function cannot read an order, a customer or a payment.
 - **Explicit permission to execute.** **Verified:** a new function can be executed by everyone by default. Each migration that creates one removes that, and grants execution to the application's role only, in the same transaction.
 - **A trusted search path,** fixed on each function. **Verified:** it must "exclude any schemas writable by untrusted users".
-- **Least information.** Identifiers and an active flag only. The three lookups take an exact value and return at most one row. None searches.
+- **Least information.** Identifiers and an active flag only, and for find due jobs the job's kind, which is a name fixed in the code and no restaurant's data. The three lookups take an exact value and return at most one row. None searches.
 - **How they work under row-level security, with no bypass attribute.**
   - The restaurant policy on every table is written for the application's role.
   - Four tables carry a second policy, written for the resolver role and for reading only: `location`, `restaurant`, `owner_account` and `job`. Each is created, with its column grants, by the migration that adds the first function needing it: `location` and `restaurant` in M1-02, `job` in M1-07, and `owner_account` in M2 with the sign-in lookup (owner, 2026-12-21). **Verified:** a policy can be limited to named roles and to one kind of command, and policies that apply to a query are "combined together using the Boolean OR operator".
@@ -312,7 +312,7 @@ Other points:
 
 ### Required isolation tests
 
-Automated, in the pipeline, as the application's real role, with populated data for two restaurants, one of which has two locations. **Implemented in M1-02,** on 2026-12-22, for every row that can exist before jobs and devices, and run by `make check`. Still to come: the device session and the credential with another location's code (M1-11); the background job and the two job claims (M1-07); the lookup by number called (M1-15); and the resolver's function, grants and policy on `owner_account` (M2). In M1-02 the functions are two and the resolver's policy is on two tables.
+Automated, in the pipeline, as the application's real role, with populated data for two restaurants, one of which has two locations. **Implemented in M1-02,** on 2026-12-22, for every row that can exist before jobs and devices, and run by `make check`. **The background job and the two job claims were implemented in M1-07,** on 2026-12-31, with the find function and the resolver's policy on `job`. Still to come: the device session and the credential with another location's code (M1-11); the lookup by number called (M1-15); and the resolver's function, grants and policy on `owner_account` (M2). In M1-02 the functions are two and the resolver's policy is on two tables.
 
 | Test | Expected |
 |---|---|
@@ -327,7 +327,7 @@ Automated, in the pipeline, as the application's real role, with populated data 
 | A background job | Sees only its own restaurant's rows |
 | A table without the standard policy, unless it is one of the listed tables with no restaurant; a policy that admits every row; or a table not owned by the migration role | The build fails. Every table is checked, `restaurant` included |
 | The application's role's privileges | Exactly those granted by name. Truncation, references or a trigger privilege, any membership, or any privilege granted to everyone on an application table, fails the build |
-| Each of the five functions | Returns identifiers only, the lookups for an exact match only, and none can be executed by any role but the application's |
+| Each of the five functions | Returns identifiers only, and for find due jobs the job's kind, the lookups for an exact match only, and none can be executed by any role but the application's |
 | The resolver role's grants | Reading of exactly the listed fields. Anything more, or any permission to write, fails the build |
 | The resolver role's policy | Present on the four tables only, and for reading only |
 | A job claimed under the wrong restaurant | The update changes nothing |
@@ -660,12 +660,23 @@ Acceptance is short, and a restaurant takes tens of orders an hour, so one lock 
 **Claiming and recovery.**
 
 1. The find function (section 3) returns the identifier, kind and restaurant of jobs that are due and either unclaimed or held under a claim that has expired. It changes nothing.
-2. For each one, the application opens a short transaction under that job's restaurant and claims it with one update that succeeds only if the job is still unclaimed, or its claim has expired. The claim carries an expiry a few minutes ahead.
+2. For each one, the application opens a short transaction under that job's restaurant and claims it with one update that succeeds only if the job is still unclaimed, or its claim has expired. The claim carries an expiry a short time ahead: 60 seconds, by the owner's decision of 2026-12-30, where it was first a few minutes.
 3. If the update changed nothing, another worker has the job, and this one moves on.
 4. The job runs, under the same restaurant's context.
 5. A short transaction marks it done, only if this worker still holds the claim.
 
 A call to a provider is given a time limit shorter than the claim. A worker whose claim has expired stops before it records anything, so a second worker never acts on an operation the first is still carrying out.
+
+**Made exact on 2026-12-30,** by the owner's decisions on task [M1-07](../../tasks/M1-07-durable-jobs.md), which holds the full rules. Nothing above is changed by them.
+
+- **Each claim has an identifier of its own,** written by the claiming update. "Still holds the claim" means that identifier is still on the row and the claim has not expired by the database's clock. It is checked when a success is recorded and when a failure is.
+- **The attempt is counted by the claiming update.** A run that never reports, because its process stopped, still used an attempt. A job at its limit whose claim has expired is marked failed and is not run again.
+- **A reported failure releases the claim** and makes the job due again after 30 seconds for each attempt made. At the limit it is marked failed.
+- **One run is bounded,** by a limit shorter than the claim, and the runner cancels a run that passes it. One job runs at a time on an instance.
+- **A job's function is given its own restaurant's transactions and nothing wider.**
+- **Every job belongs to a restaurant and a location.**
+- **A claim lasts 60 seconds.** It was first five minutes, which is longer than the 120 seconds a confirmation may take (section 5), so a job whose worker stopped could not be taken again in time. The shorter claim improves the chance of recovery and does not guarantee it.
+- **A job may run again after an interruption,** and running it again never produces a second order, message or financial operation: that guarantee is on those records, as above.
 
 | Situation | Outcome |
 |---|---|
@@ -1318,8 +1329,8 @@ None of these has been performed. Each is a proposed test or an open question, a
 | Row-level security: no restaurant on a fresh connection; reuse after a commit and after a rollback; two restaurants alternating on one connection; a missing and an invalid restaurant; reads, inserts, updates and deletes across restaurants; references across restaurants and locations; background jobs | Runtime test | Done locally in M1-02, on 2026-12-22, except references between locations (M1-03) and background jobs (M1-07) |
 | The two policies on `console_session`: an administrator's session unreadable in any restaurant's context; an owner's session unreadable in a platform transaction and in another restaurant's context; nothing readable with neither set, with an empty or wrong marker, or with a marker and a restaurant both set; a connection reused after a platform transaction; a row with both principals or with neither refused | Runtime test | M2, before sign-in is built |
 | The connection pool with SQLx: that a transaction-local setting never survives into the next use of a connection | Runtime test | Done locally in M1-02, on 2026-12-22 |
-| The resolver role: read-only, the listed columns only, a policy on four tables only, and that its policies apply inside the five functions | Runtime test, on Cloud SQL itself | Done locally in M1-02, on 2026-12-22, for the two functions and the two tables that exist. Repeated on Cloud SQL when the development database is provisioned |
-| Job claiming: two workers, an expired claim, and a worker that lost its claim | Runtime test | M1 |
+| The resolver role: read-only, the listed columns only, a policy on four tables only, and that its policies apply inside the five functions | Runtime test, on Cloud SQL itself | Done locally in M1-02, on 2026-12-22, for the two functions and the two tables that existed, and in M1-07, on 2026-12-31, for the find function and `job`: three functions and three tables exist. Repeated on Cloud SQL when the development database is provisioned |
+| Job claiming: two workers, an expired claim, and a worker that lost its claim | Runtime test | Done locally in M1-07, on 2026-12-31. A real stop of the process is evaluated in M1-09, with the first real kind of job |
 | Acceptance: concurrent confirmations, a superseded quote, a change racing acceptance, the lock order, and deadlines judged after the locks | Runtime test | M1 |
 | The 120-second confirmation limit and the telephone grace period | Runtime test | M1 for the limit, with the resulting staff callback simulated. M2 for the grace period and the real callback request |
 | The order screen: the two-second poll, the five-second display objective, and the ten-second write interval against the sixty-second rule | Runtime test, on the real device | M1. From 2026-12-27 the objective is measured over the WebSocket, and again on the two-second fallback |

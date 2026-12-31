@@ -51,7 +51,11 @@ fn stub(t: &Sandbox, name: &str, body: &str) {
 }
 
 fn fixture() -> Sandbox {
-    let t = Sandbox::new();
+    fixture_in(&env::temp_dir())
+}
+
+fn fixture_in(parent: &Path) -> Sandbox {
+    let t = Sandbox::new_in(parent);
     let file = t.0.join("dev/local.sh");
     let mut source = fs::read_to_string(&file).unwrap();
     for path in ["/usr/bin/dscacheutil", "/usr/sbin/lsof", "/usr/bin/openssl"] {
@@ -61,16 +65,17 @@ fn fixture() -> Sandbox {
     fs::write(file, source).unwrap();
     fs::write(t.0.join("rust-toolchain.toml"), "channel = \"1.100.0\"\n").unwrap();
     t.write(&format!(
-        "{}PRIVATE_LINK_KEY={}\nLOG_LEVEL=sensitive\n",
+        "{}PRIVATE_LINK_KEY={}\nTICK_SECRET={}\nLOG_LEVEL=sensitive\n",
         settings(PORT),
-        "d".repeat(64)
+        "d".repeat(64),
+        "e".repeat(64)
     ));
     fs::set_permissions(t.0.join(".env"), fs::Permissions::from_mode(0o600)).unwrap();
     for (tool, body) in [
         (
             "docker",
             r#"test -z "$(env | grep '^PG' || :)"
-test -z "${PRIVATE_LINK_KEY+x}${DATABASE_URL+x}${SETUP_DATABASE_URL+x}${MIGRATION_DATABASE_URL+x}"
+test -z "${PRIVATE_LINK_KEY+x}${TICK_SECRET+x}${DATABASE_URL+x}${SETUP_DATABASE_URL+x}${MIGRATION_DATABASE_URL+x}"
 case "$1" in
 context) echo unix:///test ;;
 version) echo 29 ;;
@@ -186,6 +191,7 @@ fn doctor(t: &Sandbox, success: bool) -> String {
         &"b".repeat(48),
         &"c".repeat(48),
         &"d".repeat(64),
+        &"e".repeat(64),
     ] {
         assert!(!text.contains(marker), "settings exposed");
     }
@@ -631,6 +637,79 @@ fn non_regular_settings_are_rejected_without_waiting_for_a_writer() {
         }
         if !fifo {
             fs::remove_dir(&file).unwrap();
+        }
+    }
+}
+
+#[test]
+fn missing_tick_warning_is_read_only() {
+    let t = fixture();
+    t.write(&format!(
+        "{}PRIVATE_LINK_KEY={}\n",
+        settings(PORT),
+        "a".repeat(64)
+    ));
+    let text = doctor(&t, true);
+    assert!(text.contains("warning: Settings - no TICK_SECRET\n"));
+    assert!(text.ends_with("Next: make db-up\n"));
+}
+
+#[test]
+fn only_the_serving_backend_receives_the_tick_setting() {
+    let parent = Sandbox::new();
+    for action in ["run", "dev-backend", "dev"] {
+        let t = fixture_in(&parent.0);
+        // Keep both dev children alive until each has checked its environment.
+        fs::write(
+            t.0.join("wait-for-peer"),
+            r#"i=0
+while [ ! -f "$1" ] && [ "$i" -lt 40 ]; do
+    sleep 0.05
+    i=$((i + 1))
+done"#,
+        )
+        .unwrap();
+        stub(
+            &t,
+            "cargo",
+            r#"test "$*" = 'run --locked --example development'
+test "$TICK_SECRET" = "$(printf '%064d' 0 | tr 0 e)"
+touch "$ROOT/backend-ok"
+if [ "$ACTION" = dev ]; then sh "$ROOT/wait-for-peer" "$ROOT/vite-ok"; fi"#,
+        );
+        stub(
+            &t,
+            "npm",
+            r#"test -z "${TICK_SECRET+x}"
+touch "$ROOT/npm-ok""#,
+        );
+        stub(
+            &t,
+            "node",
+            r#"test -z "${TICK_SECRET+x}"
+if [ "$1" = -e ]; then exit 0; fi
+test "$1" = node_modules/vite/bin/vite.js
+# Vite receives only PATH and the sandbox HOME.
+ROOT=$HOME
+touch "$ROOT/vite-ok"
+sh "$ROOT/wait-for-peer" "$ROOT/backend-ok""#,
+        );
+        let out = t
+            .command(action)
+            .env("ACTION", action)
+            .env("TICK_SECRET", "inherited")
+            .output()
+            .unwrap();
+        assert!(!parent.0.join("vite-ok").exists(), "{action}");
+        assert!(t.0.join("backend-ok").exists(), "{action}");
+        if action != "dev-backend" {
+            assert!(t.0.join("npm-ok").exists());
+        }
+        if action == "dev" {
+            assert!(t.0.join("vite-ok").exists());
+        } else {
+            assert!(!t.0.join("vite-ok").exists());
+            assert!(out.status.success());
         }
     }
 }

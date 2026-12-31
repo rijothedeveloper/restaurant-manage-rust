@@ -96,8 +96,45 @@ fn error(status: StatusCode, id: &str, fields: Vec<Field>) -> Response {
         .into_response()
 }
 
-async fn health(State(db): State<Database>) -> Response {
-    match db.health().await {
+use crate::jobs::Runner;
+
+async fn tick(
+    runner: Arc<Runner>,
+    secret: Option<[u8; 64]>,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    use hmac::digest::CtOutput;
+    let mut values = headers.get_all("x-ls-tick-secret").iter();
+    let presented = values
+        .next()
+        .filter(|_| values.next().is_none())
+        .and_then(|h| <[u8; 64]>::try_from(h.as_bytes()).ok());
+    // Compare the exact ASCII bytes, including case, with no prefix match.
+    let tag = |bytes: [u8; 64]| CtOutput::<sha2::Sha512>::new(bytes.into());
+    if !secret.zip(presented).is_some_and(|(a, b)| tag(a) == tag(b)) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            [(
+                axum::http::header::WWW_AUTHENTICATE,
+                "LS-Tick realm=\"internal\"",
+            )],
+        )
+            .into_response();
+    }
+    match runner.tick().await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+async fn health(State(db): State<Database>, runner: Arc<Runner>) -> Response {
+    match db.health().await.and_then(|()| {
+        if runner.stalled() {
+            Err(crate::db::Failure::RunnerStalled)
+        } else {
+            Ok(())
+        }
+    }) {
         Ok(()) => Json(json!({"status":"ok"})).into_response(),
         Err(reason) => {
             let mut response = StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -134,12 +171,12 @@ async fn request(req: Request, next: Next) -> Response {
         } else if let Some(cause) = response.extensions().get::<DbFailure>() {
             failed(
                 &id,
-                if cause.unavailable {
+                if cause.unavailable() {
                     "unavailable"
                 } else {
                     "database"
                 },
-                &cause.detail,
+                cause.detail(),
             );
         } else if let Some(reason) = response.extensions().get::<crate::db::Failure>() {
             tracing::warn!(target: OPERATIONAL, time = %utc_now(), level = "warn",
@@ -198,10 +235,10 @@ mod sessions;
 use crate::{config::Config, db::DbFailure};
 use std::sync::{Arc, OnceLock};
 
-type Slot = Arc<OnceLock<String>>;
-// The hook runs before unwinding. Only the request task has this slot,
+pub(crate) type Slot = Arc<OnceLock<String>>;
+// The hook runs before unwinding. Each request or job task owns its slot,
 // even when several tasks share one worker or a future changes workers.
-tokio::task_local!(static LOCATION: Slot);
+tokio::task_local!(pub(crate) static LOCATION: Slot);
 
 fn safe_location(file: &str, line: u32) -> Option<String> {
     let path = std::path::Path::new(file);
@@ -240,7 +277,7 @@ fn failed(id: &str, kind: &str, detail: &str) {
 
 impl IntoResponse for DbFailure {
     fn into_response(self) -> Response {
-        let mut r = if self.unavailable {
+        let mut r = if self.unavailable() {
             StatusCode::SERVICE_UNAVAILABLE
         } else {
             StatusCode::INTERNAL_SERVER_ERROR
@@ -278,7 +315,13 @@ async fn not_found() -> StatusCode {
     StatusCode::NOT_FOUND
 }
 
-pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Config) -> Router {
+pub fn router(
+    db: Database,
+    runner: Arc<Runner>,
+    extra: Router,
+    limited: Router<Database>,
+    cfg: &Config,
+) -> Router {
     let limit = Arc::new(limit::Limit::from(cfg));
     let mut ordering = ordering::routes().method_not_allowed_fallback(not_found);
     if !cfg.cors_allowed_origins.is_empty() {
@@ -289,8 +332,14 @@ pub fn router(db: Database, extra: Router, limited: Router<Database>, cfg: &Conf
         .merge(ordering)
         .method_not_allowed_fallback(not_found)
         .layer(middleware::from_fn_with_state(limit, limit::check));
+    let secret = cfg.tick_secret;
+    let check = runner.clone();
     let app = Router::new()
-        .route("/health", get(health))
+        .route("/health", get(move |db| health(db, check)))
+        .route(
+            "/internal/tick",
+            axum::routing::post(move |headers| tick(runner, secret, headers)),
+        )
         .merge(public)
         .merge(sessions::routes(cfg))
         .with_state(db)

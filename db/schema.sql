@@ -40,6 +40,21 @@ CREATE FUNCTION public.current_restaurant() RETURNS uuid
 
 
 --
+-- Name: due_jobs(text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.due_jobs(kinds text[]) RETURNS TABLE(job_id uuid, restaurant_id uuid, kind text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $$
+    SELECT j.id, j.restaurant_id, j.kind FROM public.job j
+    WHERE j.kind = ANY(kinds) AND j.status = 'pending' AND j.due_at <= now()
+        AND (j.claim_expires_at IS NULL OR j.claim_expires_at <= now())
+    ORDER BY j.due_at, j.id LIMIT 100
+$$;
+
+
+--
 -- Name: keep_public_code(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -100,6 +115,37 @@ CREATE TABLE public.item_modifier_group (
     display_order integer NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: job; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.job (
+    id uuid DEFAULT uuidv7() NOT NULL,
+    restaurant_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    kind text NOT NULL,
+    subject_kind text NOT NULL,
+    subject_id uuid NOT NULL,
+    due_at timestamp with time zone NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    max_attempts integer NOT NULL,
+    claim_id uuid,
+    claim_expires_at timestamp with time zone,
+    error_note text,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    updated_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT job_check CHECK (((attempts >= 0) AND (attempts <= max_attempts))),
+    CONSTRAINT job_check1 CHECK (((claim_id IS NULL) = (claim_expires_at IS NULL))),
+    CONSTRAINT job_check2 CHECK (((status = 'pending'::text) OR (claim_id IS NULL))),
+    CONSTRAINT job_error_note_check CHECK (((error_note COLLATE "C") ~ '^(error:[a-z][a-z0-9_]{0,39}|(database|unavailable):([A-Z0-9]{5}|pool_timeout|io|none)|panic|timeout|abandoned)$'::text)),
+    CONSTRAINT job_kind_check CHECK (((kind COLLATE "C") ~ '^[a-z][a-z0-9_]{0,39}$'::text)),
+    CONSTRAINT job_max_attempts_check CHECK (((max_attempts >= 1) AND (max_attempts <= 100))),
+    CONSTRAINT job_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'failed'::text]))),
+    CONSTRAINT job_subject_kind_check CHECK (((subject_kind COLLATE "C") ~ '^[a-z][a-z0-9_]{0,39}$'::text))
 );
 
 
@@ -400,6 +446,14 @@ ALTER TABLE ONLY public.item_modifier_group
 
 
 --
+-- Name: job job_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job
+    ADD CONSTRAINT job_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: location location_logicshades_number_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -616,6 +670,13 @@ ALTER TABLE ONLY public.service_period
 
 
 --
+-- Name: job_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX job_pending ON public.job USING btree (due_at, id) WHERE (status = 'pending'::text);
+
+
+--
 -- Name: one_active_location; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -665,6 +726,14 @@ ALTER TABLE ONLY public.item_modifier_group
 
 ALTER TABLE ONLY public.item_modifier_group
     ADD CONSTRAINT item_modifier_group_restaurant_id_location_id_modifier_gro_fkey FOREIGN KEY (restaurant_id, location_id, modifier_group_id, is_size) REFERENCES public.modifier_group(restaurant_id, location_id, id, is_size);
+
+
+--
+-- Name: job job_restaurant_id_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.job
+    ADD CONSTRAINT job_restaurant_id_location_id_fkey FOREIGN KEY (restaurant_id, location_id) REFERENCES public.location(restaurant_id, id);
 
 
 --
@@ -778,10 +847,23 @@ ALTER TABLE ONLY public.service_period
 ALTER TABLE public.item_modifier_group ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: job; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.job ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: location; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.location ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: job lookup; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY lookup ON public.job FOR SELECT TO ls_resolver USING (true);
+
 
 --
 -- Name: location lookup; Type: POLICY; Schema: public; Owner: -
@@ -862,6 +944,13 @@ ALTER TABLE public.service_period ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY tenant ON public.item_modifier_group TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
+
+
+--
+-- Name: job tenant; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant ON public.job TO ls_app USING ((restaurant_id = public.current_restaurant())) WITH CHECK ((restaurant_id = public.current_restaurant()));
 
 
 --
@@ -958,4 +1047,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202612240001'),
     ('202612240002'),
     ('202612290001'),
-    ('202612300001');
+    ('202612300001'),
+    ('202612300002');

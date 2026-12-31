@@ -10,6 +10,8 @@ use std::{
 pub struct Invalid(pub &'static str);
 
 pub struct Config {
+    pub jobs: crate::jobs::Settings,
+    pub(crate) tick_secret: Option<[u8; 64]>,
     pub cors_allowed_origins: Vec<String>,
     pub frontend_dir: std::path::PathBuf,
     pub database: PgConnectOptions,
@@ -56,9 +58,21 @@ impl Config {
         rule: OriginRule,
         get: impl Fn(&'static str) -> Result<Option<String>, Invalid>,
     ) -> Result<Self, Invalid> {
-        if get("APP_ENV")?.as_deref() != Some("local") {
+        let environment = get("APP_ENV")?;
+        if environment.as_deref() != Some("local") {
             return Err(Invalid("APP_ENV"));
         }
+        let tick_secret = match environment.as_deref() {
+            Some("local") => get("TICK_SECRET")?
+                .map(|s| {
+                    if !s.bytes().all(|b| b"0123456789abcdef".contains(&b)) {
+                        return Err(Invalid("TICK_SECRET"));
+                    }
+                    s.as_bytes().try_into().map_err(|_| Invalid("TICK_SECRET"))
+                })
+                .transpose()?,
+            _ => None,
+        };
         let url = get("DATABASE_URL")?.ok_or(Invalid("DATABASE_URL"))?;
         if !url.starts_with("postgres://") && !url.starts_with("postgresql://") {
             return Err(Invalid("DATABASE_URL"));
@@ -108,6 +122,8 @@ impl Config {
             OriginRule::Development => format!("https://api.logicshades.test:{port}"),
         };
         Ok(Self {
+            jobs: Default::default(),
+            tick_secret,
             cors_allowed_origins,
             frontend_dir: get("FRONTEND_DIR")?
                 .unwrap_or_else(|| "../frontend/dist".into())

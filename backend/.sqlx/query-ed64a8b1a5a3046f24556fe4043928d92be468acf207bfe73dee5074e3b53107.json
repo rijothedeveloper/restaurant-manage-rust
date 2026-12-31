@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO job (restaurant_id,location_id,kind,subject_kind,subject_id,due_at,max_attempts)\n        VALUES ($1,$2,$3,$4,$5,statement_timestamp()+$6::bigint * interval '1 millisecond',$7) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ed64a8b1a5a3046f24556fe4043928d92be468acf207bfe73dee5074e3b53107"
+}
