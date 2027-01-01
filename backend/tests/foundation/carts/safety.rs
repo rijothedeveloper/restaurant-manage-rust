@@ -304,9 +304,17 @@ async fn rollback_restores_everything() {
         if kind != "control" {
             db.fixture("create function fail() returns trigger language plpgsql as $$begin raise exception 'test';end$$").await;
             exec(&mut c,if kind=="commit"{"create constraint trigger refuse after insert on order_event deferrable initially deferred for each row execute function fail()"}else{"create trigger refuse before insert on order_event for each row execute function fail()"}).await;
-            let b = all_rows(&mut c).await;
+            let snapshot = "select jsonb_build_array((select to_jsonb(q)-'first_confirmed_at'-'confirmed_details_version'-'confirmed_contact_number' from quote q),(select jsonb_agg(l order by id) from quote_line l))::text";
+            let original = scalar::<String>(&mut c, snapshot).await;
+            let orders = frozen(&mut c).await;
+            let last = used(&mut c).await;
             check(send(&p, &t), 500, true).await;
-            assert!(b == all_rows(&mut c).await);
+            no_order(&mut c).await;
+            assert!(orders == frozen(&mut c).await);
+            assert!(original == scalar::<String>(&mut c, snapshot).await);
+            assert!(scalar::<bool>(&mut c,"select status='current' and outcome is null and first_confirmed_at is not null and confirmed_details_version=1 and confirmed_contact_number is not null from quote").await);
+            assert!(scalar::<bool>(&mut c,"select count(*)=1 and bool_and(status='pending' and kind='complete_confirmation' and subject_id=(select id from quote)) from job").await);
+            assert!(used(&mut c).await > last);
             exec(&mut c, "drop trigger refuse on order_event").await;
         }
         assert_eq!(ok(send(&p, &t)).await["order"]["number"], "001");

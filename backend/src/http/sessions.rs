@@ -28,6 +28,9 @@ pub(super) const CART: &str = "/api/v1/o/{code}/session/cart";
 pub(super) const DETAILS: &str = "/api/v1/o/{code}/session/details";
 
 struct Policy {
+    budget: std::time::Duration,
+    grace: std::time::Duration,
+    retry: u32,
     rules: acceptance::Rules,
     confirmations: limit::Limit,
     max_lines: usize,
@@ -39,11 +42,10 @@ struct Policy {
 
 pub(super) fn routes(cfg: &Config) -> Router<Database> {
     let policy = Arc::new(Policy {
-        rules: acceptance::Rules {
-            max_quantity: cfg.cart_line_max_quantity,
-            number_limit: cfg.confirmation_number_limit,
-            window: cfg.confirmation_window,
-        },
+        rules: acceptance::Rules::from(cfg),
+        budget: cfg.confirmation_budget,
+        grace: cfg.confirmation_grace,
+        retry: cfg.confirmation_retry_seconds,
         confirmations: limit::Limit::confirmations(cfg),
         max_lines: cfg.cart_max_lines,
         max_quantity: cfg.cart_line_max_quantity,
@@ -53,7 +55,7 @@ pub(super) fn routes(cfg: &Config) -> Router<Database> {
     });
     Router::new()
         .route(START, post(serve))
-        .route(CONFIRM, post(serve))
+        .route(CONFIRM, post(confirm))
         .route(READ, get(serve))
         .route(CART, put(serve))
         .route(DETAILS, put(serve))
@@ -117,14 +119,17 @@ fn reject(error: acceptance::Error) -> Result<Response, DbFailure> {
         Limited => StatusCode::TOO_MANY_REQUESTS,
         Internal => StatusCode::INTERNAL_SERVER_ERROR,
         Database(e) => return Err(e.into()),
+        Storage(e) => return Err(e),
     }
     .into_response())
 }
 fn summary(o: acceptance::Order) -> serde_json::Value {
     json!({"number":format!("{:03}",o.number),"total_cents":o.total,"total_text":super::ordering::money(o.total,false),"pickup_estimate_minutes":o.minutes,"payment":"pay_at_pickup"})
 }
-fn answer(result: Outcome) -> serde_json::Value {
+fn answer(result: Outcome, retry: u32) -> serde_json::Value {
     match result {
+        Outcome::Expired => json!({"outcome":"expired"}),
+        Outcome::Processing => json!({"outcome":"processing","retry_after_seconds":retry}),
         Outcome::Accepted(o) => json!({"outcome":"accepted","order":summary(o)}),
         Outcome::Refused(k, r) => json!({"outcome":k,"reason":r}),
         Outcome::Incomplete(m) => json!({"outcome":"incomplete","missing":m}),
@@ -132,6 +137,104 @@ fn answer(result: Outcome) -> serde_json::Value {
             let (quote, problems) = changes::quote(Some(*q));
             json!({"outcome":"reconfirm","changed":c,"quote":quote,"problems":problems,"details":changes::details(&d)})
         }
+    }
+}
+
+fn unauthorized(name: &str, presented: bool) -> Response {
+    let mut r = StatusCode::UNAUTHORIZED.into_response();
+    r.headers_mut().insert(
+        header::WWW_AUTHENTICATE,
+        header::HeaderValue::from_static(r#"LS-Session realm="ordering""#),
+    );
+    if presented {
+        set_cookie(&mut r, name, "", 0)
+    }
+    r
+}
+
+async fn confirm(
+    State(db): State<Database>,
+    Extension(policy): Extension<Arc<Policy>>,
+    PathValue(code): PathValue,
+    req: Request,
+) -> Result<Response, DbFailure> {
+    use crate::ordering::confirmation::{Confirmation, Failure};
+    use tokio::time::{Instant, timeout_at};
+    let deadline = req
+        .extensions()
+        .get::<Instant>()
+        .copied()
+        .unwrap_or_else(Instant::now)
+        + policy.budget;
+    if !valid(&code) {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    }
+    let (parts, body) = req.into_parts();
+    let Ok((bytes, location)) = timeout_at(deadline, async {
+        let bytes = axum::body::to_bytes(body, policy.body_limit).await;
+        (bytes, db.location_by_code(&code).await)
+    })
+    .await
+    else {
+        return Ok(StatusCode::SERVICE_UNAVAILABLE.into_response());
+    };
+    let Some(location) = location?.filter(|v| v.active) else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+    let parsed = match &bytes {
+        Err(_) => Err(super::Field {
+            field: "body".into(),
+            problem: "too_large".into(),
+        }),
+        Ok(bytes) => changes::confirmation(&parts.headers, bytes).map(|request| {
+            let changes::Request::Confirm(rev, v) = request else {
+                unreachable!()
+            };
+            (rev, v)
+        }),
+    };
+    let name = format!("__Host-ls-o-{code}");
+    let presented = cookie(&parts.headers, &name);
+    let request = Confirmation {
+        location,
+        code: &code,
+        digest: presented.and_then(|v| credential(&code, v)),
+        input: parsed.as_ref().ok().copied(),
+        sessions: &policy.settings,
+        rules: &policy.rules,
+        deadline,
+        grace: policy.grace,
+    };
+    let take = || {
+        let peer = parts
+            .extensions
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .ok_or(acceptance::Error::Internal)?;
+        policy
+            .confirmations
+            .take(peer.ip(), std::time::Instant::now)
+            .ok_or(acceptance::Error::Limited)
+    };
+    match request
+        .confirm(&db, take, |ticket, error| match error {
+            None => policy
+                .confirmations
+                .refund(ticket, std::time::Instant::now()),
+            Some(e) => policy.confirmations.failed_commit(
+                ticket,
+                e.as_database_error().and_then(|d| d.code()).as_deref(),
+            ),
+        })
+        .await
+    {
+        Ok(outcome) => Ok(Json(answer(outcome, policy.retry)).into_response()),
+        Err(Failure::Invalid) => Ok(super::validation_failed(vec![
+            parsed.expect_err("invalid input"),
+        ])),
+        Err(Failure::Deadline) => Ok(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+        Err(Failure::Unauthorized) => Ok(unauthorized(&name, presented.is_some())),
+        Err(Failure::Database(e)) => Err(e),
+        Err(Failure::Decision(e)) => reject(e),
     }
 }
 
@@ -172,17 +275,13 @@ async fn serve(
         .extensions
         .get::<axum::extract::MatchedPath>()
         .map(|p| p.as_str());
-    let change = if parts.method == Method::PUT || route == Some(CONFIRM) {
-        let parsed = if route == Some(CONFIRM) {
-            changes::confirmation(&parts.headers, &bytes)
-        } else {
-            changes::parse(
-                &parts.headers,
-                &bytes,
-                route == Some(CART),
-                policy.max_lines,
-            )
-        };
+    let change = if parts.method == Method::PUT {
+        let parsed = changes::parse(
+            &parts.headers,
+            &bytes,
+            route == Some(CART),
+            policy.max_lines,
+        );
         match parsed {
             Ok(value) => Some(value),
             Err(field) => return Ok(super::validation_failed(vec![field])),
@@ -204,45 +303,10 @@ async fn serve(
         )
         .await?
     else {
-        let mut r = StatusCode::UNAUTHORIZED.into_response();
-        r.headers_mut().insert(
-            header::WWW_AUTHENTICATE,
-            header::HeaderValue::from_static(r#"LS-Session realm="ordering""#),
-        );
-        if presented.is_some() {
-            set_cookie(&mut r, &name, "", 0)
-        }
-        return Ok(r);
+        return Ok(unauthorized(&name, presented.is_some()));
     };
-    let mut allowance = None;
     let body = match change {
-        Some(changes::Request::Confirm(rev, version)) => {
-            let (outcome, recorded) =
-                match acceptance::confirm(&mut tx, session.id, rev, version, &policy.rules).await {
-                    Ok(v) => v,
-                    Err(e) => {
-                        tx.rollback().await?;
-                        return reject(e);
-                    }
-                };
-            let body = answer(outcome);
-            if recorded {
-                let Some(addr) = parts
-                    .extensions
-                    .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
-                else {
-                    return Ok(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-                };
-                allowance = policy
-                    .confirmations
-                    .take(addr.ip(), std::time::Instant::now);
-                if allowance.is_none() {
-                    tx.rollback().await?;
-                    return Ok(StatusCode::TOO_MANY_REQUESTS.into_response());
-                }
-            }
-            body
-        }
+        Some(changes::Request::Confirm(..)) => unreachable!("confirmation has its own route"),
         Some(changes::Request::Cart(input)) => {
             let (outcome, revision) =
                 match cart::replace(&mut tx, session.id, input, policy.max_quantity).await {
@@ -298,6 +362,8 @@ async fn serve(
                         Ok(true)=>notices.push(json!({"kind":"allergy_alert","text":"Your order was already placed and has not been changed. The restaurant has been shown your allergy answer. It has not confirmed that it can accommodate it. Please call the restaurant before you collect."})),
                         Ok(false)=>(),Err(e)=>return reject(e)
                     }
+                } else if outcome == "expired" {
+                    notices.push(json!({"kind":"staff_callback","text":"Simulated: staff would be asked to call the customer. Nothing was created."}))
                 } else if outcome == "needs_staff" {
                     notices.push(json!({"kind":"call_restaurant","text":"No order was placed. Please call the restaurant to place this order."}))
                 }
@@ -309,13 +375,7 @@ async fn serve(
             "quote":quote,"problems":problems,"details":details,"last_outcome":last,"notices":notices})
         }
     };
-    if let Err(e) = tx.commit().await {
-        if let Some(ticket) = allowance {
-            let code = e.as_database_error().and_then(|db| db.code());
-            policy.confirmations.failed_commit(ticket, code.as_deref());
-        }
-        return Err(e.into());
-    }
+    tx.commit().await?;
     let mut response = Json(body).into_response();
     if let Some(value) = session.issued {
         *response.status_mut() = StatusCode::CREATED;

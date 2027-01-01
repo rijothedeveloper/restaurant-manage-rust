@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND\n       ((confirmed_contact_number=$3 AND first_confirmed_at>$4) OR\n        (first_confirmed_at IS NULL AND outcome IS NOT NULL AND decided_contact_number=$3 AND decided_at>$4))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0b9a716c9faf78cf59a124f22454aa3e2c4c7aba69b9d8b02fa8b39ec42fed88"
+}

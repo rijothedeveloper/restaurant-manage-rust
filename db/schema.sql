@@ -81,6 +81,21 @@ CREATE FUNCTION public.location_by_code(code text) RETURNS TABLE(location_id uui
 $$;
 
 
+--
+-- Name: overdue_confirmations(interval, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.overdue_confirmations(older_than interval, after uuid) RETURNS TABLE(quote_id uuid, restaurant_id uuid, location_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public'
+    AS $_$
+    SELECT q.id,q.restaurant_id,q.location_id FROM public.quote q
+    WHERE q.status='current' AND q.first_confirmed_at <= statement_timestamp() - $1
+      AND ($2 IS NULL OR q.id > $2)
+    ORDER BY q.id LIMIT 100
+$_$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -435,10 +450,16 @@ CREATE TABLE public.quote (
     outcome_reason text,
     decided_at timestamp with time zone,
     decided_contact_number text,
+    first_confirmed_at timestamp with time zone,
+    confirmed_details_version integer,
+    confirmed_contact_number text,
+    CONSTRAINT confirmation_complete CHECK ((num_nonnulls(first_confirmed_at, confirmed_details_version, confirmed_contact_number) = ANY (ARRAY[0, 3]))),
     CONSTRAINT quote_check CHECK (((taxable_subtotal_cents >= 0) AND (taxable_subtotal_cents <= subtotal_cents))),
     CONSTRAINT quote_check1 CHECK (((total_cents >= 0) AND (total_cents = (subtotal_cents + tax_cents)))),
+    CONSTRAINT quote_confirmed_contact_number_check CHECK ((confirmed_contact_number ~ '^[+]1[2-9][0-9]{2}[2-9][0-9]{6}$'::text)),
+    CONSTRAINT quote_confirmed_details_version_check CHECK ((confirmed_details_version >= 0)),
     CONSTRAINT quote_decided_contact_number_check CHECK ((decided_contact_number ~ '^[+]1[2-9][0-9]{2}[2-9][0-9]{6}$'::text)),
-    CONSTRAINT quote_decision CHECK (((((status = ANY (ARRAY['current'::text, 'superseded'::text])) AND (outcome IS NULL) AND (outcome_reason IS NULL) AND (decided_at IS NULL) AND (decided_contact_number IS NULL)) OR ((decided_at IS NOT NULL) AND (decided_contact_number IS NOT NULL) AND (((status = 'accepted'::text) AND (outcome = 'accepted'::text) AND (outcome_reason IS NULL)) OR ((status = 'not_accepted'::text) AND (((outcome = 'needs_staff'::text) AND (outcome_reason = ANY (ARRAY['allergy'::text, 'item_needs_staff'::text, 'large_order'::text]))) OR ((outcome = 'not_accepted'::text) AND (outcome_reason = ANY (ARRAY['outside_hours'::text, 'no_hours'::text, 'closed_at_pickup'::text])))))))) IS TRUE)),
+    CONSTRAINT quote_decision CHECK (((((status = 'confirmation_expired'::text) AND (outcome = 'expired'::text) AND (outcome_reason IS NULL) AND (decided_at IS NOT NULL) AND (decided_contact_number IS NOT NULL) AND (first_confirmed_at IS NOT NULL)) OR ((status = ANY (ARRAY['current'::text, 'superseded'::text])) AND (outcome IS NULL) AND (outcome_reason IS NULL) AND (decided_at IS NULL) AND (decided_contact_number IS NULL)) OR ((decided_at IS NOT NULL) AND (decided_contact_number IS NOT NULL) AND (((status = 'accepted'::text) AND (outcome = 'accepted'::text) AND (outcome_reason IS NULL)) OR ((status = 'not_accepted'::text) AND (((outcome = 'needs_staff'::text) AND (outcome_reason = ANY (ARRAY['allergy'::text, 'item_needs_staff'::text, 'large_order'::text]))) OR ((outcome = 'not_accepted'::text) AND (outcome_reason = ANY (ARRAY['outside_hours'::text, 'no_hours'::text, 'closed_at_pickup'::text])))))))) IS TRUE)),
     CONSTRAINT quote_preparation_minutes_check CHECK ((preparation_minutes >= 0)),
     CONSTRAINT quote_problems_check CHECK ((jsonb_typeof(problems) = 'array'::text)),
     CONSTRAINT quote_revision_check CHECK ((revision >= 1)),
@@ -858,6 +879,13 @@ ALTER TABLE ONLY public.service_period
 
 
 --
+-- Name: confirmed_count; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX confirmed_count ON public.quote USING btree (location_id, confirmed_contact_number, first_confirmed_at) WHERE (first_confirmed_at IS NOT NULL);
+
+
+--
 -- Name: job_pending; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -897,6 +925,13 @@ CREATE UNIQUE INDEX one_current_quote ON public.quote USING btree (ordering_sess
 --
 
 CREATE UNIQUE INDEX one_size_per_item ON public.item_modifier_group USING btree (restaurant_id, location_id, menu_item_id) WHERE is_size;
+
+
+--
+-- Name: pending_confirmations; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX pending_confirmations ON public.quote USING btree (id) WHERE ((first_confirmed_at IS NOT NULL) AND (status = 'current'::text));
 
 
 --
@@ -1150,6 +1185,13 @@ CREATE POLICY lookup ON public.location FOR SELECT TO ls_resolver USING (true);
 
 
 --
+-- Name: quote lookup; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY lookup ON public.quote FOR SELECT TO ls_resolver USING (true);
+
+
+--
 -- Name: restaurant lookup; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -1366,4 +1408,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('202612290001'),
     ('202612300001'),
     ('202612300002'),
-    ('202612310001');
+    ('202612310001'),
+    ('202612310002');

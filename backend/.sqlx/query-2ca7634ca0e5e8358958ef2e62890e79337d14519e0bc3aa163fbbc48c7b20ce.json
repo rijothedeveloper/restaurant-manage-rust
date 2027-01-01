@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id FROM ordering_session s JOIN quote q ON s.id=q.ordering_session_id AND s.restaurant_id=q.restaurant_id AND s.location_id=q.location_id WHERE q.restaurant_id=$1 AND q.location_id=$2 AND q.id=$3 FOR UPDATE OF s",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "ordering_session",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2ca7634ca0e5e8358958ef2e62890e79337d14519e0bc3aa163fbbc48c7b20ce"
+}

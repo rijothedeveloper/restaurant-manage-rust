@@ -92,3 +92,13 @@ None.
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+
+## Carried from M1-09's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its scope or its status. [M1-09](M1-09-completing-a-confirmation.md) is Approved, by the owner on 2026-12-31, and this applies once it is built.
+
+- **`processing`** means the confirmation is durably recorded and not yet decided. The page asks again with the same request after the `retry_after_seconds` the answer gives, which is 2, and this review decides when it stops asking: a confirmation expires at 120 seconds, and a repeat then answers `expired`.
+- **A 500 or a 503 on C6 is never proof that no confirmation or order exists** (owner, 2026-12-31). The confirmation may have been recorded, and an order may follow. The page never says that no order was placed after one: it asks again with the same request, and reads C7, and the answer it then gets is the truth.
+- **A retry is the same request:** the same session, by its credential, and the same revision and details version. The page adds no key of its own. M1-09's table "What each answer of C6 means" has the five states, and this task's page keeps them apart.
+- **`expired`** is final for that revision. The page says that no order was placed and offers to review the order, which sends the cart again and makes a new revision.
+- **This task is the first to observe a confirmation in a browser,** with its preliminary request, by M1-08's decision Q7.

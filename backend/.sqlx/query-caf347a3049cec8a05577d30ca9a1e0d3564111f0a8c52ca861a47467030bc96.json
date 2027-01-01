@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE quote SET status='not_accepted',outcome='needs_staff',outcome_reason='allergy',decided_at=$4,decided_contact_number=$5 WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "caf347a3049cec8a05577d30ca9a1e0d3564111f0a8c52ca861a47467030bc96"
+}

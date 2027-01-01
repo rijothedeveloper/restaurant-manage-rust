@@ -99,6 +99,7 @@ fn error(status: StatusCode, id: &str, fields: Vec<Field>) -> Response {
 use crate::jobs::Runner;
 
 async fn tick(
+    sweep: Arc<crate::ordering::recovery::Sweep>,
     runner: Arc<Runner>,
     secret: Option<[u8; 64]>,
     headers: axum::http::HeaderMap,
@@ -121,8 +122,21 @@ async fn tick(
         )
             .into_response();
     }
-    match runner.tick().await {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+    let pass = runner.tick().await;
+    let result = if runner.registered(crate::ordering::recovery::KIND)
+        && !pass.as_ref().is_err_and(|e| e.unavailable())
+    {
+        tokio::select! {
+            biased;
+            _=runner.stopped()=>Ok(true),
+            result=sweep.run()=>result,
+        }
+    } else {
+        Ok(true)
+    };
+    match pass.and(result) {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         Err(e) => e.into_response(),
     }
 }
@@ -338,13 +352,14 @@ pub fn router(
         .merge(ordering)
         .method_not_allowed_fallback(not_found)
         .layer(middleware::from_fn_with_state(limit, limit::check));
+    let sweep = Arc::new(crate::ordering::recovery::Sweep::new(db.clone(), cfg));
     let secret = cfg.tick_secret;
     let check = runner.clone();
     let app = Router::new()
         .route("/health", get(move |db| health(db, check)))
         .route(
             "/internal/tick",
-            axum::routing::post(move |headers| tick(runner, secret, headers)),
+            axum::routing::post(move |headers| tick(sweep, runner, secret, headers)),
         )
         .merge(public)
         .merge(sessions::routes(cfg))

@@ -102,3 +102,11 @@ For this task's pre-implementation review. Nothing here changes its status.
 - **`confirm_order` calls M1-08's acceptance,** with M1-09's durable confirmation around it. It adds no rule of its own, and its outcomes are C6's.
 - **The large-order check uses the food subtotal before tax,** on the telephone as on the web (owner, 2026-12-31).
 - **M1-03's deferred finding O1,** the public menu's filter and the read of the current moment in the HTTP module, was not needed by M1-08 and returns here, if `find-items` needs the shared logic.
+
+## Carried from M1-09's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its status. [M1-09](M1-09-completing-a-confirmation.md) is Approved, by the owner on 2026-12-31, and this applies once it is built.
+
+- **`confirm_order` calls one function in `ordering`** that makes the record, the attempt and the response budget, and knows nothing of HTTP. The caller supplies the deadline and takes the address's allowance, and this review decides what stands for the address on a call.
+- **`still_placing_order` is M1-09's `processing`:** the confirmation is durably recorded and not yet decided. A dropped call after it changes nothing: the job completes the confirmation, or it expires at 120 seconds.
+- **The kitchen note's check** takes its place in M1-09's attempt, after the expiry and the details comparison and with M1-08's step 5.

@@ -542,3 +542,37 @@ async fn commit_crossing_pass_deadline_runs_only_the_committed_job() {
     assert_eq!(runs.load(SeqCst), 2);
     state(&r, later, "done", 1, None).await;
 }
+
+#[tokio::test]
+async fn stale_finder_and_late_failure_respect_the_fifth_claim() {
+    let copy = seeded().await;
+    let first = one(&copy.config(), |_| async { Ok(()) });
+    let second = one(&copy.config(), |_| async { Ok(()) });
+    let id = add(&first, "known").await;
+    copy.fixture("update job set attempts=4").await;
+    let due = second.find().await.unwrap().pop().unwrap();
+    let claim = first.claim(&due, scheduled_pass()).await.unwrap().unwrap();
+    assert!(
+        second
+            .claim(&due, scheduled_pass())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let a = row(&first, id).await;
+    assert_eq!(a.get::<i32, _>("attempts"), 5);
+    assert_eq!(a.get::<&str, _>("status"), "pending");
+    assert_eq!(a.get::<Option<&str>, _>("error_note"), None);
+    assert_eq!(row(&first, id).await.get::<Uuid, _>("claim_id"), claim.id);
+    expire(&first, id).await;
+    let problem = Problem {
+        kind: "error",
+        detail: "cannot_decide".into(),
+    };
+    assert!(!first.record(&due, &claim, Some(&problem)).await.unwrap());
+    let a = row(&first, id).await;
+    assert_eq!(a.get::<i32, _>("attempts"), 5);
+    assert_eq!(a.get::<&str, _>("status"), "pending");
+    assert_eq!(a.get::<Option<&str>, _>("error_note"), None);
+    assert_eq!(row(&first, id).await.get::<Uuid, _>("claim_id"), claim.id);
+}

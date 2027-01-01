@@ -316,3 +316,175 @@ async fn abandoned_begin() {
     }
     panic!("begin never completed")
 }
+
+#[tokio::test]
+async fn protected_checks_each_physical_session_and_discards_cut_or_incompatible_sessions() {
+    use tokio::time::{Duration, Instant};
+    let (copy, db) = database().await;
+    let mut observer = copy.app().await;
+    let mut old = clean(&db).await;
+    for mode in [
+        "commit",
+        "rollback",
+        "commit",
+        "incompatible",
+        "cut",
+        "commit",
+    ] {
+        let deadline = Instant::now() + Duration::from_millis(250);
+        if mode == "incompatible" {
+            sqlx::query("set transaction_timeout='1min'")
+                .execute(&db.pool)
+                .await
+                .unwrap();
+            let e = db.protected(A, MAIN, deadline).await.err().unwrap();
+            assert!(e.unavailable());
+            assert_eq!(e.detail(), "timeout_setting");
+        } else {
+            let mut t = db.protected(A, MAIN, deadline).await.unwrap();
+            assert_eq!(pid(t.connection()).await, old);
+            visible(t.connection(), Some(A)).await;
+            match mode {
+                "commit" => t.commit().await.unwrap(),
+                "rollback" => t.rollback().await.unwrap(),
+                _ => {
+                    let e = sqlx::query("select pg_sleep(3)")
+                        .execute(t.connection())
+                        .await
+                        .unwrap_err();
+                    assert_eq!(
+                        e.as_database_error().unwrap().code().as_deref(),
+                        Some("25P04")
+                    );
+                }
+            }
+        }
+        let next = clean(&db).await;
+        assert_eq!(db.pool.size(), 1);
+        assert_eq!(
+            sqlx::query_scalar::<_, String>("show transaction_timeout")
+                .fetch_one(&db.pool)
+                .await
+                .unwrap(),
+            "0"
+        );
+        assert_eq!(old != next, matches!(mode, "incompatible" | "cut"));
+        if old != next {
+            tokio::time::timeout(Duration::from_secs(2), async {
+                while sqlx::query_scalar::<_, bool>(
+                    "select exists(select from pg_stat_activity where pid=$1)",
+                )
+                .bind(old)
+                .fetch_one(&mut observer)
+                .await
+                .unwrap()
+                {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .unwrap();
+        }
+        old = next;
+    }
+}
+
+#[tokio::test]
+async fn overdue_pool_wait_is_unavailable() {
+    let copy = seeded().await;
+    let mut cfg = copy.config();
+    cfg.pool_max = 1;
+    cfg.acquire_timeout = std::time::Duration::from_millis(500);
+    let db = Database::new(&cfg, MIGRATIONS);
+    let held = db.pool.acquire().await.unwrap();
+    let error = db
+        .overdue(cfg.confirmation_expiry, None)
+        .await
+        .err()
+        .unwrap();
+    assert!(error.unavailable());
+    assert_eq!(error.detail(), "pool_timeout");
+    drop(held);
+    assert!(
+        db.overdue(cfg.confirmation_expiry, None)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn sweep_find_deadline_is_unavailable() {
+    let (copy, db) = database().await;
+    let mut cfg = copy.config();
+    cfg.sweep_limit = std::time::Duration::from_millis(200);
+    let held = db.pool.acquire().await.unwrap();
+    let sweep = crate::ordering::recovery::Sweep::new(db, &cfg);
+    let error = tokio::time::timeout(std::time::Duration::from_secs(1), sweep.run())
+        .await
+        .unwrap()
+        .unwrap_err();
+    assert!(error.unavailable());
+    assert_eq!(error.detail(), "pool_timeout");
+    drop(held);
+    assert!(sweep.run().await.unwrap());
+}
+
+#[tokio::test]
+async fn protected_pool_wait_uses_remaining_deadline() {
+    use tokio::time::{Duration, Instant};
+    let (_copy, db) = database().await;
+    let mut held = db.pool.acquire().await.unwrap();
+    let original = pid(&mut held).await;
+    let start = Instant::now();
+    let budget = Duration::from_millis(250);
+    let error = db.protected(A, MAIN, start + budget).await.err().unwrap();
+    // Allow 250 ms of scheduling margin, well below the pool's three seconds.
+    assert!((budget..budget + Duration::from_millis(250)).contains(&start.elapsed()));
+    assert!(error.unavailable());
+    assert_eq!(error.detail(), "pool_timeout");
+    drop(held);
+    assert_eq!(clean(&db).await, original);
+}
+
+#[test]
+fn incompatible_detail_is_unavailable_only() {
+    for (detail, unavailable, expected) in [
+        ("timeout_setting", true, "timeout_setting"),
+        ("timeout_setting", false, "none"),
+        ("timeout_setting=1", true, "none"),
+    ] {
+        assert_eq!(
+            super::DbFailure {
+                unavailable,
+                detail: detail.into()
+            }
+            .detail(),
+            expected
+        );
+    }
+}
+
+#[tokio::test]
+async fn late_successful_commit_is_unknown_and_discards_the_session() {
+    use tokio::time::{Duration, Instant};
+    let (_copy, db) = database().await;
+    for late in [false, true] {
+        let old = clean(&db).await;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let tx = db.protected(A, MAIN, deadline).await.unwrap();
+        let super::Transaction::Protected(mut guard) = tx.tx else {
+            unreachable!()
+        };
+        // Complete a real commit, then model the response timer expiring
+        // before its successful result is observed. No timing race or sleep.
+        let result = guard.execute(true).await;
+        assert!(result.is_ok());
+        let observed = guard.classify_commit(result, if late { Instant::now() } else { deadline });
+        assert!(matches!(
+            (late, observed),
+            (true, super::Commit::Unknown) | (false, super::Commit::Complete(Ok(())))
+        ));
+        assert_eq!(clean(&db).await != old, late);
+    }
+}

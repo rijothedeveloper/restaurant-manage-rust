@@ -59,7 +59,7 @@ impl Limit {
             self.refund(ticket, Instant::now());
         }
     }
-    fn refund(&self, ticket: Allowance, now: Instant) {
+    pub(super) fn refund(&self, ticket: Allowance, now: Instant) {
         let mut table = self.table.lock().unwrap();
         if let Some((end, count)) = table.counts.get_mut(&ticket.ip)
             && *end == ticket.end
@@ -130,7 +130,18 @@ impl Limit {
     }
 }
 
-pub(super) async fn check(State(limit): State<Arc<Limit>>, req: Request, next: Next) -> Response {
+pub(super) async fn check(
+    State(limit): State<Arc<Limit>>,
+    mut req: Request,
+    next: Next,
+) -> Response {
+    if req
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .is_some_and(|p| p.as_str() == super::sessions::CONFIRM)
+    {
+        req.extensions_mut().insert(tokio::time::Instant::now());
+    }
     let Some(ConnectInfo(addr)) = req.extensions().get::<ConnectInfo<SocketAddr>>() else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };

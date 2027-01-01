@@ -21,6 +21,11 @@ pub struct Config {
     pub session_rate_limit_window: Duration,
     pub confirmation_address_limit: u32,
     pub confirmation_number_limit: i64,
+    pub confirmation_budget: Duration,
+    pub confirmation_expiry: Duration,
+    pub confirmation_retry_seconds: u32,
+    pub sweep_limit: Duration,
+    pub confirmation_grace: Duration,
     pub confirmation_window: Duration,
     pub cart_max_lines: usize,
     pub cart_line_max_quantity: i64,
@@ -166,6 +171,17 @@ impl Config {
             )?),
             confirmation_address_limit: number("CONFIRMATION_ADDRESS_LIMIT", 10, 100_000)? as u32,
             confirmation_number_limit: number("CONFIRMATION_NUMBER_LIMIT", 5, 100_000)? as i64,
+            confirmation_budget: {
+                let ms = number("CONFIRMATION_RESPONSE_BUDGET_MS", 3000, 60000)?;
+                if ms < 100 {
+                    return Err(Invalid("CONFIRMATION_RESPONSE_BUDGET_MS"));
+                }
+                Duration::from_millis(ms)
+            },
+            confirmation_expiry: Duration::from_secs(120),
+            confirmation_retry_seconds: 2,
+            sweep_limit: Duration::from_secs(30),
+            confirmation_grace: Duration::from_millis(250),
             confirmation_window: Duration::from_millis(number(
                 "CONFIRMATION_LIMIT_WINDOW_MS",
                 600_000,
@@ -424,4 +440,38 @@ fn session_bounds() {
         }
         assert_eq!(parse(k, "bad").err().unwrap().0, k);
     }
+}
+
+#[test]
+fn confirmation_setting_ranges_and_defaults() {
+    let parse = |key: &str, value: &str| {
+        Config::parse(|k| {
+            Ok(match k {
+                "APP_ENV" => Some("local".into()),
+                "PRIVATE_LINK_KEY" => Some("0".repeat(64)),
+                "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example".into()),
+                n if n == key => Some(value.to_owned()),
+                _ => None,
+            })
+        })
+    };
+    for (name, max) in [
+        ("CONFIRMATION_NUMBER_LIMIT", 100000),
+        ("CONFIRMATION_ADDRESS_LIMIT", 100000),
+        ("CONFIRMATION_LIMIT_WINDOW_MS", 3600000),
+        ("CONFIRMATION_RESPONSE_BUDGET_MS", 60000),
+    ] {
+        for v in [0, max + 1] {
+            assert_eq!(parse(name, &v.to_string()).err().unwrap().0, name)
+        }
+        assert!(parse(name, &max.to_string()).is_ok());
+    }
+    assert!(parse("CONFIRMATION_RESPONSE_BUDGET_MS", "99").is_err());
+    assert!(parse("CONFIRMATION_RESPONSE_BUDGET_MS", "100").is_ok());
+    let c = parse("", "").unwrap();
+    assert_eq!(c.confirmation_budget, Duration::from_secs(3));
+    assert_eq!(c.confirmation_grace, Duration::from_millis(250));
+    assert_eq!(c.confirmation_expiry, Duration::from_secs(120));
+    assert_eq!(c.sweep_limit, Duration::from_secs(30));
+    assert_eq!(c.confirmation_retry_seconds, 2);
 }

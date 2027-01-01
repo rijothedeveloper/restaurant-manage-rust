@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status,outcome,outcome_reason,first_confirmed_at,confirmed_details_version,confirmed_contact_number FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "outcome",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "outcome_reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "outcome_reason"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "first_confirmed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "first_confirmed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "confirmed_details_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "confirmed_details_version"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "confirmed_contact_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "confirmed_contact_number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "8d162cf567122cbf473ae02a7788c4752f167b114f26b8313c7f92410aa848cf"
+}
