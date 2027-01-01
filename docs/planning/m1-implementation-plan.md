@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24, and merged into `main` that day. **M1-04 is Completed,** accepted by the owner on 2026-12-26. **M1-19, added on 2026-12-27, is Completed,** accepted by the owner on 2026-12-28. **M1-05 is Completed,** accepted by the owner on 2026-12-28 and merged into `main` that day. **M1-06 is Approved,** by the owner on 2026-12-28. **It was paused:** its first feasibility check stopped the work that day, and the owner added **M1-25,** trusted local HTTPS and development domains, which runs before it and which the owner **approved** that day. **M1-25 is Completed,** accepted by the owner on 2026-12-29 and merged into `main` that day by pull request 6. **The owner then lifted M1-06's pause,** and its implementation has not begun. **M1-26,** local database destination safety, was added on 2026-12-29, **approved by the owner that day,** and ran immediately before M1-06. **M1-26 is Completed,** accepted by the owner on 2026-12-29 and merged into `main` that day by pull request 7. M1-06's prerequisites were met. **M1-06 is Completed,** accepted by the owner on 2026-12-29 and merged into `main` that day by pull request 8. **M1-07 is Completed,** accepted by the owner on 2026-12-31. **M1-08 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. On 2026-12-28 the owner split M1-06 in two, which added **M1-23,** which the owner **approved on 2026-12-29** after its pre-implementation review. **M1-23 is Completed,** accepted by the owner on 2026-12-30. Later that day the owner added **M1-24,** customer data retention and deletion, Draft, which must be complete before any real customer's data is processed. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18, M1-03, M1-04, M1-19 and M1-05 have been built and run. **M1-08 was reviewed and rewritten on 2026-12-31,** with the owner's decisions of that day, and **approved by the owner that day:** section 13 records it. **M1-08 is Completed,** accepted by the owner on 2026-12-31. **M1-09 is Approved,** by the owner on 2026-12-31, after its review, its rewrite and two independent rechecks. **M1-09 is Completed,** accepted by the owner on 2027-01-01.
+Status: Phase 2E in progress, authorized by the owner on 2026-12-21 for planning and task specification only. The owner approved this plan on 2026-12-21, with the decisions section 12 records. **M1-01 is Completed,** accepted by the owner on 2026-12-21. **M1-02 is Completed,** accepted by the owner on 2026-12-22. **M1-18 is Completed,** accepted by the owner on 2026-12-24. **M1-03 is Completed,** accepted by the owner on 2026-12-24, and merged into `main` that day. **M1-04 is Completed,** accepted by the owner on 2026-12-26. **M1-19, added on 2026-12-27, is Completed,** accepted by the owner on 2026-12-28. **M1-05 is Completed,** accepted by the owner on 2026-12-28 and merged into `main` that day. **M1-06 is Approved,** by the owner on 2026-12-28. **It was paused:** its first feasibility check stopped the work that day, and the owner added **M1-25,** trusted local HTTPS and development domains, which runs before it and which the owner **approved** that day. **M1-25 is Completed,** accepted by the owner on 2026-12-29 and merged into `main` that day by pull request 6. **The owner then lifted M1-06's pause,** and its implementation has not begun. **M1-26,** local database destination safety, was added on 2026-12-29, **approved by the owner that day,** and ran immediately before M1-06. **M1-26 is Completed,** accepted by the owner on 2026-12-29 and merged into `main` that day by pull request 7. M1-06's prerequisites were met. **M1-06 is Completed,** accepted by the owner on 2026-12-29 and merged into `main` that day by pull request 8. **M1-07 is Completed,** accepted by the owner on 2026-12-31. **M1-08 to M1-17 are Draft,** and each needs the owner's approval before it is implemented. On 2026-12-28 the owner split M1-06 in two, which added **M1-23,** which the owner **approved on 2026-12-29** after its pre-implementation review. **M1-23 is Completed,** accepted by the owner on 2026-12-30. Later that day the owner added **M1-24,** customer data retention and deletion, Draft, which must be complete before any real customer's data is processed. P-8 is approved for M1-01, and on 2026-12-22 for the parts M1-18 and M1-03 use, and P-9 is deferred. On 2026-12-22 the owner split M1-03 in two, which added M1-18. M1-18 was independently reviewed three times on 2026-12-23, corrected with the owner's decisions and then approved, which section 13 records. The owner revised P-14 on 2026-12-21. M1-01, M1-02, M1-18, M1-03, M1-04, M1-19 and M1-05 have been built and run. **M1-08 was reviewed and rewritten on 2026-12-31,** with the owner's decisions of that day, and **approved by the owner that day:** section 13 records it. **M1-08 is Completed,** accepted by the owner on 2026-12-31. **M1-09 is Approved,** by the owner on 2026-12-31, after its review, its rewrite and two independent rechecks. **M1-09 is Completed,** accepted by the owner on 2027-01-01. **M1-10 was reviewed on 2027-01-01, and the owner split it:** M1-27 is new and comes first, M1-10 is the page, and both were rewritten. **M1-27 was approved by the owner on 2027-01-01.** M1-10 is Draft, awaiting the owner's approval of its visual mockups. Section 13 records it.
 
 ## How to read this document
 
@@ -87,7 +87,7 @@ The approved documents leave some M1 details open, or state them in two places w
 | What `incomplete` says is missing | One or more of `cart`, `allergy_answer`, `pickup_name`, `contact_number`, `cart_problem`, in that order. Approved by the owner on 2026-12-31, with task M1-08 |
 | Reasons a location cannot take an order now, in C1 | `outside_hours`, with the next ordering start. `no_hours`. Approved on 2026-12-22 |
 | C1's own `notices` | An empty list in M1 (approved on 2026-12-22). It is the location's notices, and is a different thing from the session's `notices` below |
-| The session's `notices` list | The field exists, empty, from M1-06. Each entry has a `kind` and display `text`. Kinds: `call_restaurant` after `needs_staff`, from M1-08; `allergy_alert` after an allergy disclosed after acceptance, from M1-08; `staff_callback` after `expired`, from M1-09; `acceptance_text`, from M1-14. C8 carries it from M1-10. The poll carries, from M1-11, the notices of its location's active orders, and of confirmations refused or expired in the last 30 minutes, and the order screen shows them. `allergy_alert` is worded for the customer and is left out of the poll: staff see the flag on the order instead |
+| The session's `notices` list | The field exists, empty, from M1-06. Each entry has a `kind` and display `text`. Kinds: `call_restaurant` after `needs_staff`, from M1-08; `allergy_alert` after an allergy disclosed after acceptance, from M1-08; `staff_callback` after `expired`, from M1-09; `acceptance_text`, from M1-14. C8 carries `call_restaurant` and `staff_callback` from M1-27, and nothing that depends on an allergy: a notice present only when an allergy was disclosed would disclose it, so the tracking view shows the same general guidance on every order (owner, 2027-01-01). The poll carries, from M1-11, the notices of its location's active orders, and of confirmations refused or expired in the last 30 minutes, and the order screen shows them. `allergy_alert` is worded for the customer and is left out of the poll: staff see the flag on the order instead |
 | An order's `flags` in the poll | Empty, or one entry of the kind `allergy` with the time it was raised, when an allergy was disclosed after acceptance. It has no identifier and cannot be resolved in M1 |
 | Extra fields in the poll | At the top, `location`, with its public `code` and `name`, so that the screen can read the menu after a reload. On an order: `contact_number`, `kitchen_note`, `pickup_at`, and `alert_step`: 0 while the alert is `new`, then 1, 2 and so on, one for each minute it stays unacknowledged. The screen sounds once for each step |
 | The poll's `ordering` in M1 | `state` is `automatic`. `rush` is `normal`. `banner` is null, or `screen_not_ready` when `ready` is false |
@@ -160,7 +160,7 @@ The address is the connection's own. No forwarded header is read in M1. How the 
 | A confirmation answered `processing` | After 3 seconds without an outcome. `retry_after_seconds` is 2. **Decided by the owner on 2026-12-31, for M1-09:** the 3 seconds are a response budget from the request's arrival, with the wait for a connection and every lock wait inside it; `processing` is answered only when the confirmation is durably recorded and the decision is still pending; before that a deadline is a retryable 503. The budget is the environment setting `CONFIRMATION_RESPONSE_BUDGET_MS`, and the 120 seconds and the 2 are configuration fields. Task M1-09, which the owner approved that day, has the rules |
 | Pickup minutes on acknowledge | 5 to 180. Counted from the moment of acknowledgement. Without it, the pickup time is the one the quote promised |
 | The screen's choices of minutes | 10, 15, 20, 30, 45 |
-| The confirmation page reading its order again | Every 10 seconds |
+| The confirmation page reading its order again | Every 30 seconds, ending after 2 hours, with backing off after a failure and a pause while the page is hidden. **Accepted by the owner on 2027-01-01 as a design direction,** with task M1-10, which holds the rule and is Draft. It was "every 10 seconds" |
 | A device's stored contact times | Each written at most once in ten seconds (data design D-18) |
 
 **Wording fixed for M1.** Provisional copy, for the owner to change (P-10, approved as provisional).
@@ -387,7 +387,8 @@ Eighteen tasks of the local milestone, three added on 2026-12-27, and two added 
 | M1-07 | Durable jobs. By the owner's sequence of 2026-12-28 it follows M1-22, and uses its tooling. Approved by the owner on 2026-12-30, and Completed, accepted by the owner on 2026-12-31 | 02 | `job` | H6 |
 | M1-08 | Confirmation and acceptance. Rewritten on 2026-12-31 as synchronous acceptance, Approved by the owner that day, and Completed, accepted by the owner on 2026-12-31 | 23, 07 | `customer_order`, `order_line`, `order_event`, `location_ordering_state`, and the recorded outcome on `quote` | C6 |
 | M1-09 | Completing a confirmation: the record, the job and the 120-second limit. Rewritten on 2026-12-31, Approved by the owner that day, and Completed, accepted by the owner on 2027-01-01 | 08 | No table. Three columns and a status on `quote`, and one lookup function for the expiry sweep | C6 `processing`, `expired` |
-| M1-10 | Web ordering flow and the confirmation page | 04, 09 | None | C8 |
+| M1-27 | Order tracking, the private link and what the ordering page needs. Added on 2027-01-01, from the split of M1-10. It runs here, before M1-10. Approved by the owner on 2027-01-01 | 09 | None | C8 |
+| M1-10 | Web ordering flow and the confirmation page. Rewritten on 2027-01-01 as the page alone. Draft | 04, 09, 27 | None | None of its own: the page uses C1 to C8 |
 | M1-11 | Device pairing and the order screen's state | 09 | `device`, `audit_event` | S1, S2 |
 | M1-12 | Order lifecycle and sold-out | 11 | None | S3, S4, S5, S10 |
 | M1-13 | Order screen | 10, 12 | None | |
@@ -407,7 +408,7 @@ Eighteen tasks of the local milestone, three added on 2026-12-27, and two added 
 
 **Critical path:** 01, 02, 18, and then every task from 03 to 13, in order, with 07 needed before 08. From 2026-12-28, M1-25 comes before 06, M1-23 follows 06, and M1-22 runs between 23 and 07, so all three are on this path. From 2026-12-29, M1-26 comes immediately before 06. The telephone tasks, 15 and 16, need 23, 07 and 09 to be built, and 13 for the owner to see the order arrive. Task 14 needs the confirmation page and the poll, so it follows 11.
 
-**One task is large, and is reviewed in two parts under one approval.** M1-10: the tracking request first, then the page. Each part is reviewed and committed before the next begins. M1-06 was the other. On 2026-12-28 the owner made its two parts two independent tasks, M1-06 and M1-23, each with its own approval, review, acceptance and pull request.
+**No task is reviewed in two parts under one approval any more.** M1-10 was to be: the tracking request first, then the page. On 2027-01-01 the owner made its two parts two independent tasks, M1-27 and M1-10, each with its own approval, review, acceptance and pull request. M1-06 was the other. On 2026-12-28 the owner made its two parts two independent tasks, M1-06 and M1-23, each with its own approval, review, acceptance and pull request.
 
 **Checkpoints.** Each is the earliest point at which the owner can do the thing on the owner's own computer.
 
@@ -459,7 +460,7 @@ All 21 M1 requests.
 | C5 details | 23 | S5 collect | 12 |
 | C6 confirmation | 08, completed in 09 | S10 item availability | 12 |
 | C7 read the session | 06, and 23 for the quote and details | V1 `find_items` | 16 |
-| C8 tracking | 10 | V2 `price_cart` | 16 |
+| C8 tracking | 27 | V2 `price_cart` | 16 |
 | H1 call start | 15 | V3 `set_order_details` | 16 |
 | H2 call events | 15 | V4 `confirm_order` | 16 |
 | H6 scheduled call | 07 | | |
@@ -481,7 +482,7 @@ Every control the security design lists for M1, with its task. Its section E and
 | A limit on confirmations, for an address and for a contact number | 08 |
 | Lengths and types of every input checked on the server, and free text stored and shown as text, never interpreted | Each task that takes input |
 | The customer session's lifetime: 2 hours without use, 24 hours at most | 06 |
-| The private link's lifetime: until the order is resolved and 14 days more, never over 60 days | 10 |
+| The private link's lifetime: never over 60 days after the order's business date, and 168 hours for a session with no order, in 27. Until the order is resolved and 14 days more, in 12 | 27, 12 |
 | A pairing code: one use, ten minutes, five attempts | 11 |
 | A device credential: ends after 30 days without contact, and at once when revoked | 11 |
 | A provider's notification: its signature, a five-minute limit, and its identifier seen once | 15 |
@@ -604,7 +605,8 @@ The delivery plan estimated M1 at 180, 280 and 420 founder hours, before any arc
 | M1-07 Durable jobs | 8 | 10 to 14 |
 | M1-08 Confirmation and acceptance | 15 | 14 to 20 |
 | M1-09 Completing a confirmation | 16 to 20 | 18 to 26 |
-| M1-10 Web ordering flow and the confirmation page | 16 | 5 |
+| M1-27 Order tracking, added on 2027-01-01 from the split of M1-10, which runs before it. **Accepted as provisional on 2027-01-01** | 10 to 12 | 12 to 16 |
+| M1-10 Web ordering flow and the confirmation page. **Accepted as provisional on 2027-01-01:** 20 to 26, and 24 to 36. The totals still use the figures here | 16 | 5 |
 | M1-11 Device pairing and the order screen's state | 12 | 3 |
 | M1-12 Order lifecycle and sold-out | 10 | 3 |
 | M1-13 Order screen | 13 | 4 |
@@ -2286,3 +2288,81 @@ The task's "Completion" holds the record. What changes the plan is here.
 **The settings a development command accepts are now twenty-eight,** with `CONFIRMATION_RESPONSE_BUDGET_MS`. **The operational log events are seven,** with `sweep_failed`, and a failure line may give the detail `timeout_setting`: section 2's table has both. No dependency, crate feature or lock file changed.
 
 **M1-10 is next in the owner's sequence, and stays Draft.** Its pre-implementation review comes first. M1-11 to M1-17 and M1-24 stay Draft.
+
+### M1-10 reviewed and split on 2027-01-01
+
+**Reviewed.** The pre-implementation review, with the `architecture-reviewer`, returned "changes required before approval": five blockers and seven required corrections, none Critical, and no fault in the design. The file was still the early outline, and predated the decisions made with M1-06, M1-08 and M1-09.
+
+| Finding | Resolved by |
+|---|---|
+| B1 The tracking request had no contract, and the cross-origin layer would refuse its header | M1-27, "Exact values" and "Cross-origin, caching and the limit" |
+| B2 "Resolved, and 14 days more" cannot be built before an order has a time of collection | M1-27 builds the 168 hours and the 60 days. M1-12 carries the other rule, by name |
+| B3 Automatic repeats contradicted M1-04's rule and had no bound | M1-10, "Confirmation" and "Automatic requests: the amendment to M1-04's rule" |
+| B4 A page could not send again the cart it was given | `option_ids` on every returned quote line, in M1-27 |
+| B5 "Two parts under one approval" no longer fits one verification of one tree | The split |
+| C1 to C7 Isolation and privacy tests, the limiter, routing, the screens, verification, the measurement, stale text | The two rewritten files, each with its criteria, failure scenarios, feasibility checks, faults, permitted files and what each demonstration depends on |
+
+**Decided by the owner on 2027-01-01:**
+
+| # | Decision |
+|---|---|
+| 1 | **M1-10 is split.** M1-27 is new: the tracking request, the private link's authorization, the page's address, the cart's restoration fields and the backend's contract changes. M1-10 keeps the customer's ordering experience and checkpoint C. Each follows the whole workflow, with its own approval, verification, acceptance and pull request |
+| 2 | **Privacy.** Through a private link a notice that concerns an allergy is in neutral wording, and the complete warning stays in the customer's own session. A link never shows an allergy reason, a contact detail or other personal information it does not need |
+| 3 | **Confirmation and recovery.** Automatic repeats stop 120 seconds after the customer's own press. `processing` is told apart from a result that is not known. No automatic request may start an order that was not already recorded. Reload, navigation, reopening, several tabs, recovery from being offline and the end of the retries are defined. M1-09's guarantees are preserved, and any amendment is identified separately |
+| 4 | **Rate limits.** The tracking request uses the public counter, provisionally. M1-10 measures ordering and tracking traffic for 1, 5, 10, 20 and 50 customers behind one address, bounds and backs off its reading, pauses it while the page is hidden, and recommends final limits before any production deployment |
+| 5 | **The link's limits** are configuration fields, with no new environment name. The 168 hours are kept exactly. The 60 days have a precise boundary in the location's time zone. "Resolved, and 14 days more" is carried into M1-12 |
+| 6 | **Cart restoration.** Returned quote lines carry their option identifiers, the backend stays the authority, and nothing sensitive is kept in the browser's storage |
+| 7 | **A second order.** A customer is not assumed to wait for a session to end. Starting another order is evaluated, with its security, its cost and its placement, before any scope is added |
+| 8 | **The page's design.** The owner approves visual mockups before any frontend implementation: mobile-first, modern, accessible, restaurant-branded and made for a quick checkout |
+| 9 | **Testing.** The first task keeps the baseline of 345 tests, and the second inherits the first's. Each file defines its permitted files, inherited changes, feasibility checks, criteria, failure scenarios, faults and evidence dependencies. The independent gate of checkpoint C is kept |
+| 10 | The two Draft specifications are rewritten and the documents aligned, with an independent recheck. Neither task is approved, and nothing is implemented, staged or committed |
+
+**Identified for the owner's approval, and not decided:** four amendments to what completed tasks fixed, in M1-27, each additive: a `pending_confirmation` field on C3 and C7; `option_ids` on quote lines, which decision 6 already asks for; one more permitted preliminary request; and verifying a link's hash before anything is read from the database. **Evaluated, and not in scope:** starting another order. **Open:** what "restaurant-branded" means while no logo or colour is stored; the two estimates; and the mockups themselves.
+
+**Estimates, proposed and not accepted.** M1-27: founder 10 to 12 hours, Codex 12 to 16, review 3 to 4. M1-10: founder 20 to 26, Codex 24 to 36, review 6 to 8, with the mockups' review inside the founder's hours. Section 10's totals are unchanged until the owner accepts them.
+
+**Documents aligned with it:** the task M1-12, which carries the second limit on an order's link; this plan's section 2, section 7, section 8's coverage and section 10; the interface design and the security design, each with a dated note; `README.md`; and `HANDOFF.md`.
+
+**Rechecked independently that day, twice,** by the `architecture-reviewer`. The first recheck found M1-27 ready with minor clarifications and M1-10 in need of changes, on fourteen findings, two of them High and both in M1-10: what the page said when a session ended, and a refused order with no way to try again. All fourteen were corrected, and the page was made simpler where the reviewer showed how: one interval for reading an order again, no history entries for the steps, and fewer fault demonstrations. A narrow verification then found the fourteen resolved, and five further points of a sentence each, two of them to be made before approval. Those were corrected in the reviewer's own wording, and have not themselves been reviewed again. Its verdict on each task was "ready with minor clarifications", with M1-10 not approvable for implementation until the mockups are approved.
+
+**Decided later on 2027-01-01,** as design directions that are final when the owner approves each task. The two task files hold the text, as T10 to T13 and W11 to W19.
+
+| # | The owner's decision |
+|---|---|
+| 1 | The four amendments of M1-27 are accepted: `pending_confirmation`, `option_ids`, one more permitted preliminary request, and a link's hash verified before anything is read |
+| 2 | Starting another order is deferred to M2, with the unpaid-order safeguard (requirement C12) |
+| 3 | A restaurant's identity is what M1 holds. Logos, colours and further customisation are deferred |
+| 4 | An order is read again every 30 seconds, with a control to refresh by hand, bounded reading, recovery from being offline and a pause while the page is hidden |
+| 5 | The revised estimates are accepted as provisional. The shared examples and the traffic measurement for 1, 5, 10, 20 and 50 customers are kept |
+| 6 | **One menu.** The menu a customer browses is the menu a customer orders from, at `/o/{code}`. The order's steps are at `/o/{code}/order` |
+| 7 | **The browser's Back control moves between the steps,** with the cart kept and nothing sent again |
+| 8 | **A private link carries nothing that depends on an allergy,** which replaces decision 2's neutral notice: every tracking view shows the same general guidance to contact the restaurant |
+| 9 | **The customer's press is not the backend's first recording.** Only the tab that took the press repeats a confirmation, inside 120 seconds of that press. A reload begins no window. A page that cannot establish which confirmation it sees, or how much time is left, only reads. No order is said to have failed without proof |
+| 10 | The visual mockups are made as an interactive prototype, at a phone's and a desktop's width, outside the application's code |
+
+**What those decisions changed in the design.** The ordering view reads the session once when it loads, with C7, and starts one, with C3, only when a cart is first changed, so that a person who only reads the menu has no session. The checkout's steps and an open item are entries in the browser's history, and the session, never the entry, decides what an entry shows. M1-04's inherited assertions that list the menu's requests gain that one read, and M1-10 names them. **Put to the owner with the prototype, and not decided:** whether an item's own view replaces the list of sizes and options under each dish, which changes three more inherited tests; whether the session is first read when the menu loads, as M1-10 specifies, or only at the order's address, which keeps the menu on the public routes; what the menu says after an order is placed; and every screen's words.
+
+**Rechecked independently that day, a third time,** by the `architecture-reviewer`, after those decisions were recorded. M1-27: ready with minor clarifications. M1-10: changes required, on three Medium findings of wording and of one open choice, with no Critical or High finding, no path to a second order and no isolation or money issue: the inherited-test rules contradicted the named changes, a failed read of the session at the menu had no state, and the menu could go on saying that an order was being placed. All were corrected that day, with eleven smaller points. The same reviewer then verified every finding as resolved, and gave M1-27 "ready for owner approval" and M1-10 "ready with minor clarifications", on three further points of a sentence each. Those three were corrected in the reviewer's wording, and have not themselves been reviewed again.
+
+**Decided by the owner later still on 2027-01-01,** after that recheck, and recorded in M1-10 as W20 to W27. Where this differs from the paragraphs above, this stands.
+
+| # | The owner's decision |
+|---|---|
+| 1 | **The public menu is independent of the session API.** The menu at `/o/{code}` never reads or creates a session by itself. The read of the session at the menu's load, specified earlier that day, is withdrawn |
+| 2 | One menu, with a control for the customer's order that is always there |
+| 3 | A session is started or resumed when the customer first adds an item or opens their order. No empty session is made only to look for an order |
+| 4 | Once ordering has begun the tab stays at the ordering address, `/o/{code}/order`, while the customer browses the same menu, and a reload there restores the cart and the order from the server |
+| 5 | A pending or an accepted order is identified before any change of a cart is attempted |
+| 6 | Pricing stays the backend's, a link opens one order only, and nothing of a customer is kept in the browser's storage |
+| 7 | The recovery rules stand: a reload, a move through the history and the browser's Back control never begin or restart a confirmation |
+| 8 | Accepted: an item's own view; Back closes an item and moves between the steps; guidance at once when the allergy answer is yes; one order for a session in M1; no running price for a customised item; the same general guidance on every tracking view |
+
+**What follows from it.** M1-04's lists of requests no longer change, and two of its assertions do, both about the controls on a dish. A menu that is only read spends nothing of the session counter. The first item added sends C3, whose answer is read for an order or a pending confirmation before any C4. A tab that was hidden reads the session before its next change of a cart, and sends nothing merely for being shown again.
+
+**Rechecked independently, once, as the owner asked,** by the `architecture-reviewer`. M1-27: ready for owner approval, with no dependence on the mockups and no contract to change. M1-10: ready with minor clarifications, on one Medium finding and five Low ones, with no path to a second order and none by which a reload, the browser's Back control, "My order" or a first item begins or restarts a confirmation. The Medium finding was a read of the session on every return to a tab, which contradicted the rules that stop requests; it was replaced by the reviewer's simpler rule above. All were corrected in the reviewer's wording, and those corrections have not themselves been reviewed again. Only the look of the screens and their words remain the owner's, with the prototype. The prototype is not committed until the owner approves its visual design, and `.claude/launch.json` stays out of every commit.
+
+**The prototype** is in `docs/design/m1-10-prototype/`. It is static HTML with no dependency, nothing in the application reads it, and it is not committed.
+
+**M1-27 was approved by the owner on 2027-01-01,** with its four amendments, decisions T10 to T14 and its exact values. The approval carried one clarification, T14: the one 404 is for a link's authorization and validity, and a 429, a 500 and a 503 keep the contracts every route has. The file already gave those statuses separately. Two sentences were tightened and criterion 8a was added to show it, with no change of design. The owner accepted, with the approval: the link's two limits, the provisional notice wording, the provisional public counter for tracking, the four named inherited assertion changes, the baseline of 345 tests, the estimates as provisional, the stated limit when two tabs act in the same moment, and "resolved, and 14 days more" from M1-12.
+
+**M1-27 is next, and Codex implements it. M1-10 follows it, and stays Draft until the owner approves its visual mockups.** M1-11 to M1-17 and M1-24 stay Draft.
