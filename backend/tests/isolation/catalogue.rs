@@ -29,7 +29,7 @@ async fn every_table_and_policy() {
         .fetch_all(&mut c)
         .await
         .unwrap();
-        let resolver = matches!(name, "restaurant" | "location" | "job");
+        let resolver = matches!(name, "restaurant" | "location" | "job" | "quote");
         assert_eq!(
             policies.len(),
             usize::from(protected) + usize::from(resolver),
@@ -250,6 +250,9 @@ async fn roles_and_effective_privileges() {
                                 | "outcome_reason"
                                 | "decided_at"
                                 | "decided_contact_number"
+                                | "first_confirmed_at"
+                                | "confirmed_details_version"
+                                | "confirmed_contact_number"
                         )
                     ),
                     "customer_order" => col == Some("version"),
@@ -265,6 +268,10 @@ async fn roles_and_effective_privileges() {
         assert!(!row.get::<bool, _>("public_access"));
         if let Some(col) = col {
             let resolver = match name {
+                "quote" => matches!(
+                    col,
+                    "id" | "restaurant_id" | "location_id" | "status" | "first_confirmed_at"
+                ),
                 "job" => matches!(
                     col,
                     "id" | "restaurant_id" | "kind" | "due_at" | "status" | "claim_expires_at"
@@ -309,6 +316,10 @@ async fn function_allowlist() {
             "location_by_code(text)",
             "TABLE(location_id uuid, restaurant_id uuid, active boolean)",
         ),
+        (
+            "overdue_confirmations(interval,uuid)",
+            "TABLE(quote_id uuid, restaurant_id uuid, location_id uuid)",
+        ),
     ];
     assert_eq!(functions.len(), expected.len());
     for (row, (name, result)) in functions.iter().zip(expected) {
@@ -316,7 +327,10 @@ async fn function_allowlist() {
         assert_eq!(row.get::<&str, _>("result"), result, "{name}");
         let lookup = matches!(
             name,
-            "active_locations()" | "due_jobs(text[])" | "location_by_code(text)"
+            "active_locations()"
+                | "due_jobs(text[])"
+                | "location_by_code(text)"
+                | "overdue_confirmations(interval,uuid)"
         );
         let trigger = name == "keep_public_code()";
         assert_eq!(

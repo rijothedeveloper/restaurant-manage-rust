@@ -19,13 +19,13 @@ pub async fn start(kinds: jobs::Registry, limited: axum::Router<Database>) -> Ex
         kinds,
         limited,
         OriginRule::Loopback,
-        async |listener, app| {
+        async |listener, app, mut stop| {
             axum::serve(
                 listener,
                 app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
             )
-            .with_graceful_shutdown(async {
-                let _ = tokio::signal::ctrl_c().await;
+            .with_graceful_shutdown(async move {
+                let _ = stop.wait_for(|s| *s).await;
             })
             .await
         },
@@ -34,10 +34,14 @@ pub async fn start(kinds: jobs::Registry, limited: axum::Router<Database>) -> Ex
 }
 
 pub async fn start_with(
-    kinds: jobs::Registry,
+    mut kinds: jobs::Registry,
     limited: axum::Router<Database>,
     origins: OriginRule,
-    serve: impl AsyncFnOnce(tokio::net::TcpListener, axum::Router) -> std::io::Result<()>,
+    serve: impl AsyncFnOnce(
+        tokio::net::TcpListener,
+        axum::Router,
+        tokio::sync::watch::Receiver<bool>,
+    ) -> std::io::Result<()>,
 ) -> ExitCode {
     let cfg = match Config::load_for(origins) {
         Ok(c) => c,
@@ -50,6 +54,10 @@ pub async fn start_with(
     // Panic payloads may contain request data. Failed handlers return a sanitized 500.
     http::install_panic_hook();
     let db = Database::new(&cfg, MIGRATIONS);
+    if let Err(e) = ordering::recovery::register(&mut kinds, &cfg) {
+        eprintln!("{e}");
+        return ExitCode::FAILURE;
+    }
     let runner = match jobs::Runner::new(db.clone(), cfg.jobs, kinds) {
         Ok(r) => r,
         Err(e) => {
@@ -63,8 +71,12 @@ pub async fn start_with(
     };
     let app = http::router(db, runner.clone(), axum::Router::new(), limited, &cfg);
     let background = runner.start();
-    let result = serve(listener, app).await;
-    background.abort();
+    let serving = serve(listener, app, runner.signal());
+    tokio::pin!(serving);
+    let result = tokio::select! {
+        _=tokio::signal::ctrl_c()=>{runner.stop();serving.await},
+        result=&mut serving=>{runner.stop();result}
+    };
     let _ = background.await;
     tracing::event!(target: http::OPERATIONAL, tracing::Level::INFO, time = %http::utc_now(), level = "info", event = "stopped", port = cfg.port);
     if result.is_ok() {

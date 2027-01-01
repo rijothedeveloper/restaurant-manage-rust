@@ -350,3 +350,21 @@ async fn success_clears_previous_failure() {
     next.tick().await.unwrap();
     state(&next, id, "done", 2, None).await;
 }
+
+#[tokio::test]
+async fn missing_secret_always_refuses_ticks() {
+    let db = seeded().await;
+    let cfg = db.config();
+    assert!(cfg.tick_secret.is_none());
+    let r = one(&cfg, |_| async { Ok(()) });
+    let app = router(&cfg, &r);
+    let secret = "a".repeat(64);
+    for values in [
+        vec![],
+        vec![secret.as_str()],
+        vec![secret.as_str(), secret.as_str()],
+    ] {
+        request(&app, Method::POST, PATH, &values, 401).await;
+    }
+    assert!(r.call.lock().unwrap().is_none());
+}

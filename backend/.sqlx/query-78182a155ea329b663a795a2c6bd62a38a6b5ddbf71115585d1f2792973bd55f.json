@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO location_ordering_state(restaurant_id,location_id)\n        SELECT $1,$2 WHERE NOT EXISTS(SELECT FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND (outcome IS NOT NULL OR first_confirmed_at IS NOT NULL))\n        ON CONFLICT (location_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "78182a155ea329b663a795a2c6bd62a38a6b5ddbf71115585d1f2792973bd55f"
+}

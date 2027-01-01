@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT quote_id AS \"quote_id!\",restaurant_id AS \"restaurant_id!\",location_id AS \"location_id!\" FROM public.overdue_confirmations($1::bigint * interval '1 millisecond',$2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "quote_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "restaurant_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "location_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "13984ecb8853b281a7ae0eb49607deca8ff3074658e4fa3f8dd1a0d016ff72f1"
+}

@@ -1,4 +1,4 @@
-//! One decision under the session, latest quote and location locks, in that order.
+//! Record and decide under the session, latest quote and location locks, in that order.
 use super::{
     cart::{self, Quote, Snapshot},
     details::{self, Details},
@@ -8,10 +8,23 @@ use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use std::time::Duration;
 use uuid::Uuid;
 
+#[derive(Clone, Copy)]
 pub struct Rules {
+    pub expiry: Duration,
     pub max_quantity: i64,
     pub number_limit: i64,
     pub window: Duration,
+}
+
+impl From<&crate::config::Config> for Rules {
+    fn from(c: &crate::config::Config) -> Self {
+        Self {
+            max_quantity: c.cart_line_max_quantity,
+            number_limit: c.confirmation_number_limit,
+            window: c.confirmation_window,
+            expiry: c.confirmation_expiry,
+        }
+    }
 }
 
 pub struct Order {
@@ -20,6 +33,8 @@ pub struct Order {
     pub minutes: i32,
 }
 pub enum Outcome {
+    Expired,
+    Processing,
     Accepted(Order),
     Refused(String, String),
     Incomplete(Vec<&'static str>),
@@ -30,6 +45,7 @@ pub enum Error {
     Limited,
     Internal,
     Database(sqlx::Error),
+    Storage(crate::db::DbFailure),
 }
 impl From<sqlx::Error> for Error {
     fn from(e: sqlx::Error) -> Self {
@@ -50,11 +66,15 @@ pub async fn order(tx: &mut RestaurantTx, q: &Quote) -> Result<Order> {
 #[derive(PartialEq, Debug)]
 enum Initial {
     Existing,
+    Repeat,
+    Expired,
+    Allergy,
     Refused(String, String),
     Stale(Vec<&'static str>),
     Missing(Vec<&'static str>),
     Proceed,
 }
+#[cfg(test)]
 fn initial(
     quote: Option<&Quote>,
     refusal: Option<(String, String)>,
@@ -62,12 +82,16 @@ fn initial(
     rev: i32,
     version: i32,
 ) -> Initial {
-    if quote.is_some_and(|q| q.outcome.as_deref() == Some("accepted")) {
-        return Initial::Existing;
-    }
-    if let Some((kind, reason)) = refusal {
-        return Initial::Refused(kind, reason);
-    }
+    record_step(
+        quote,
+        refusal.map(|(k, r)| (k, Some(r))),
+        false,
+        d,
+        rev,
+        version,
+    )
+}
+fn prerequisites(quote: Option<&Quote>, d: &Details, rev: i32, version: i32) -> Initial {
     let Some(q) = quote else {
         return Initial::Missing(vec!["cart"]);
     };
@@ -101,10 +125,12 @@ fn initial(
     {
         missing.push("cart_problem")
     }
-    if missing.is_empty() {
-        Initial::Proceed
-    } else {
+    if !missing.is_empty() {
         Initial::Missing(missing)
+    } else if d.allergy_answer != "no" {
+        Initial::Allergy
+    } else {
+        Initial::Proceed
     }
 }
 
@@ -223,63 +249,232 @@ fn evaluate(
     }
 }
 
-pub async fn confirm(
+pub(super) enum Record {
+    Answer(Outcome),
+    Attempt(Uuid),
+}
+fn refusal(kind: String, reason: Option<String>) -> Result<Outcome> {
+    if kind == "expired" {
+        Ok(Outcome::Expired)
+    } else {
+        Ok(Outcome::Refused(kind, reason.ok_or(Error::Internal)?))
+    }
+}
+
+// The requested revision may be older than the latest one. A pending
+// record only wins on the latest revision, before inspecting its details.
+fn record_step(
+    latest: Option<&Quote>,
+    outcome: Option<(String, Option<String>)>,
+    recorded: bool,
+    d: &Details,
+    revision: i32,
+    version: i32,
+) -> Initial {
+    if latest.is_some_and(|q| q.outcome.as_deref() == Some("accepted")) {
+        return Initial::Existing;
+    }
+    if let Some((kind, reason)) = outcome {
+        return match reason {
+            Some(reason) => Initial::Refused(kind, reason),
+            None => Initial::Expired,
+        };
+    }
+    if recorded && latest.is_some_and(|q| q.revision == revision) {
+        return Initial::Repeat;
+    }
+    prerequisites(latest, d, revision, version)
+}
+
+pub(super) async fn record(
     tx: &mut RestaurantTx,
     session: Uuid,
     revision: i32,
     version: i32,
     rules: &Rules,
-) -> Result<(Outcome, bool)> {
+) -> Result<(Record, bool)> {
     let r = tx.restaurant_id();
     let l = tx.location_id();
     let d = details::read(tx, session).await?;
     let latest = cart::latest(tx, session).await?;
-    let refusal = if let Some(q) = &latest
-        && q.outcome.as_deref() != Some("accepted")
-    {
-        sqlx::query!(
-            r#"SELECT outcome AS "kind!",outcome_reason AS "reason!" FROM quote
-            WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3
-            AND revision=$4 AND status='not_accepted'"#,
-            r,
-            l,
-            session,
-            revision
-        )
-        .fetch_optional(tx.connection())
-        .await?
-        .map(|row| (row.kind, row.reason))
-    } else {
-        None
-    };
-    let first = initial(latest.as_ref(), refusal, &d, revision, version);
-    let q = match first {
-        Initial::Missing(fields) => return Ok((Outcome::Incomplete(fields), false)),
+    let reply = |v| Ok((Record::Answer(v), false));
+    let target = sqlx::query!(
+        "SELECT outcome,outcome_reason,first_confirmed_at FROM quote
+         WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3 AND revision=$4",
+        r,
+        l,
+        session,
+        revision
+    )
+    .fetch_optional(tx.connection())
+    .await?;
+    let recorded = target
+        .as_ref()
+        .is_some_and(|row| row.first_confirmed_at.is_some());
+    let outcome = target.and_then(|row| row.outcome.map(|kind| (kind, row.outcome_reason)));
+    let step = record_step(latest.as_ref(), outcome, recorded, &d, revision, version);
+    let allergy = step == Initial::Allergy;
+    let q = match step {
         Initial::Existing => {
-            return Ok((
-                Outcome::Accepted(order(tx, &latest.ok_or(Error::Internal)?).await?),
-                false,
+            return reply(Outcome::Accepted(
+                order(tx, latest.as_ref().ok_or(Error::Internal)?).await?,
             ));
         }
-        Initial::Refused(kind, reason) => return Ok((Outcome::Refused(kind, reason), false)),
+        Initial::Expired => return reply(Outcome::Expired),
+        Initial::Refused(kind, reason) => return reply(Outcome::Refused(kind, reason)),
+        Initial::Repeat => return Ok((Record::Attempt(latest.ok_or(Error::Internal)?.id), false)),
+        Initial::Missing(fields) => return reply(Outcome::Incomplete(fields)),
         Initial::Stale(fields) => {
-            return Ok((
-                Outcome::Reconfirm(fields, Box::new(latest.ok_or(Error::Internal)?), d),
-                false,
+            return reply(Outcome::Reconfirm(
+                fields,
+                Box::new(latest.ok_or(Error::Internal)?),
+                d,
             ));
         }
-        Initial::Proceed => latest.ok_or(Error::Internal)?,
+        Initial::Proceed | Initial::Allergy => latest.ok_or(Error::Internal)?,
     };
-
-    // Never bootstrap counters if there is evidence of an earlier decision.
     sqlx::query!("INSERT INTO location_ordering_state(restaurant_id,location_id)
-        SELECT $1,$2 WHERE NOT EXISTS(SELECT FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND outcome IS NOT NULL)
+        SELECT $1,$2 WHERE NOT EXISTS(SELECT FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND (outcome IS NOT NULL OR first_confirmed_at IS NOT NULL))
         ON CONFLICT (location_id) DO NOTHING",r,l).execute(tx.connection()).await?;
+    lock_state(tx).await?;
+    let at=sqlx::query_scalar!(r#"SELECT clock_timestamp() AS "at!" FROM location l JOIN restaurant r ON l.restaurant_id=r.id WHERE l.restaurant_id=$1 AND l.id=$2 AND r.status='active' AND l.status='active'"#,r,l).fetch_optional(tx.connection()).await?.ok_or(Error::Inactive)?;
+    let since = at - TimeDelta::from_std(rules.window).map_err(|_| Error::Internal)?;
+    let count=sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND
+       ((confirmed_contact_number=$3 AND first_confirmed_at>$4) OR
+        (first_confirmed_at IS NULL AND outcome IS NOT NULL AND decided_contact_number=$3 AND decided_at>$4))"#,r,l,d.contact_number,since).fetch_one(tx.connection()).await?;
+    if count >= rules.number_limit {
+        return Err(Error::Limited);
+    }
+    if allergy {
+        sqlx::query!("UPDATE quote SET status='not_accepted',outcome='needs_staff',outcome_reason='allergy',decided_at=$4,decided_contact_number=$5 WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",r,l,q.id,at,d.contact_number).execute(tx.connection()).await?;
+        advance(tx).await?;
+        return Ok((
+            Record::Answer(Outcome::Refused("needs_staff".into(), "allergy".into())),
+            true,
+        ));
+    }
+    sqlx::query!("UPDATE quote SET first_confirmed_at=$4,confirmed_details_version=$5,confirmed_contact_number=$6 WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",r,l,q.id,at,d.details_version,d.contact_number).execute(tx.connection()).await?;
+    crate::jobs::enqueue(tx, super::recovery::KIND, "quote", q.id, Duration::ZERO)
+        .await
+        .map_err(|e| match e {
+            crate::jobs::WriteError::Database(e) => Error::Storage(e),
+            _ => Error::Internal,
+        })?;
+    Ok((Record::Attempt(q.id), true))
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Caller {
+    Request(i32),
+    Job,
+    Sweep,
+}
+
+fn expired(at: DateTime<Utc>, start: DateTime<Utc>, limit: Duration) -> bool {
+    (at - start).to_std().is_ok_and(|d| d >= limit)
+}
+
+#[derive(Debug, PartialEq)]
+enum AttemptStep {
+    Expire,
+    Stop,
+    Inactive,
+    Copy,
+    Decide,
+}
+fn after_lock(overdue: bool, caller: Caller, active: bool, changed: bool) -> AttemptStep {
+    if overdue {
+        AttemptStep::Expire
+    } else if matches!(caller, Caller::Sweep) {
+        AttemptStep::Stop
+    } else if !active {
+        AttemptStep::Inactive
+    } else if changed {
+        AttemptStep::Copy
+    } else {
+        AttemptStep::Decide
+    }
+}
+
+fn pending(latest: bool, status: &str, decided: bool, recorded: bool) -> bool {
+    latest && status == "current" && !decided && recorded
+}
+
+pub(super) async fn attempt(
+    tx: &mut RestaurantTx,
+    id: Uuid,
+    caller: Caller,
+    rules: &Rules,
+) -> Result<Option<Outcome>> {
+    let r = tx.restaurant_id();
+    let l = tx.location_id();
+    // Identify the session without locking the quote ahead of it. Reread
+    // the subject only after the session and latest quote are locked.
+    let Some(session)=sqlx::query_scalar!("SELECT s.id FROM ordering_session s JOIN quote q ON s.id=q.ordering_session_id AND s.restaurant_id=q.restaurant_id AND s.location_id=q.location_id WHERE q.restaurant_id=$1 AND q.location_id=$2 AND q.id=$3 FOR UPDATE OF s",r,l,id).fetch_optional(tx.connection()).await? else{return Ok(None)};
+    let Some(q) = cart::latest(tx, session).await? else {
+        return Ok(None);
+    };
+    let target=sqlx::query!("SELECT status,outcome,outcome_reason,first_confirmed_at,confirmed_details_version,confirmed_contact_number FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",r,l,id).fetch_one(tx.connection()).await?;
+    if !pending(
+        q.id == id,
+        &target.status,
+        target.outcome.is_some(),
+        target.first_confirmed_at.is_some(),
+    ) {
+        let Caller::Request(version) = caller else {
+            return Ok(None);
+        };
+        if q.outcome.as_deref() == Some("accepted") {
+            return Ok(Some(Outcome::Accepted(order(tx, &q).await?)));
+        }
+        if let Some(kind) = target.outcome {
+            return refusal(kind, target.outcome_reason).map(Some);
+        }
+        if q.id == id {
+            return Err(Error::Internal);
+        }
+        let d = details::read(tx, session).await?;
+        let mut changed = vec!["revision"];
+        if d.details_version != version {
+            changed.push("details")
+        }
+        return Ok(Some(Outcome::Reconfirm(changed, Box::new(q), d)));
+    }
+    let d = details::read(tx, session).await?;
     let state = lock_state(tx).await?;
-    let loc=sqlx::query!(r#"SELECT clock_timestamp() AS "at!",l.time_zone,l.tax_rate_thousandths,l.tax_method,l.preparation_minutes,l.automatic_acceptance_limit_cents
-        FROM location l JOIN restaurant r ON l.restaurant_id=r.id WHERE l.restaurant_id=$1 AND l.id=$2 AND r.status='active' AND l.status='active'"#,r,l)
-        .fetch_optional(tx.connection()).await?.ok_or(Error::Inactive)?;
+    let loc=sqlx::query!(r#"SELECT clock_timestamp() AS "at!",l.time_zone,l.tax_rate_thousandths,l.tax_method,l.preparation_minutes,l.automatic_acceptance_limit_cents,
+        (l.status='active' AND r.status='active') AS "active!" FROM location l JOIN restaurant r ON l.restaurant_id=r.id WHERE l.restaurant_id=$1 AND l.id=$2"#,r,l).fetch_one(tx.connection()).await?;
     let at = loc.at;
+    let revision = q.revision;
+    let overdue = expired(
+        at,
+        target.first_confirmed_at.ok_or(Error::Internal)?,
+        rules.expiry,
+    );
+    match after_lock(
+        overdue,
+        caller,
+        loc.active,
+        target.confirmed_details_version != Some(d.details_version),
+    ) {
+        AttemptStep::Expire => {
+            sqlx::query!("UPDATE quote SET status='confirmation_expired',outcome='expired',decided_at=$4,decided_contact_number=confirmed_contact_number WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",r,l,id,at).execute(tx.connection()).await?;
+            advance(tx).await?;
+            return Ok(Some(Outcome::Expired));
+        }
+        AttemptStep::Stop => return Ok(None),
+        AttemptStep::Inactive => return Err(Error::Inactive),
+        AttemptStep::Copy => {
+            let revision = revision.checked_add(1).ok_or(Error::Internal)?;
+            let id = cart::store(tx, session, revision, &q.snapshot).await?;
+            return Ok(Some(Outcome::Reconfirm(
+                vec!["details"],
+                Box::new(Quote { id, revision, ..q }),
+                d,
+            )));
+        }
+        AttemptStep::Decide => {}
+    }
     let pickup = at
         .checked_add_signed(TimeDelta::minutes(i64::from(q.snapshot.minutes)))
         .ok_or(Error::Internal)?;
@@ -327,7 +522,7 @@ pub async fn confirm(
                     outcome: None,
                     reason: None,
                 };
-                return Ok((Outcome::Reconfirm(changes, Box::new(quote), d), false));
+                return Ok(Some(Outcome::Reconfirm(changes, Box::new(quote), d)));
             }
             Eligibility::Pickup => {
                 let h = menu::hours(tx, pickup, &loc.time_zone).await?;
@@ -344,12 +539,6 @@ pub async fn confirm(
             }
         }
     };
-    let since = at - TimeDelta::from_std(rules.window).map_err(|_| Error::Internal)?;
-    let count=sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND outcome IS NOT NULL
-        AND decided_contact_number=$3 AND decided_at>$4"#,r,l,d.contact_number,since).fetch_one(tx.connection()).await?;
-    if count >= rules.number_limit {
-        return Err(Error::Limited);
-    }
     let (status, kind, reason, answer) = match result {
         Ok(when) => (
             "accepted",
@@ -365,9 +554,9 @@ pub async fn confirm(
         ),
     };
     sqlx::query!("UPDATE quote SET status=$4,outcome=$5,outcome_reason=$6,decided_at=$7,decided_contact_number=$8
-        WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",r,l,q.id,status,kind,reason,at,d.contact_number).execute(tx.connection()).await?;
+        WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",r,l,q.id,status,kind,reason,at,target.confirmed_contact_number).execute(tx.connection()).await?;
     advance(tx).await?;
-    Ok((answer, true))
+    Ok(Some(answer))
 }
 
 pub async fn alerted(tx: &mut RestaurantTx, session: Uuid) -> Result<bool> {
@@ -457,6 +646,69 @@ mod tests {
         assert_eq!(initial(Some(&q), None, &d, 2, 1), Initial::Proceed);
     }
     #[test]
+    fn durable_decision_precedence() {
+        let mut q = Quote {
+            id: Uuid::nil(),
+            revision: 2,
+            snapshot: sample(),
+            outcome: Some("accepted".into()),
+            reason: None,
+        };
+        q.snapshot.problems = json!([]);
+        let mut d = details();
+        d.allergy_answer = "yes".into();
+        let old = || Some(("expired".to_string(), None));
+        assert_eq!(
+            record_step(Some(&q), old(), true, &d, 1, 0),
+            Initial::Existing
+        );
+        q.outcome = None;
+        assert_eq!(
+            record_step(Some(&q), old(), true, &d, 1, 0),
+            Initial::Expired
+        );
+        assert_eq!(
+            record_step(Some(&q), None, true, &d, 1, 0),
+            Initial::Stale(vec!["revision", "details"])
+        );
+        assert_eq!(record_step(Some(&q), None, true, &d, 2, 0), Initial::Repeat);
+        assert_eq!(
+            record_step(Some(&q), None, false, &d, 2, 0),
+            Initial::Stale(vec!["details"])
+        );
+        assert_eq!(
+            record_step(Some(&q), None, false, &d, 2, 1),
+            Initial::Allergy
+        );
+        d.allergy_answer = "no".into();
+        assert_eq!(
+            record_step(Some(&q), None, false, &d, 2, 1),
+            Initial::Proceed
+        );
+        assert!(pending(true, "current", false, true));
+        assert!(!pending(false, "current", false, true));
+        assert!(!pending(true, "current", false, false));
+        assert!(!pending(true, "accepted", true, true));
+        assert!(!pending(true, "superseded", false, true));
+        for caller in [Caller::Request(1), Caller::Job, Caller::Sweep] {
+            for active in [false, true] {
+                for changed in [false, true] {
+                    assert_eq!(
+                        after_lock(true, caller, active, changed),
+                        AttemptStep::Expire
+                    );
+                    let expected = match (caller, active, changed) {
+                        (Caller::Sweep, _, _) => AttemptStep::Stop,
+                        (_, false, _) => AttemptStep::Inactive,
+                        (_, true, true) => AttemptStep::Copy,
+                        (_, true, false) => AttemptStep::Decide,
+                    };
+                    assert_eq!(after_lock(false, caller, active, changed), expected);
+                }
+            }
+        }
+    }
+    #[test]
     fn first_match_after_lock_and_overnight_cutoff() {
         use Eligibility::*;
         let midnight = DateTime::from_timestamp(0, 0).unwrap();
@@ -511,5 +763,20 @@ mod tests {
         );
         s.problems = json!([{"kind":"needs_staff"}]);
         assert_eq!(decide(&s, 0), Refuse("needs_staff", "item_needs_staff"));
+    }
+}
+
+#[test]
+fn expiry_boundary_is_inclusive() {
+    let start = DateTime::UNIX_EPOCH;
+    for offset in [-1, 0, 1] {
+        assert_eq!(
+            expired(
+                start + TimeDelta::microseconds(120_000_000 + offset),
+                start,
+                Duration::from_secs(120)
+            ),
+            offset >= 0
+        );
     }
 }

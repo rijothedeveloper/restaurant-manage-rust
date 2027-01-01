@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT clock_timestamp() AS \"at!\",l.time_zone,l.tax_rate_thousandths,l.tax_method,l.preparation_minutes,l.automatic_acceptance_limit_cents\n        FROM location l JOIN restaurant r ON l.restaurant_id=r.id WHERE l.restaurant_id=$1 AND l.id=$2 AND r.status='active' AND l.status='active'",
+  "query": "SELECT clock_timestamp() AS \"at!\",l.time_zone,l.tax_rate_thousandths,l.tax_method,l.preparation_minutes,l.automatic_acceptance_limit_cents,\n        (l.status='active' AND r.status='active') AS \"active!\" FROM location l JOIN restaurant r ON l.restaurant_id=r.id WHERE l.restaurant_id=$1 AND l.id=$2",
   "describe": {
     "columns": [
       {
@@ -63,6 +63,12 @@
             "name": "automatic_acceptance_limit_cents"
           }
         }
+      },
+      {
+        "ordinal": 6,
+        "name": "active!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -77,8 +83,9 @@
       false,
       false,
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "c34c204d38df7a7ac49f398a041b8a9cf040634b9ea45bd6fea7d26023d02193"
+  "hash": "83912b48015663051aca077d9a50fc81ea3d5257aa0d44425c5964403ff9149c"
 }

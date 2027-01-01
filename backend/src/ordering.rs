@@ -1,7 +1,9 @@
 //! Ordering sessions. Only a digest crosses the database boundary.
 pub mod acceptance;
 pub mod cart;
+pub(crate) mod confirmation;
 pub mod details;
+pub(crate) mod recovery;
 use crate::db::RestaurantTx;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as BASE64};
 use chrono::{DateTime, TimeDelta, Utc};

@@ -80,9 +80,67 @@ fn migration_comparison() {
     assert!(current(&["1"], &applied));
 }
 
+pub(crate) enum Commit {
+    NotStarted,
+    Unknown,
+    Complete(Result<(), sqlx::Error>),
+}
+
+enum Transaction {
+    Ordinary(sqlx::PgTransaction<'static>),
+    Protected(Protected),
+}
+
+// Retain ownership of the physical connection even during COMMIT. Dropping
+// an unfinished protected operation must never put that session back in use.
+struct Protected {
+    conn: sqlx::pool::PoolConnection<sqlx::Postgres>,
+    finished: bool,
+}
+impl Drop for Protected {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.conn.close_on_drop();
+        }
+    }
+}
+impl Protected {
+    async fn execute(&mut self, commit: bool) -> Result<(), sqlx::Error> {
+        if commit {
+            sqlx::query!("COMMIT").execute(&mut *self.conn).await?;
+        } else {
+            sqlx::query!("ROLLBACK").execute(&mut *self.conn).await?;
+        }
+        Ok(())
+    }
+    async fn finish(mut self, commit: bool) -> Result<(), sqlx::Error> {
+        self.execute(commit).await?;
+        self.finished = true;
+        Ok(())
+    }
+    // Keep ownership through the clock check, even for a successful COMMIT.
+    fn classify_commit(
+        mut self,
+        result: Result<(), sqlx::Error>,
+        deadline: tokio::time::Instant,
+    ) -> Commit {
+        if tokio::time::Instant::now() >= deadline {
+            return Commit::Unknown;
+        }
+        self.finished = result.is_ok();
+        Commit::Complete(result)
+    }
+}
+
+pub(crate) struct Overdue {
+    pub quote_id: Uuid,
+    pub restaurant_id: Uuid,
+    pub location_id: Uuid,
+}
+
 pub struct RestaurantTx {
     job_attempts: i32,
-    tx: sqlx::Transaction<'static, sqlx::Postgres>,
+    tx: Transaction,
     restaurant_id: Uuid,
     location_id: Option<Uuid>,
 }
@@ -98,13 +156,34 @@ impl RestaurantTx {
         self.location_id
     }
     pub(crate) fn connection(&mut self) -> &mut sqlx::PgConnection {
-        &mut self.tx
+        match &mut self.tx {
+            Transaction::Ordinary(tx) => tx,
+            Transaction::Protected(t) => &mut t.conn,
+        }
     }
     pub async fn commit(self) -> Result<(), sqlx::Error> {
-        self.tx.commit().await
+        match self.tx {
+            Transaction::Ordinary(tx) => tx.commit().await,
+            Transaction::Protected(t) => t.finish(true).await,
+        }
+    }
+    pub(crate) async fn commit_before(self, deadline: tokio::time::Instant) -> Commit {
+        let Transaction::Protected(mut guard) = self.tx else {
+            unreachable!("only protected transactions have a response deadline")
+        };
+        if tokio::time::Instant::now() >= deadline {
+            return Commit::NotStarted;
+        }
+        let Ok(result) = tokio::time::timeout_at(deadline, guard.execute(true)).await else {
+            return Commit::Unknown;
+        };
+        guard.classify_commit(result, deadline)
     }
     pub async fn rollback(self) -> Result<(), sqlx::Error> {
-        self.tx.rollback().await
+        match self.tx {
+            Transaction::Ordinary(tx) => tx.rollback().await,
+            Transaction::Protected(t) => t.finish(false).await,
+        }
     }
 }
 
@@ -128,12 +207,17 @@ pub struct DbFailure {
 }
 
 impl DbFailure {
+    pub(crate) fn pool_timeout() -> Self {
+        Step::Acquire.classify(sqlx::Error::PoolTimedOut)
+    }
+
     pub(crate) fn unavailable(&self) -> bool {
         self.unavailable
     }
 
     pub(crate) fn detail(&self) -> &str {
         match self.detail.as_str() {
+            "timeout_setting" if self.unavailable => "timeout_setting",
             detail @ ("pool_timeout" | "io") => detail,
             code if sqlstate(code) => code,
             _ => "none",
@@ -235,10 +319,108 @@ impl Database {
         .await?;
         Ok(RestaurantTx {
             job_attempts: self.job_attempts,
-            tx,
+            tx: Transaction::Ordinary(tx),
             restaurant_id,
             location_id,
         })
+    }
+
+    pub(crate) async fn protected(
+        &self,
+        restaurant_id: Uuid,
+        location: Uuid,
+        deadline: tokio::time::Instant,
+    ) -> Result<RestaurantTx, DbFailure> {
+        self.begin_limited(restaurant_id, location, deadline, None)
+            .await
+    }
+
+    pub(crate) async fn job_transaction(
+        &self,
+        restaurant_id: Uuid,
+        location: Uuid,
+        limit: Duration,
+    ) -> Result<RestaurantTx, DbFailure> {
+        // The runner times the entire run. Its transaction gets the full
+        // run limit so that cancellation normally wins before PostgreSQL.
+        self.begin_limited(
+            restaurant_id,
+            location,
+            tokio::time::Instant::now() + limit,
+            Some(limit),
+        )
+        .await
+    }
+
+    async fn begin_limited(
+        &self,
+        restaurant_id: Uuid,
+        location: Uuid,
+        deadline: tokio::time::Instant,
+        job_limit: Option<Duration>,
+    ) -> Result<RestaurantTx, DbFailure> {
+        let no_time = DbFailure::pool_timeout;
+        let conn = tokio::time::timeout_at(deadline, self.acquire())
+            .await
+            .map_err(|_| no_time())??;
+        if deadline
+            .saturating_duration_since(tokio::time::Instant::now())
+            .as_millis()
+            == 0
+        {
+            return Err(no_time());
+        }
+        let mut guard = Protected {
+            conn,
+            finished: false,
+        };
+        let c = &mut *guard.conn;
+        sqlx::query!("BEGIN").execute(&mut *c).await?;
+        let initial =
+            sqlx::query_scalar!(r#"SELECT current_setting('transaction_timeout') AS "initial!""#)
+                .fetch_one(&mut *c)
+                .await?;
+        if initial != "0" {
+            let _ = sqlx::query!("ROLLBACK").execute(&mut *c).await;
+            return Err(DbFailure {
+                unavailable: true,
+                detail: "timeout_setting".into(),
+            });
+        }
+        let ms = job_limit
+            .unwrap_or_else(|| deadline.saturating_duration_since(tokio::time::Instant::now()))
+            .as_millis();
+        if ms == 0 {
+            return Err(no_time());
+        }
+        sqlx::query!(
+            "SELECT pg_catalog.set_config('transaction_timeout',$1,true)",
+            ms.to_string()
+        )
+        .fetch_one(&mut *c)
+        .await?;
+        sqlx::query!(
+            "SELECT pg_catalog.set_config('app.restaurant_id', $1, true)",
+            restaurant_id.to_string()
+        )
+        .fetch_one(c)
+        .await?;
+        Ok(RestaurantTx {
+            tx: Transaction::Protected(guard),
+            restaurant_id,
+            location_id: Some(location),
+            job_attempts: self.job_attempts,
+        })
+    }
+
+    pub(crate) async fn overdue(
+        &self,
+        age: Duration,
+        after: Option<Uuid>,
+    ) -> Result<Vec<Overdue>, DbFailure> {
+        let ms = age.as_millis() as i64;
+        let mut conn = self.acquire().await?;
+        Ok(sqlx::query_as!(Overdue,r#"SELECT quote_id AS "quote_id!",restaurant_id AS "restaurant_id!",location_id AS "location_id!" FROM public.overdue_confirmations($1::bigint * interval '1 millisecond',$2)"#,ms,after).fetch_all(&mut *conn).await?)
     }
 
     pub async fn location_by_code(

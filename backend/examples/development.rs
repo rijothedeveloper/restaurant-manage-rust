@@ -27,12 +27,16 @@ fn config() -> Result<axum_server::tls_rustls::RustlsConfig, &'static str> {
     ))
 }
 
-async fn schedule(app: axum::Router, secret: String) {
+async fn schedule(app: axum::Router, secret: String, mut stop: tokio::sync::watch::Receiver<bool>) {
     use tower::ServiceExt;
     let mut interval = tokio::time::interval(std::time::Duration::from_secs(60));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
-        interval.tick().await;
+        tokio::select! {
+            biased;
+            _=stop.wait_for(|s|*s)=>return,
+            _=interval.tick()=>{}
+        }
         let request = axum::http::Request::post("/internal/tick")
             .header("x-ls-tick-secret", &secret)
             .body(axum::body::Body::empty())
@@ -54,23 +58,28 @@ async fn main() -> ExitCode {
         Default::default(),
         axum::Router::new(),
         logicshades::config::OriginRule::Development,
-        async move |listener: tokio::net::TcpListener, app: axum::Router| {
+        async move |listener: tokio::net::TcpListener,
+                    app: axum::Router,
+                    mut stop: tokio::sync::watch::Receiver<bool>| {
             let handle = axum_server::Handle::new();
             let signal = handle.clone();
+            let end = stop.clone();
             tokio::spawn(async move {
-                tokio::signal::ctrl_c().await.unwrap();
+                let _ = stop.wait_for(|s| *s).await;
                 signal.graceful_shutdown(None);
             });
             let scheduler = std::env::var("TICK_SECRET")
                 .ok()
-                .map(|secret| tokio::spawn(schedule(app.clone(), secret)));
+                .map(|secret| tokio::spawn(schedule(app.clone(), secret, end)));
             let result = axum_server::from_tcp_rustls(listener.into_std()?, cfg)?
                 .http1_only()
                 .handle(handle)
                 .serve(app.into_make_service_with_connect_info::<std::net::SocketAddr>())
                 .await;
             if let Some(task) = scheduler {
-                task.abort();
+                if result.is_err() {
+                    task.abort();
+                }
                 let _ = task.await;
             }
             result

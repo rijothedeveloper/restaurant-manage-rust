@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE quote SET status='confirmation_expired',outcome='expired',decided_at=$4,decided_contact_number=confirmed_contact_number WHERE restaurant_id=$1 AND location_id=$2 AND id=$3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "adee84d0f304b7c609145efbfa1f985031e44dd1caa56e76c27cb1398689f9a9"
+}

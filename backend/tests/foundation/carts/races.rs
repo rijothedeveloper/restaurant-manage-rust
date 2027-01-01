@@ -287,7 +287,7 @@ async fn simultaneous_limits_and_sliding_window() {
                 .await,
                 if control { 18 } else { 5 }
             );
-            exec(&mut c,"update quote set decided_at=decided_at-interval '11 minutes' where id=(select id from quote where outcome is not null limit 1)").await;
+            exec(&mut c,"update quote set decided_at=decided_at-interval '11 minutes',first_confirmed_at=first_confirmed_at-interval '11 minutes' where id=(select id from quote where outcome is not null limit 1)").await;
             assert_eq!(
                 ok(send(&p, &ready(&p, 42).await)).await["outcome"],
                 "accepted"

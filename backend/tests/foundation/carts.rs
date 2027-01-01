@@ -14,6 +14,7 @@ async fn setup(settings: &[(&str, &str)]) -> (CopyDb, Process, PgConnection) {
     db.fixture(include_str!("../../../dev/menu.sql")).await;
     let mut cmd = binary();
     cmd.env("CORS_ALLOWED_ORIGINS", ORIGIN);
+    cmd.env("CONFIRMATION_RESPONSE_BUDGET_MS", "60000");
     let p = Process::new(start_program(cmd, &db.url("DATABASE_URL"), settings));
     let c = PgConnection::connect(&db.url("MIGRATION_DATABASE_URL"))
         .await

@@ -341,3 +341,28 @@ echo checked >> "$ROOT/calls"
         assert!(t.calls().contains("checked"));
     }
 }
+
+#[test]
+fn inherited_settings_scratch_names_are_all_unexported() {
+    let t = Sandbox::new();
+    t.write(&format!(
+        "{}PRIVATE_LINK_KEY={}\nTICK_SECRET={}\n",
+        settings(PORT),
+        "a".repeat(64),
+        "e".repeat(64)
+    ));
+    fs::write(
+        t.0.join("bin/docker"),
+        r#"#!/bin/sh
+test -z "${line+x}${value+x}${new_key+x}${TICK_SECRET+x}" || exit 42
+echo checked >> "$ROOT/calls"
+"#,
+    )
+    .unwrap();
+    let mut cmd = t.command("db-down");
+    for key in ["line", "value", "new_key", "TICK_SECRET"] {
+        cmd.env(key, "inherited");
+    }
+    assert!(cmd.output().unwrap().status.success());
+    assert!(t.calls().contains("checked"));
+}
