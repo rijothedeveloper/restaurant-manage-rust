@@ -94,3 +94,10 @@ For this task's pre-implementation review. Nothing here changes its scope or its
 - **What M1-08 leaves for the poll.** An order has its number, business date, status, version, pickup name, contact number, amounts, `accepted_at` and `pickup_at`. `flags` is worked out from its `allergy_disclosed` event, of which there is at most one. A refused confirmation is a quote with the status `not_accepted`, its outcome, its reason and `decided_at`, which is what "refused in the last 30 minutes" reads. An expired one arrives with M1-09.
 - **Not there yet:** the kitchen note, which arrives with M1-16, and the channel, with M1-15. Until then the poll's `kitchen_note` is null.
 - **The location's counter** is `change_counter` on `location_ordering_state`. A location's row is created on genuine first use, so a location with no row has had no recorded outcome and no change, and its counter reads as zero. **It rises by one for every recorded final outcome,** a refusal included, and for a late allergy event, and never for a replay (owner, 2026-12-31): the poll's notices of refused confirmations therefore always come with a moved counter.
+
+## Carried from M1-09's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its scope or its status. [M1-09](M1-09-completing-a-confirmation.md) is Approved, by the owner on 2026-12-31, and this applies once it is built.
+
+- **An expired confirmation** is a quote with the status `confirmation_expired`, the outcome `expired` and its `decided_at`, which is what "expired in the last 30 minutes" reads. Its expiry raises the location's change counter by one, once.
+- **An expiry may be recorded with no request from the customer,** by the completion job or by the sweep on the scheduled call, so the poll can gain such a notice at any time.

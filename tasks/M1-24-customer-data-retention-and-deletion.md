@@ -181,3 +181,10 @@ For this task's pre-implementation review. Nothing here changes its scope or its
 
 - **Two more places hold a customer's contact number.** A quote's recorded outcome keeps the normalized number it was recorded with, so that the limit on confirmations counts by it. An order keeps the pickup name and the contact number it was accepted with. This task's review decides how long each is kept, with the session's own.
 - **The location's ordering-state row is never removed,** and an order refers to it. Removing an order's data must leave that row, and its counters, as they are.
+
+## Carried from M1-09's rewrite, on 2026-12-31
+
+For this task's pre-implementation review. Nothing here changes its scope or its status. [M1-09](M1-09-completing-a-confirmation.md) is Approved, by the owner on 2026-12-31, and this applies once it is built.
+
+- **A third place holds a customer's contact number** (owner, 2026-12-31). A quote keeps the normalized number its confirmation was recorded with, in `confirmed_contact_number`, so that the limit on confirmations counts each durable confirmation once. It is written when the confirmation is recorded, which is before any outcome, and it stays on a quote that is later superseded or expired. This task's review decides how long it is kept, with the number on a recorded outcome and the name and number on an order.
+- **A job row per confirmation.** Each durable confirmation writes one `complete_confirmation` job, whose subject is the quote. Removing a quote must account for it.
