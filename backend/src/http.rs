@@ -228,6 +228,7 @@ async fn request(req: Request, next: Next) -> Response {
                 | sessions::CART
                 | sessions::DETAILS
                 | sessions::CONFIRM
+                | ordering::TRACKING
         )
     ) && status != StatusCode::NO_CONTENT
     {
@@ -343,7 +344,7 @@ pub fn router(
     cfg: &Config,
 ) -> Router {
     let limit = Arc::new(limit::Limit::from(cfg));
-    let mut ordering = ordering::routes().method_not_allowed_fallback(not_found);
+    let mut ordering = ordering::routes(cfg).method_not_allowed_fallback(not_found);
     if !cfg.cors_allowed_origins.is_empty() {
         // These routes all take GET. Count OPTIONS before answering it.
         ordering = ordering.layer(middleware::from_fn(cors::preflight));

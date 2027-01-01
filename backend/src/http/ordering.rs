@@ -13,10 +13,44 @@ use axum::{
 use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use serde_json::{Value, json};
 
-pub(super) fn routes() -> Router<Database> {
+pub(super) const TRACKING: &str = "/api/v1/o/{code}/tracking";
+pub(super) fn routes(cfg: &crate::config::Config) -> Router<Database> {
+    let links = crate::ordering::Links::new(cfg);
     Router::new()
+        .route(
+            TRACKING,
+            get(move |db, code, request| tracking(db, code, request, links)),
+        )
         .route("/api/v1/o/{code}", get(profile))
         .route("/api/v1/o/{code}/menu", get(menu_page))
+}
+
+async fn tracking(
+    State(db): State<Database>,
+    PathValue(code): PathValue,
+    request: axum::extract::Request,
+    links: crate::ordering::Links,
+) -> Result<Response, DbFailure> {
+    let missing = || StatusCode::NOT_FOUND.into_response();
+    if !valid(&code) {
+        return Ok(missing());
+    }
+    let Some(id) = links.verify(
+        request
+            .headers()
+            .get_all("x-ls-link")
+            .iter()
+            .map(|h| h.as_bytes()),
+    ) else {
+        return Ok(missing());
+    };
+    let Some(ids) = db.location_by_code(&code).await?.filter(|l| l.active) else {
+        return Ok(missing());
+    };
+    let mut tx = db.begin(ids.restaurant_id, Some(ids.location_id)).await?;
+    let result = links.read(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(result.map_or_else(missing, |body| Json(body).into_response()))
 }
 
 async fn profile(
@@ -75,7 +109,7 @@ async fn serve(db: Database, code: String, show_menu: bool) -> Result<Response, 
     Ok(Json(answer).into_response())
 }
 
-fn instant(at: DateTime<Utc>) -> String {
+pub(crate) fn instant(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 

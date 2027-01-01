@@ -190,7 +190,7 @@ pub(super) fn quote(q: Option<Quote>) -> (Value, Value) {
     let s = q.snapshot;
     let lines: Value = s.lines.iter().map(|l| {
         let options: Vec<_> = l.options.iter().map(|o| &o.name).collect();
-        json!({"item_id":l.item_id.to_string(),"name":l.name,"options":options,"quantity":l.quantity,
+        json!({"item_id":l.item_id.to_string(),"name":l.name,"options":options,"option_ids":l.options.iter().map(|o|o.option_id.to_string()).collect::<Vec<_>>(),"quantity":l.quantity,
         "line_total_cents":l.total_cents,"line_total_text":money(l.total_cents,false)})
     }).collect();
     (

@@ -233,3 +233,26 @@ fn directory_is_private_on_configuration_error() {
     assert!(!out.status.success());
     assert!(out.stdout.is_empty() && out.stderr == b"Missing or invalid setting: DATABASE_URL\n");
 }
+
+#[tokio::test]
+async fn tracking_page_has_the_same_file_headers_and_no_limit() {
+    let db = populated().await;
+    let mut site = Site::start(&db, SITE, "1");
+    for path in ["/o/all-hours/order", "/o/not-known/order"] {
+        site.get(path, PAGE, 200).await;
+    }
+    for path in [
+        "/o/INVALID/order",
+        "/o/all-hours/order/",
+        "/o/all-hours/order/more",
+    ] {
+        site.get(path, PAGE, 404).await;
+    }
+    site.get("/api/v1/o/all-hours", "/api/v1/o/{code}", 200)
+        .await;
+    site.process.finish();
+    let mut missing = Site::start(&db, "tests/support/missing-build", "1");
+    missing.get("/o/all-hours/order", PAGE, 404).await;
+    missing.get("/health", "/health", 200).await;
+    missing.process.finish();
+}
