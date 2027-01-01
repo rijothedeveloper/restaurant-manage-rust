@@ -10,9 +10,9 @@ async fn revision_history() {
         "quote":{
             "revision":1,
             "lines":[
-                {"item_id":item(101),"name":"Idli","quantity":2,"options":["Tomato"],
+                {"item_id":item(101),"name":"Idli","quantity":2,"options":["Tomato"],"option_ids":[option(102)],
                  "line_total_cents":1098,"line_total_text":"$10.98"},
-                {"item_id":item(112),"name":"Bottled Water","quantity":1,"options":[],
+                {"item_id":item(112),"name":"Bottled Water","quantity":1,"options":[],"option_ids":[],
                  "line_total_cents":150,"line_total_text":"$1.50"}
             ],
             "subtotal_cents":1248,"subtotal_text":"$12.48",

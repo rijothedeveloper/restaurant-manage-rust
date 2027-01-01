@@ -1,0 +1,159 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT s.created_at, statement_timestamp() AS \"at!\",\n                EXTRACT(EPOCH FROM ((statement_timestamp() AT TIME ZONE l.time_zone) -\n                    (statement_timestamp() AT TIME ZONE 'UTC')))::int AS \"offset!\",\n                q.outcome AS \"outcome?\", o.business_date AS \"day?\",o.order_number AS \"number?\",\n                o.status AS \"status?\",o.accepted_at AS \"accepted?\",o.pickup_at AS \"pickup?\",\n                o.subtotal_cents AS \"subtotal?\",o.tax_cents AS \"tax?\",o.total_cents AS \"total?\",\n                ARRAY(SELECT jsonb_build_object(\n                    'name',line.item_name,'quantity',line.quantity,'line_total_cents',line.line_total_cents,\n                    'options',ARRAY(SELECT opt->>'name' FROM jsonb_array_elements(line.options) opt))::text\n                    FROM order_line line\n                    WHERE line.restaurant_id=$1 AND line.location_id=$2 AND line.order_id=o.id\n                    ORDER BY line.position) AS \"lines!\"\n            FROM ordering_session s\n            JOIN restaurant r ON r.id=$1 AND r.status='active'\n            JOIN location l ON l.restaurant_id=$1 AND l.id=$2 AND l.status='active'\n            LEFT JOIN LATERAL (\n                SELECT id,outcome FROM quote\n                WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=s.id\n                ORDER BY revision DESC LIMIT 1\n            ) q ON true\n            LEFT JOIN customer_order o ON o.restaurant_id=$1 AND o.location_id=$2 AND o.quote_id=q.id\n            WHERE s.restaurant_id=$1 AND s.location_id=$2 AND s.id=$3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "ordering_session",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "offset!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "outcome?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "day?",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "business_date"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "number?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "order_number"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "accepted?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "accepted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "pickup?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "pickup_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "subtotal?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "subtotal_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "tax?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "tax_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "total?",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "customer_order",
+            "name": "total_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "lines!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "79faee7fe03ab1cd0e02fcf71a5c7ea5f744969144743916686b194b0523aaa2"
+}

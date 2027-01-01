@@ -124,7 +124,7 @@ async fn detail_versions_consent_and_expiry() {
     let resume = ok(trusted(request(Method::POST, url(&p, ALL) + "s", &t))).await;
     for v in [&read, &resume] {
         assert!(
-            v == &json!({"private_link":initial["private_link"],"session":{"expires_at":v["session"]["expires_at"]},"details":{"details_version":7,"pickup_name":name,"contact_number_last_four":"2671","allergy_answer":"uncertain","wants_texts":true},"quote":quote["quote"],"problems":[],"last_outcome":null,"notices":[]})
+            v == &json!({"private_link":initial["private_link"],"session":{"expires_at":v["session"]["expires_at"]},"details":{"details_version":7,"pickup_name":name,"contact_number_last_four":"2671","allergy_answer":"uncertain","wants_texts":true},"quote":quote["quote"],"problems":[],"pending_confirmation":null,"last_outcome":null,"notices":[]})
         );
     }
     assert!(snapshot == scalar::<String>(&mut c, state).await);

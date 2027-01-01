@@ -1,0 +1,1253 @@
+{
+  "C3": {
+    "accepted": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": {
+          "number": "001",
+          "payment": "pay_at_pickup",
+          "pickup_estimate_minutes": 15,
+          "total_cents": 1351,
+          "total_text": "$13.51"
+        },
+        "outcome": "accepted",
+        "reason": null,
+        "revision": 1
+      },
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "accepted_alert": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": {
+          "number": "001",
+          "payment": "pay_at_pickup",
+          "pickup_estimate_minutes": 15,
+          "total_cents": 1351,
+          "total_text": "$13.51"
+        },
+        "outcome": "accepted",
+        "reason": null,
+        "revision": 1
+      },
+      "notices": [
+        {
+          "kind": "allergy_alert",
+          "text": "Your order was already placed and has not been changed. The restaurant has been shown your allergy answer. It has not confirmed that it can accommodate it. Please call the restaurant before you collect."
+        }
+      ],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "empty": {
+      "details": {
+        "allergy_answer": "not_answered",
+        "contact_number_last_four": null,
+        "details_version": 0,
+        "pickup_name": null,
+        "wants_texts": null
+      },
+      "last_outcome": null,
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": null,
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "expired": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": null,
+        "outcome": "expired",
+        "reason": null,
+        "revision": 1
+      },
+      "notices": [
+        {
+          "kind": "staff_callback",
+          "text": "Simulated: staff would be asked to call the customer. Nothing was created."
+        }
+      ],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000105",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Chana Masala",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "needs_staff": {
+      "details": {
+        "allergy_answer": "yes",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": null,
+        "outcome": "needs_staff",
+        "reason": "allergy",
+        "revision": 1
+      },
+      "notices": [
+        {
+          "kind": "call_restaurant",
+          "text": "No order was placed. Please call the restaurant to place this order."
+        }
+      ],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000105",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Chana Masala",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "not_accepted": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": null,
+        "outcome": "not_accepted",
+        "reason": "no_hours",
+        "revision": 1
+      },
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000105",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Chana Masala",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "pending": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": null,
+      "notices": [],
+      "pending_confirmation": {
+        "as_of": "2027-01-01T12:00:00Z",
+        "first_confirmed_at": "2027-01-01T12:00:00Z",
+        "revision": 1
+      },
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000105",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Chana Masala",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "priced": {
+      "details": {
+        "allergy_answer": "not_answered",
+        "contact_number_last_four": null,
+        "details_version": 0,
+        "pickup_name": null,
+        "wants_texts": null
+      },
+      "last_outcome": null,
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "problem": {
+      "details": {
+        "allergy_answer": "not_answered",
+        "contact_number_last_four": null,
+        "details_version": 0,
+        "pickup_name": null,
+        "wants_texts": null
+      },
+      "last_outcome": null,
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [
+        {
+          "alternatives": [
+            {
+              "item_id": "01900000-0000-7000-8003-000000000105",
+              "name": "Chana Masala"
+            },
+            {
+              "item_id": "01900000-0000-7000-8003-000000000106",
+              "name": "Palak Paneer"
+            },
+            {
+              "item_id": "01900000-0000-7000-8003-000000000108",
+              "name": "Lemon Rice"
+            }
+          ],
+          "group_id": null,
+          "kind": "sold_out",
+          "line": 0,
+          "option_id": null
+        }
+      ],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000107",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Dal Tadka",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    }
+  },
+  "C4": {
+    "locked": {
+      "outcome": "locked",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      },
+      "reason": "order_accepted"
+    },
+    "priced": {
+      "outcome": "priced",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      }
+    },
+    "stale": {
+      "outcome": "stale",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      }
+    }
+  },
+  "C5": {
+    "locked": {
+      "allergy_alert": false,
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "outcome": "locked",
+      "reason": "order_accepted"
+    },
+    "locked_alert": {
+      "allergy_alert": true,
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "outcome": "locked",
+      "reason": "order_accepted"
+    },
+    "saved": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "outcome": "saved"
+    },
+    "stale": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "outcome": "stale"
+    }
+  },
+  "C6": {
+    "accepted": {
+      "order": {
+        "number": "001",
+        "payment": "pay_at_pickup",
+        "pickup_estimate_minutes": 15,
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      },
+      "outcome": "accepted"
+    },
+    "expired": {
+      "outcome": "expired"
+    },
+    "incomplete": {
+      "missing": [
+        "cart"
+      ],
+      "outcome": "incomplete"
+    },
+    "needs_staff": {
+      "outcome": "needs_staff",
+      "reason": "allergy"
+    },
+    "not_accepted": {
+      "outcome": "not_accepted",
+      "reason": "no_hours"
+    },
+    "processing": {
+      "outcome": "processing",
+      "retry_after_seconds": 2
+    },
+    "reconfirm": {
+      "changed": [
+        "revision"
+      ],
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "outcome": "reconfirm",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      }
+    }
+  },
+  "C7": {
+    "accepted": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": {
+          "number": "001",
+          "payment": "pay_at_pickup",
+          "pickup_estimate_minutes": 15,
+          "total_cents": 1351,
+          "total_text": "$13.51"
+        },
+        "outcome": "accepted",
+        "reason": null,
+        "revision": 1
+      },
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "accepted_alert": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": {
+          "number": "001",
+          "payment": "pay_at_pickup",
+          "pickup_estimate_minutes": 15,
+          "total_cents": 1351,
+          "total_text": "$13.51"
+        },
+        "outcome": "accepted",
+        "reason": null,
+        "revision": 1
+      },
+      "notices": [
+        {
+          "kind": "allergy_alert",
+          "text": "Your order was already placed and has not been changed. The restaurant has been shown your allergy answer. It has not confirmed that it can accommodate it. Please call the restaurant before you collect."
+        }
+      ],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "empty": {
+      "details": {
+        "allergy_answer": "not_answered",
+        "contact_number_last_four": null,
+        "details_version": 0,
+        "pickup_name": null,
+        "wants_texts": null
+      },
+      "last_outcome": null,
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": null,
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "expired": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": null,
+        "outcome": "expired",
+        "reason": null,
+        "revision": 1
+      },
+      "notices": [
+        {
+          "kind": "staff_callback",
+          "text": "Simulated: staff would be asked to call the customer. Nothing was created."
+        }
+      ],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000105",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Chana Masala",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "needs_staff": {
+      "details": {
+        "allergy_answer": "yes",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": null,
+        "outcome": "needs_staff",
+        "reason": "allergy",
+        "revision": 1
+      },
+      "notices": [
+        {
+          "kind": "call_restaurant",
+          "text": "No order was placed. Please call the restaurant to place this order."
+        }
+      ],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000105",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Chana Masala",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "not_accepted": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": {
+        "order": null,
+        "outcome": "not_accepted",
+        "reason": "no_hours",
+        "revision": 1
+      },
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000105",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Chana Masala",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "pending": {
+      "details": {
+        "allergy_answer": "no",
+        "contact_number_last_four": "2671",
+        "details_version": 1,
+        "pickup_name": "TrackingFixture",
+        "wants_texts": null
+      },
+      "last_outcome": null,
+      "notices": [],
+      "pending_confirmation": {
+        "as_of": "2027-01-01T12:00:00Z",
+        "first_confirmed_at": "2027-01-01T12:00:00Z",
+        "revision": 1
+      },
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000105",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Chana Masala",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "priced": {
+      "details": {
+        "allergy_answer": "not_answered",
+        "contact_number_last_four": null,
+        "details_version": 0,
+        "pickup_name": null,
+        "wants_texts": null
+      },
+      "last_outcome": null,
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000101",
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "option_ids": [
+              "01900000-0000-7000-8005-000000000102"
+            ],
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "item_id": "01900000-0000-7000-8003-000000000112",
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    },
+    "problem": {
+      "details": {
+        "allergy_answer": "not_answered",
+        "contact_number_last_four": null,
+        "details_version": 0,
+        "pickup_name": null,
+        "wants_texts": null
+      },
+      "last_outcome": null,
+      "notices": [],
+      "pending_confirmation": null,
+      "private_link": "/o/all-hours/order#01900000-0000-7000-8000-000000000001.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "problems": [
+        {
+          "alternatives": [
+            {
+              "item_id": "01900000-0000-7000-8003-000000000105",
+              "name": "Chana Masala"
+            },
+            {
+              "item_id": "01900000-0000-7000-8003-000000000106",
+              "name": "Palak Paneer"
+            },
+            {
+              "item_id": "01900000-0000-7000-8003-000000000108",
+              "name": "Lemon Rice"
+            }
+          ],
+          "group_id": null,
+          "kind": "sold_out",
+          "line": 0,
+          "option_id": null
+        }
+      ],
+      "quote": {
+        "lines": [
+          {
+            "item_id": "01900000-0000-7000-8003-000000000107",
+            "line_total_cents": 999,
+            "line_total_text": "$9.99",
+            "name": "Dal Tadka",
+            "option_ids": [],
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "pickup_estimate_minutes": 15,
+        "revision": 1,
+        "subtotal_cents": 999,
+        "subtotal_text": "$9.99",
+        "tax_cents": 94,
+        "tax_text": "$0.94",
+        "total_cents": 1093,
+        "total_text": "$10.93"
+      },
+      "session": {
+        "expires_at": "2027-01-01T13:00:00Z"
+      }
+    }
+  },
+  "C8": {
+    "accepted": {
+      "as_of": "2027-01-01T12:00:00Z",
+      "last_outcome": {
+        "outcome": "accepted"
+      },
+      "notices": [],
+      "order": {
+        "accepted_at": "2027-01-01T12:00:00Z",
+        "lines": [
+          {
+            "line_total_cents": 1098,
+            "line_total_text": "$10.98",
+            "name": "Idli",
+            "options": [
+              "Tomato"
+            ],
+            "quantity": 2
+          },
+          {
+            "line_total_cents": 150,
+            "line_total_text": "$1.50",
+            "name": "Bottled Water",
+            "options": [],
+            "quantity": 1
+          }
+        ],
+        "number": "001",
+        "payment": "pay_at_pickup",
+        "pickup_at": "2027-01-01T12:15:00Z",
+        "status": "accepted",
+        "subtotal_cents": 1248,
+        "subtotal_text": "$12.48",
+        "tax_cents": 103,
+        "tax_text": "$1.03",
+        "total_cents": 1351,
+        "total_text": "$13.51"
+      }
+    },
+    "empty": {
+      "as_of": "2027-01-01T12:00:00Z",
+      "last_outcome": null,
+      "notices": [],
+      "order": null
+    },
+    "expired": {
+      "as_of": "2027-01-01T12:00:00Z",
+      "last_outcome": {
+        "outcome": "expired"
+      },
+      "notices": [
+        {
+          "kind": "staff_callback",
+          "text": "Simulated: staff would be asked to call the customer. Nothing was created."
+        }
+      ],
+      "order": null
+    },
+    "needs_staff": {
+      "as_of": "2027-01-01T12:00:00Z",
+      "last_outcome": {
+        "outcome": "needs_staff"
+      },
+      "notices": [
+        {
+          "kind": "call_restaurant",
+          "text": "No order was placed. Please call the restaurant to place this order."
+        }
+      ],
+      "order": null
+    },
+    "not_accepted": {
+      "as_of": "2027-01-01T12:00:00Z",
+      "last_outcome": {
+        "outcome": "not_accepted"
+      },
+      "notices": [],
+      "order": null
+    },
+    "not_found": {
+      "error": {
+        "code": "not_found",
+        "fields": [],
+        "message": "Not found.",
+        "request_id": "01900000-0000-7000-8000-000000000001"
+      }
+    }
+  },
+  "errors": {
+    "400": {
+      "error": {
+        "code": "validation_failed",
+        "fields": [
+          {
+            "field": "based_on_revision",
+            "problem": "missing"
+          }
+        ],
+        "message": "The request could not be read.",
+        "request_id": "01900000-0000-7000-8000-000000000001"
+      }
+    },
+    "401": {
+      "error": {
+        "code": "unauthorized",
+        "fields": [],
+        "message": "Authentication is required.",
+        "request_id": "01900000-0000-7000-8000-000000000001"
+      }
+    },
+    "403": {
+      "error": {
+        "code": "forbidden",
+        "fields": [],
+        "message": "This request is not allowed.",
+        "request_id": "01900000-0000-7000-8000-000000000001"
+      }
+    },
+    "429": {
+      "error": {
+        "code": "rate_limited",
+        "fields": [],
+        "message": "Too many requests.",
+        "request_id": "01900000-0000-7000-8000-000000000001"
+      }
+    }
+  }
+}

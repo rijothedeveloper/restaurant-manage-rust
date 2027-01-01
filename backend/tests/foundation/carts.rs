@@ -115,7 +115,7 @@ async fn start(p: &Process, code: &str, old: &str) -> (String, Value) {
     )
     .await;
     assert!(
-        v == json!({"session":{"expires_at":v["session"]["expires_at"]},"private_link":v["private_link"],"quote":null,"problems":[],"details":empty(),"notices":[],"last_outcome":null})
+        v == json!({"session":{"expires_at":v["session"]["expires_at"]},"private_link":v["private_link"],"quote":null,"problems":[],"details":empty(),"notices":[],"pending_confirmation":null,"last_outcome":null})
     );
     (
         h["set-cookie"]
@@ -180,3 +180,6 @@ mod security;
 mod transactions;
 #[path = "carts/validation.rs"]
 mod validation;
+
+#[path = "carts/tracking.rs"]
+mod tracking;

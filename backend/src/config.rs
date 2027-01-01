@@ -15,6 +15,8 @@ pub struct Config {
     pub cors_allowed_origins: Vec<String>,
     pub frontend_dir: std::path::PathBuf,
     pub database: PgConnectOptions,
+    pub(crate) link_hours: i64,
+    pub(crate) order_link_days: i64,
     pub sessions: crate::ordering::Settings,
     pub(crate) own_origin: String,
     pub session_rate_limit_requests: u32,
@@ -196,6 +198,8 @@ impl Config {
                 }
                 n as usize
             },
+            link_hours: 168,
+            order_link_days: 60,
             sessions: {
                 let max = number("SESSION_MAX_SECONDS", 86400, 604800)?;
                 if max < 60 {
@@ -474,4 +478,20 @@ fn confirmation_setting_ranges_and_defaults() {
     assert_eq!(c.confirmation_expiry, Duration::from_secs(120));
     assert_eq!(c.sweep_limit, Duration::from_secs(30));
     assert_eq!(c.confirmation_retry_seconds, 2);
+}
+
+#[test]
+fn tracking_limits_are_fixed() {
+    let config = Config::parse(|k| {
+        Ok(match k {
+            "APP_ENV" => Some("local".into()),
+            "PRIVATE_LINK_KEY" => Some("0".repeat(64)),
+            "DATABASE_URL" => Some("postgres://ls_app@127.0.0.1/example".into()),
+            "LINK_HOURS" | "ORDER_LINK_DAYS" => panic!("unexpected setting"),
+            _ => None,
+        })
+    })
+    .unwrap();
+    assert_eq!(config.link_hours, 168);
+    assert_eq!(config.order_link_days, 60);
 }

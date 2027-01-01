@@ -11,6 +11,7 @@ use tower_http::{services::ServeFile, set_header::SetResponseHeaderLayer};
 pub(super) fn routes(root: PathBuf) -> Router {
     Router::new()
         .route("/o/{code}", get(page))
+        .route("/o/{code}/order", get(page))
         .route("/assets/{*path}", get(asset))
         .with_state(root)
         .layer(SetResponseHeaderLayer::overriding(

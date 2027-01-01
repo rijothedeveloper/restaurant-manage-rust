@@ -87,3 +87,12 @@ For this task's pre-implementation review. Nothing here changes its status.
 - **The lock.** A step of an order, and a sold-out change, take the location's `location_ordering_state` row, whose table M1-08 creates and acceptance locks. A row is created on genuine first use only, and is never created again with its counters at zero (owner, 2026-12-31). M1-08 creates it when the location has no recorded outcome, and an order refers to it, so that it cannot be removed once the location has an order. A sold-out change can be the first to need one, and it raises the change counter without leaving a recorded outcome, so this task's review decides what counts as the location's history for its own first use, as the owner accepted when approving M1-08 on 2026-12-31, by the same rule: a missing row where history exists stops the request, and nothing is created in silence. The order of locks is the order's row and then the location's state, as the late allergy answer of M1-08 takes them. Nothing takes an order's row after the location's state.
 - **The change counter** on that row rises with every step, in the step's own transaction. The WebSocket notice is M1-13's.
 - **An order's version** starts at 1 and has already risen by one where an allergy was disclosed after acceptance, so a step is applied at the version the screen was shown.
+
+## Carried from M1-10's split, on 2027-01-01
+
+For this task's pre-implementation review. Nothing here changes its status.
+
+- **The second limit on an order's private link is this task's** (owner, 2027-01-01). The approved rule is that a link ends when its order is resolved and 14 days more, and never more than 60 days after the order's business date. [M1-27](M1-27-order-tracking-and-what-the-page-needs.md) builds the 60 days, because an order has no time of collection until this task adds one.
+- **This task adds the rule to the tracking request:** once an order is collected, its link is answered for 14 days from the time it was collected, and then is the same 404 as a wrong link, whichever of the two limits comes first. This task's review fixes the exact boundary, as M1-27 fixes the 60 days by the location's calendar, and whether the 14 days is a configuration field beside M1-27's two.
+- **The tracking request already gives the status it finds,** so the statuses this task makes reachable need no change there. Its tests gain a link read at each status.
+- **The page stops reading an order again when it is collected** ([M1-10](M1-10-web-ordering-flow.md)), which first happens with this task.

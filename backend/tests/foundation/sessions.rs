@@ -66,7 +66,7 @@ async fn answer(req: RequestBuilder, status: u16, cors: bool) -> (HeaderMap, Val
             t
         );
         assert!(
-            v == json!({"session":{"expires_at":t},"private_link":v["private_link"],"details":{"details_version":0,"pickup_name":null,"contact_number_last_four":null,"allergy_answer":"not_answered","wants_texts":null},"quote":null,"problems":[],"notices":[],"last_outcome":null})
+            v == json!({"session":{"expires_at":t},"private_link":v["private_link"],"details":{"details_version":0,"pickup_name":null,"contact_number_last_four":null,"allergy_answer":"not_answered","wants_texts":null},"quote":null,"problems":[],"notices":[],"pending_confirmation":null,"last_outcome":null})
         );
     } else {
         let (code, message) = match status {

@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT first_confirmed_at AS \"first!\", clock_timestamp() AS \"now!\"\n                   FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3\n                   AND id=$4 AND status='current' AND outcome IS NULL AND first_confirmed_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "quote",
+            "name": "first_confirmed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "now!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "01f3c7fea79afc6aaa1e2ca72f7cac4cd85294619bf9b0d1c614aac3aa8ab00e"
+}

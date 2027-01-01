@@ -70,3 +70,10 @@ No new request. `notices` gains the acceptance text.
 ## Definition of done
 
 The definition of done in the [M1 implementation plan](../docs/planning/m1-implementation-plan.md), section 11, applies in full.
+
+## Carried from M1-27's closure, on 2027-01-01
+
+For this task's review. By the owner's decision of 2027-01-01, one advisory finding of M1-27's review is deferred to here.
+
+- **The two notice texts exist twice** (M1-27's O4). The texts of `call_restaurant` and `staff_callback` are literals in `backend/src/ordering/tracking.rs` and again in `backend/src/http/sessions.rs`. Each copy is fixed by the shared examples, so one copy and its example can be changed without the other. This task adds a notice and decides whether a link shows it, so it is the point to hold each text once, used by both.
+- **A link carries nothing that depends on an allergy** (M1-27's T10). Whatever this task shows through C8 must not be present only for some sessions in a way that discloses an answer.

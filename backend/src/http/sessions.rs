@@ -369,9 +369,23 @@ async fn serve(
                 }
                 last = json!({"outcome":outcome,"reason":q.reason,"revision":q.revision,"order":order});
             }
+            let pending = if let Some(q) = &latest {
+                sqlx::query!(r#"SELECT first_confirmed_at AS "first!", clock_timestamp() AS "now!"
+                   FROM quote WHERE restaurant_id=$1 AND location_id=$2 AND ordering_session_id=$3
+                   AND id=$4 AND status='current' AND outcome IS NULL AND first_confirmed_at IS NOT NULL"#,
+                   tx.restaurant_id(),tx.location_id(),session.id,q.id)
+                .fetch_optional(tx.connection()).await?
+                .map(|p| json!({
+                    "revision": q.revision,
+                    "first_confirmed_at": super::ordering::instant(p.first),
+                    "as_of": super::ordering::instant(p.now)
+                }))
+            } else {
+                None
+            };
             let (quote, problems) = changes::quote(latest);
             let details = changes::details(&details::read(&mut tx, session.id).await?);
-            json!({"private_link":session.link,"session":{"expires_at":session.expires.to_rfc3339_opts(SecondsFormat::Secs,true)},
+            json!({"pending_confirmation":pending,"private_link":session.link,"session":{"expires_at":session.expires.to_rfc3339_opts(SecondsFormat::Secs,true)},
             "quote":quote,"problems":problems,"details":details,"last_outcome":last,"notices":notices})
         }
     };

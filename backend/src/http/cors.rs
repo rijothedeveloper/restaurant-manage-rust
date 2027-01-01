@@ -80,6 +80,7 @@ pub(super) async fn headers(
 }
 
 pub(super) async fn preflight(req: Request, next: Next) -> Response {
+    let tracking = route(&req) == Some(super::ordering::TRACKING);
     let confirm = route(&req) == Some(super::sessions::CONFIRM);
     let start = confirm || route(&req) == Some(super::sessions::START);
     let put = matches!(
@@ -97,14 +98,14 @@ pub(super) async fn preflight(req: Request, next: Next) -> Response {
         .headers()
         .get_all(header::ACCESS_CONTROL_REQUEST_HEADERS);
     let has_headers = requested.iter().next().is_some();
-    if req.method() != Method::OPTIONS
-        || !allowed(&req)
-        || !req
-            .headers()
-            .get_all(header::ACCESS_CONTROL_REQUEST_METHOD)
-            .iter()
-            .eq([method])
-        || !requested.iter().all(|v| {
+    let invalid_headers = if tracking {
+        let mut values = requested.iter();
+        !values
+            .next()
+            .is_some_and(|v| v.as_bytes().trim_ascii().eq_ignore_ascii_case(b"x-ls-link"))
+            || values.next().is_some()
+    } else {
+        !requested.iter().all(|v| {
             (start || put)
                 && v.as_bytes().split(|b| *b == b',').all(|name| {
                     name.trim_ascii().eq_ignore_ascii_case(b"x-ls-request")
@@ -112,6 +113,15 @@ pub(super) async fn preflight(req: Request, next: Next) -> Response {
                             && name.trim_ascii().eq_ignore_ascii_case(b"content-type")
                 })
         })
+    };
+    if req.method() != Method::OPTIONS
+        || !allowed(&req)
+        || !req
+            .headers()
+            .get_all(header::ACCESS_CONTROL_REQUEST_METHOD)
+            .iter()
+            .eq([method])
+        || invalid_headers
     {
         return next.run(req).await;
     }
@@ -128,7 +138,9 @@ pub(super) async fn preflight(req: Request, next: Next) -> Response {
     if has_headers {
         headers.insert(
             header::ACCESS_CONTROL_ALLOW_HEADERS,
-            HeaderValue::from_static(if put || confirm {
+            HeaderValue::from_static(if tracking {
+                "x-ls-link"
+            } else if put || confirm {
                 "content-type, x-ls-request"
             } else {
                 "x-ls-request"
