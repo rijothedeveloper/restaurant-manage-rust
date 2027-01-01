@@ -1,6 +1,6 @@
 # M1-27: Order tracking, the private link and what the ordering page needs
 
-Status: Approved by the owner on 2027-01-01, with amendments A1 to A4, decisions T10 to T14 and "Exact values". Authorized for implementation by Codex. It was Draft until then. Written on 2027-01-01, when the owner split M1-10 in two after its pre-implementation review returned "changes required before approval". This task is the backend half. [M1-10](M1-10-web-ordering-flow.md) is the page, and follows it. Later that day the owner accepted amendments A1 to A4 and decisions T10 to T13 as design directions, and then approved the task, with the clarification recorded as T14.
+Status: Completed, accepted by the owner on 2027-01-01. "Completion" holds the record. The owner approved the specification that day, with amendments A1 to A4, decisions T10 to T14 and "Exact values". It was Draft until then. Written on 2027-01-01, when the owner split M1-10 in two after its pre-implementation review returned "changes required before approval". This task is the backend half. [M1-10](M1-10-web-ordering-flow.md) is the page, and follows it. Later that day the owner accepted amendments A1 to A4 and decisions T10 to T13 as design directions, and then approved the task, with the clarification recorded as T14.
 
 | | |
 |---|---|
@@ -392,3 +392,64 @@ The definition of done in the [M1 implementation plan](../docs/planning/m1-imple
 - **M1-14** decides whether its simulated text is shown through a link.
 - **M1-21** serves the page's address from the hosting platform, and decides the final request limits from M1-10's measurement.
 - **M1-24** removes the rows a link reads, at the ages the retention design gives.
+
+## Completion
+
+**Completed, and accepted by the owner, on 2027-01-01,** on the acceptance review's verdict, "ready with minor issues". This section records the outcome. When the task was closed, the text above this section was changed in one place only: the status line.
+
+- **Specification commit:** `b86e43dabc8bc4f939461469df4c4b2c976aad71`, "docs: approve M1-27 order tracking, and record M1-10's split and Draft rewrite". It was local on `main` and is published with this task's branch.
+- **Implementation commit:** `cc0a8a5522f0f1a4749a6f59c8a08d67a44f8113`, "feat(ordering): add order tracking by private link, and what the ordering page needs (M1-27)", on the branch above. Nineteen paths: thirteen changed, six new and none deleted. Its tree is `13b312cb400f5cabaad8e379b073e51c467fe9a7`, which is the tree that was reviewed, verified and accepted, and its parent is the specification commit.
+- **What was built.**
+  - **The tracking request,** `GET /api/v1/o/{code}/tracking`, in `backend/src/http/ordering.rs` and the new `backend/src/ordering/tracking.rs`. The handler checks the code's form, then verifies the link, then finds the location, and only then reads. The link's keyed hash is verified in constant time on the 32 decoded bytes, and only the one canonical spelling of a link verifies.
+  - **The read** is one statement for the session, its latest quote, its order and the order's lines. It takes no row lock, writes nothing, reads no cookie and reads no `order_event`.
+  - **The body** holds `order`, `last_outcome`, `notices` and `as_of`, as "Exact values" has them. It holds no name, number, reason, revision or identifier, and no notice that depends on an allergy.
+  - **The two limits,** as configuration fields with no environment name: 168 hours for a session with no accepted order, counted from its making time, and 60 days after the order's business date, by the location's calendar. The date at the location comes from the offset PostgreSQL gives for the statement's own instant.
+  - **Every failure of a link's authorization or validity is the one 404.** A request the limit refuses is the 429, and a failure of the program or of the database is the 500 or the 503, as T14 has it.
+  - **The cross-origin layer** permits one more preliminary request, for the tracking route with `x-ls-link` alone. The route's answers carry no credentials header, and carry `Cache-Control: no-store` on everything but the preliminary answer. The route is in the public group and spends the public counter.
+  - **The page's address,** `GET /o/{code}/order`, in `backend/src/http/files.rs`.
+  - **`option_ids`** on every quote line, in `backend/src/http/changes.rs`, and **`pending_confirmation`** on C3 and C7, in `backend/src/http/sessions.rs`, read beside the quote's type and not added to it.
+  - **The shared examples,** `backend/tests/support/ordering-examples.json`: 42 bodies, each compared whole with the answer of a real request.
+  - **Fifteen tests:** ten in the new files `backend/tests/foundation/carts/tracking.rs` and `tracking_examples.rs`, one in `backend/tests/foundation/files.rs`, and four unit tests.
+  - Nothing under `frontend/`, no migration and no schema change, no change to the files that decide a confirmation, no new crate, feature or setting, no seed change and no workflow. The names a development command accepts stay twenty-eight.
+- **The four named inherited assertions changed, and no other:** `revision_history`'s first quote gained `option_ids`, and the three literal bodies of an empty session gained `"pending_confirmation":null`.
+- **Independent review, by Claude Code with the `architecture-reviewer`, in two rounds.**
+  - **The full static review failed,** on one required finding, of Low severity. R1: the tracking route's preliminary answer carried `Cache-Control: no-store`, which its exact values do not list, because the route was joined to the condition outside the list that exempts a 204. It raised four optional findings, O1 to O4.
+  - **The recheck** found R1 corrected with a regression test, and O2 corrected: a well-formed link with a changed hash, sent with the database disabled, is now required to answer 404, which protects amendment A4. It passed with minor issues: no required finding, and O1, O3 and O4 open.
+  - The corrections were inspected again independently, as this task requires.
+- **Runtime verification by Codex, once,** on 2027-01-01 from 20:14 to 20:23 UTC, on an exact export of the candidate tree, in a cleared environment, with no build output at entry and a database project of its own.
+  - **All 31 acceptance criteria, the 11 failure scenarios, the 6 feasibility checks and the 13 deliberate faults were supported. Every one was run, and none was reused.**
+  - **The gate,** `make db-up`, `make migrate`, `make prepare` and `make check`, passed once, with 300 backend tests (93 in the library, 11 development, 132 foundation, 13 isolation, 16 menu and 35 tooling) and 60 frontend tests, none failed, ignored, skipped or filtered.
+  - **All 345 inherited tests are present by name.** Fifteen are new. The schema snapshot and the query metadata were unchanged after each generator.
+  - **By hand,** with `curl` over the local HTTPS and the development program: an order was accepted; its link read it through C8, with the number and total C6 gave; the same link was the 404 under another restaurant's code and under the code of the restaurant's inactive location; and the preliminary request was answered 204 with no `Cache-Control` and no credentials header.
+  - **Check V1, in Chrome 157 and Safari 27.3:** a preliminary request answered 204 for `x-ls-link`, then the GET with the header, no cookie sent, and no address holding the part after `#`.
+  - **Each fault** failed its named test in a disposable copy, beside a restored passing control. Fault 8 was made twice, in the Rust comparison and in the SQL's zone expression, and each was caught by its own test.
+- **No observation by the owner was required.**
+- **Acceptance review by Claude Code, on 2027-01-01.** It validated the evidence and ran nothing. The report's review digest was the digest of the review on disk. The candidate tree in the report, the tree of the export that was verified and the tree rebuilt from the checkout are one value, the tree above, and the 19 change lines were identical.
+- **No gate at closure.** The staged index and then the implementation commit were each required to have the candidate tree, and did. This task completes no plan checkpoint.
+- **Failures and retries.** No failure of the gate, and none in the candidate. Two were in the verification's own harness. The first run of the faults was invalid: files were restored with their old modification times, Cargo reused the faulty build, and the controls of faults 1 to 4 failed as the faults had. The restoration was changed, a digest of each built program was recorded, and all fourteen pairs were run again. The browser check took three runs: the first verdict was discarded for an error in the observer's own reporting code; on the second, Chrome sent no preliminary request because it still held the first; and the third, at another location's code so that the addresses were fresh, passed in both browsers.
+- **The owner's decisions at acceptance, on 2027-01-01.**
+  - **The candidate tree is accepted,** and one message authorized the closure: both commits, the two deferral notes, the push of the task branch with the specification commit beneath it, and one pull request.
+  - **The regression baseline for later tasks** is 300 backend and 60 frontend tests, 360 in all.
+  - **O1 is accepted,** with both equivalent techniques for criterion 16 and the assumption about the database role, as "Limitations" has them.
+  - **O2's correction is accepted** as part of the candidate.
+  - **The limit of the browser check is accepted,** provided the production tracking and cross-origin behaviour was unchanged in that run. **The limit of fault 12 is accepted.**
+  - **O3 is deferred to M1-21, and O4 to M1-14,** each with a note in that task's file.
+- **Limitations.**
+  - **Local only.** Everything was observed on one Apple Silicon Mac, on macOS, with PostgreSQL 18.7 in Docker. Nothing here establishes behaviour in a cloud environment, and the final request limits are M1-21's.
+  - **Criterion 16 rests on two equivalent techniques** (O1). The boundary function takes the offset in force at the read, which PostgreSQL works out from the location's time zone, and not a time zone: the project has no time-zone data in Rust and the task forbids a new crate. And the test of the clock change replaces `statement_timestamp()` in its own database copy, with a search path set on that test's own connection, where "Time in tests" says that stored values are moved. It is the only test that exercises the SQL's zone step. It assumes that the application's role cannot create a function in the `public` schema. Nothing in the application accepts a clock.
+  - **The browser check ran on a derivative of the candidate.** Three files differed for the observer: `backend/examples/development.rs`, a probe page and `frontend/vite.config.js`. The runtime report states that list, and by it the tracking and cross-origin code was the candidate's own. The observer's changes were not kept and were not inspected by the review. The browsers read a session that had no order.
+  - **Fault 12 was caught at the preliminary answer's assertion.** The assertion that an actual answer carries no credentials header exists, and was not the one reached.
+  - **The faults shared a build directory** seeded from the gate, with one fault in each copy.
+  - **The shared examples' pending confirmation** stays pending because no job runs in a test without a scheduled call.
+  - **Codex's implementation report predates the corrections and one test.** The runtime report supersedes it, and nothing was credited from it.
+  - No browser placed an order, and no page uses the tracking request yet. M1-10 builds and observes both.
+- **Publication.** On 2027-01-01 the owner authorized pushing this branch, with the specification commit beneath it, and opening one pull request into `main`. The task is published on its branch by that pull request, and the owner merges it in GitHub.
+
+### Deferred, and when each returns
+
+By the owner's decision of 2027-01-01. Neither blocks this task. Each is an optional, advisory finding of the review.
+
+| Item | What it is | Returns |
+|---|---|---|
+| O3 | The test of the page's address at `/o/{code}/order` passes the other address's route pattern and skips the log checks the other file tests make | M1-21, which serves the page's address from the hosting platform. Its file carries the note |
+| O4 | The texts of `call_restaurant` and `staff_callback` are literals in both `backend/src/ordering/tracking.rs` and `backend/src/http/sessions.rs` | M1-14, which adds a notice and decides what a link shows of it. Its file carries the note |

@@ -122,3 +122,11 @@ For this task's completion and review. By the owner's decision of 2026-12-30, fu
 - **A graceful stop on a termination signal.** The shipped program stops gracefully on an interrupt only (`backend/src/lib.rs`). A hosting platform is understood to stop an instance with a termination signal: that is confirmed from the provider's current documentation, and the program then finishes its requests before it ends.
 - **The image is built for Linux x86-64,** and starts, reports healthy and stops there.
 - Cloud SQL's connectivity, migrations and isolation, the production configuration and its secrets, and the approved architecture are already in this task and in M1-20.
+
+## Carried from M1-27's closure, on 2027-01-01
+
+For this task's review. By the owner's decision of 2027-01-01, one advisory finding of M1-27's review is deferred to here, with what that task left for this one.
+
+- **The test of the page's address skips the log checks** (M1-27's O3). `tracking_page_has_the_same_file_headers_and_no_limit`, in `backend/tests/foundation/files.rs`, passes the route pattern of `/o/{code}` for requests to `/o/{code}/order`, and ends with `site.process.finish()` where the other file tests call `site.finish()`. So the route pattern in the log, the count of events and the search for private values are not checked for that address. When this task serves the page's address from the hosting platform, give the address its own route constant and the full check.
+- **The hosting platform must serve `/o/{code}/order`** as it serves `/o/{code}`, and must not send the part after `#` anywhere: the private link's secret lives there.
+- **The final request limits** are decided here, from M1-10's measurement. The tracking request spends the public counter, provisionally.
