@@ -530,7 +530,7 @@ Each deferred check, with the task that performs it or the reason it stays defer
 | The development and serving commands under Linux's `dash`, with Linux forms of the certificate, hosts and permission checks | Deferred by the owner on 2026-12-30, and not to CI: reassessed only if a developer needs Linux. M1-19 is verified on macOS only. Codex's experiment measured `make dev` under `dash` stopping cleanly in 45 of 138 cases, where macOS gave 135 of 138. No Linux compatibility is claimed |
 | The shipped program's graceful stop on a termination signal. It stops gracefully on an interrupt only (`backend/src/lib.rs`), and a hosting platform is understood to stop an instance with a termination signal, which is confirmed from the provider's documentation then. The production image is built for Linux x86-64 | Before the first deployed environment (owner, 2026-12-30): M1-21 |
 | A recovery runbook for a location whose ordering-state row is missing where history exists: how the fault is recognised, how the order counter, its business day and the change counter are worked out again from the stored orders and outcomes, who may put the row back, and how the result is checked. M1-08 answers such a location with a failure and accepts nothing there until the row is put right by hand | **Required before the first production deployment** (owner, 2026-12-31, with M1-08's approval). Nothing is built for it in M1-08 |
-| M1-09's check V1, of the transaction's limit in the database, repeated on Cloud SQL: that the application's role may set it for one transaction, that a session ended at the limit keeps nothing and releases its locks, and that the pool recovers | **Before the first production deployment.** M1-09 makes the check locally, as Codex's first step |
+| M1-09's check V1, of the transaction's limit in the database, repeated on Cloud SQL: that the application's role may set it for one transaction, that a session ended at the limit keeps nothing and releases its locks, and that the pool recovers. **With its prerequisite** (owner, 2026-12-31): the `transaction_timeout` in force for the application's role, in the application's database, is zero, read from a session opened as the application opens one, and no flag of the instance, default of the database or default of the role sets another. The refusal of an incompatible connection is seen there once, in a disposable database | **Before the first production deployment.** M1-09 makes the check locally, as Codex's first step. The backend refuses protected work on a connection where the value is not zero, so a wrong setting stops confirmations on every connection opened under it, loudly, and accepts nothing there. After it is put right, connections opened while it was wrong are still refused, once each, unless the service is started again |
 | The checks workflow running on GitHub | Deferred. GitHub Actions is not run until the owner separately authorizes it (P-14, as revised on 2026-12-21). `make check` on the founder's computer is the gate. The workflow file is written, left uncommitted, and unproven until its first run |
 | The real size of a request log entry; the scheduled call's signed token; decision D-7's condition on Cloud SQL | Deferred, needs a cloud environment |
 
@@ -2233,3 +2233,30 @@ The task's "Completion" holds the record. What changes the plan is here.
 **The approved task** has 62 acceptance criteria, 20 failure scenarios, 8 feasibility checks and 41 deliberate faults, five named changes to inherited assertions and two to a test's setup, and no observation by the owner. Its baseline is 247 backend and 60 frontend tests, 307 in all. Check V1 on Cloud SQL is in section 8, "Deferred verification".
 
 **M1-09 is next.** Codex runs check V1 first, then the other feasibility checks, and implements it from `main` on `task/M1-09-completing-a-confirmation`. M1-10 to M1-17 and M1-24 stay Draft, and M1-10 is not started.
+
+### M1-09 amended on 2026-12-31, after check V1
+
+**What happened.** Codex began M1-09 with feasibility check V1, as the owner required, on PostgreSQL 18.7 with SQLx 0.9.1. The check met its stop condition. Codex stopped, changed no tracked file and made no branch. Its record is `~/Documents/LogicShades-Verification/M1-09-implementation.md`.
+
+| Found | Consequence |
+|---|---|
+| With no limit in force as a transaction begins, a `transaction_timeout` set for that transaction ends it at the limit: a lock wait, a slow statement, an idle transaction and a commit slowed by a deferred trigger. Nothing is kept, the locks are released, the pool recovers, and the driver tells the ending from a lost connection | The approved design holds in that case |
+| With a positive limit already in force, from the database's default or the role's, the transaction is ended at that limit and not at the one asked for, shorter or longer, while the setting reads back as the one asked for | The deadline is not enforced, or the transaction is ended early. S2 and K2 cannot be met by setting the limit alone |
+| `statement_timeout`, set again before each statement, cannot bound an idle transaction | The fallback is not an equivalent |
+
+**Decided by the owner that day,** from the two options Codex's record gave. The other was to reset a positive limit to zero in the transaction before setting the deadline, which the owner did not take.
+
+| # | Decision |
+|---|---|
+| 1 | A protected transaction requires that the `transaction_timeout` in force is zero before it is given its own limit |
+| 2 | The check is made on the physical connection the transaction uses, every time, a connection taken again from the pool included |
+| 3 | An incompatible connection is refused before any protected work and before anything is written |
+| 4 | A positive limit is never reset, and no setting of the server, the database or the role is changed to make the check pass |
+| 5 | The limit is set once, to what remains of the original deadline |
+| 6 | The application's deadline and its 250 milliseconds, the disposal of a cut connection, isolation and the rule for an unknown commit stay |
+| 7 | `statement_timeout` alone is not accepted as an equivalent, and the fallback is withdrawn |
+| 8 | Every guarantee of a confirmation stays |
+
+**In the task,** as T1 to T8: the check as the first thing a protected transaction does; the refusal, which is 503 `unavailable` with a failure line of the kind `unavailable` and the one new detail `timeout_setting`, for a request, a job's run and a sweep, with a job's note kept as `unavailable:none` because the job table's rule for a note is not changed; the connection closed and replaced; check V1 revised, with no fallback; two criteria, one failure scenario and three deliberate faults added. One rule of M1-18 is amended and named there: a failure line may give `timeout_setting`. Section 8's row for Cloud SQL carries the prerequisite.
+
+**The amended task** has 64 acceptance criteria, 21 failure scenarios, 8 feasibility checks and 44 deliberate faults. Its five named changes to inherited assertions, its two changes to a test's setup and its baseline of 307 tests are as approved. **M1-09 stays Approved.** Codex resumes with the revised check V1.
